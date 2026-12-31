@@ -1,0 +1,67 @@
+import type { GameEventName } from './types.ts';
+
+export interface GameEventPayloads {
+  onAttack: { damage: number; projectileCount: number; source: 'player' | 'summon' };
+  onProjectileHit: {
+    enemyId: string;
+    damage: number;
+    isCrit: boolean;
+    friendly: boolean;
+    x: number;
+    y: number;
+  };
+  onKill: { enemyId: string; defId: string; isBoss: boolean; x: number; y: number };
+  onCardPlay: { cardId: string; lifecycle: string; category: string; cost: number };
+  onCardGenerated: { cardId: string; source: string };
+  onCardExhausted: { cardId: string; count: number };
+  onCardExpired: { cardId: string; count: number };
+  onCardDepleted: { cardId: string; count: number };
+  onSummonSpawn: { summonId: string; summonType: string };
+  onDodge: { x: number; y: number };
+  onBulletTimeEnter: { remaining: number };
+  onRoomClear: { roomId: string; roomType: string; chapterIndex: number; endlessFloor: number };
+}
+
+export type EventHandler<K extends GameEventName> = (
+  payload: GameEventPayloads[K]
+) => void;
+
+export class GameEventBus {
+  private listeners = new Map<GameEventName, Set<(payload: unknown) => void>>();
+  private depth = 0;
+  private readonly maxDepth = 6;
+  public totalEmitted = 0;
+
+  on<K extends GameEventName>(event: K, handler: EventHandler<K>): () => void {
+    let set = this.listeners.get(event);
+    if (!set) {
+      set = new Set<(payload: unknown) => void>();
+      this.listeners.set(event, set);
+    }
+    const wrapped = handler as (payload: unknown) => void;
+    set.add(wrapped);
+    return () => {
+      set?.delete(wrapped);
+    };
+  }
+
+  emit<K extends GameEventName>(event: K, payload: GameEventPayloads[K]): void {
+    if (this.depth >= this.maxDepth) return;
+    const set = this.listeners.get(event);
+    this.totalEmitted += 1;
+    if (!set || set.size === 0) return;
+    this.depth += 1;
+    try {
+      for (const fn of Array.from(set)) {
+        fn(payload);
+      }
+    } finally {
+      this.depth -= 1;
+    }
+  }
+
+  clear(): void {
+    this.listeners.clear();
+    this.depth = 0;
+  }
+}

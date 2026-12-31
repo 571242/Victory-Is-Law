@@ -1,0 +1,2395 @@
+import {
+  ARCHETYPES,
+  CARDS,
+  CHAPTERS,
+  RELICS,
+  RELIC_MAP,
+  getCardDef,
+  getRelicDef
+} from '../data/index.ts';
+import { formatBigNumber, getDamageTier, safeMul, safeNum } from './bignum.ts';
+import {
+  addCardToDeck,
+  chargeKillSpecialCards,
+  createInitialDeck,
+  drawCards,
+  generateEphemeralCard,
+  purgeEphemeralOnRoomExit,
+  rechargeStandardCardUses,
+  resolveCardPostPlay,
+  tickAnchoredCooldowns,
+  upgradeRandomCards
+} from './cards.ts';
+import { clampToArena, computePlayerStats, spawnEnemyEntity } from './combat.ts';
+import { GameEventBus } from './eventBus.ts';
+import {
+  ARENA_H,
+  ARENA_W,
+  WALL_PAD,
+  generateChapterFloor,
+  generateEndlessFloor
+} from './levelGen.ts';
+import { DamageNumberPool, ParticlePool, ProjectilePool } from './pool.ts';
+import { SeededRng } from './rng.ts';
+import type {
+  ArchetypeId,
+  AudioEvent,
+  CardInstance,
+  ChapterDef,
+  DeckState,
+  EnemyEntity,
+  EngineSnapshot,
+  GameMode,
+  GamePhase,
+  HazardEntity,
+  InputState,
+  PlayerState,
+  RewardOption,
+  RoomNode,
+  RunStats,
+  SummonEntity
+} from './types.ts';
+
+export interface ActiveVisualBurst {
+  x: number;
+  y: number;
+  radius: number;
+  color: string;
+  age: number;
+  maxAge: number;
+  kind: 'ring' | 'slash' | 'blackhole';
+  angle?: number;
+}
+
+export class GameEngine {
+  public rng: SeededRng;
+  public bus: GameEventBus;
+  public projectiles: ProjectilePool;
+  public particles: ParticlePool;
+  public damageNumbers: DamageNumberPool;
+  public bursts: ActiveVisualBurst[] = [];
+  public audioQueue: AudioEvent[] = [];
+
+  public phase: GamePhase = 'menu';
+  public mode: GameMode = 'campaign';
+  public chapter: ChapterDef = CHAPTERS[0];
+  public chapterIndex = 1;
+  public endlessFloor = 0;
+
+  public rooms: Map<string, RoomNode> = new Map();
+  public currentRoom!: RoomNode;
+  public enemies: EnemyEntity[] = [];
+  public summons: SummonEntity[] = [];
+  public player!: PlayerState;
+  public deck!: DeckState;
+  public rewards: RewardOption[] = [];
+  public shopItems: RewardOption[] = [];
+
+  public input: InputState = {
+    up: false,
+    down: false,
+    left: false,
+    right: false,
+    aimX: ARENA_W * 0.7,
+    aimY: ARENA_H * 0.5,
+    fireHeld: false,
+    bulletTimeHeld: false
+  };
+
+  public stats: RunStats = this.createEmptyStats();
+  public hitstopTimer = 0;
+  public shakeIntensity = 0;
+  public bannerText = '';
+  public bannerTimer = 0;
+  public timeScale = 1;
+  public verdictSlashCooldown = 0;
+  private summonUidSeq = 1;
+  private autoWeaveTimer = 0;
+  private currentHpScale = 1;
+  private currentDamageScale = 1;
+  private currentSpeedScale = 1;
+  private currentAffixes: EnemyEntity['affixes'] = [];
+  private bulletTimeWasActive = false;
+
+  constructor(seed = 20270101) {
+    this.rng = new SeededRng(seed);
+    this.bus = new GameEventBus();
+    this.projectiles = new ProjectilePool(950);
+    this.particles = new ParticlePool(600);
+    this.damageNumbers = new DamageNumberPool(220);
+    this.startRun('campaign', 'barrage', seed);
+    this.phase = 'menu';
+  }
+
+  private createEmptyStats(): RunStats {
+    return {
+      elapsedSec: 0,
+      kills: 0,
+      roomsCleared: 0,
+      cardsPlayed: 0,
+      ephemeralGenerated: 0,
+      ephemeralExpired: 0,
+      standardDepleted: 0,
+      maxSingleHit: 0,
+      peakProjectiles: 0,
+      condensedMerges: 0,
+      chaptersCleared: 0,
+      endlessFloor: 0
+    };
+  }
+
+  public startRun(
+    mode: GameMode,
+    archetype: ArchetypeId,
+    seed = Date.now()
+  ): void {
+    this.rng = new SeededRng(seed);
+    this.bus.clear();
+    this.projectiles.reset();
+    this.projectiles.condensedMerges = 0;
+    this.particles.reset();
+    this.damageNumbers.reset();
+    this.bursts = [];
+    this.audioQueue = [];
+    this.enemies = [];
+    this.summons = [];
+    this.rewards = [];
+    this.shopItems = [];
+    this.hitstopTimer = 0;
+    this.shakeIntensity = 0;
+    this.timeScale = 1;
+    this.bulletTimeWasActive = false;
+    this.mode = mode;
+    this.stats = this.createEmptyStats();
+
+    const starter = ARCHETYPES[archetype];
+    this.player = {
+      x: ARENA_W * 0.5,
+      y: ARENA_H * 0.5,
+      vx: 0,
+      vy: 0,
+      aimX: ARENA_W * 0.75,
+      aimY: ARENA_H * 0.5,
+      radius: 14,
+      hp: starter.baseHp,
+      maxHp: starter.baseHp,
+      shield: 0,
+      energy: 4,
+      maxEnergy: 5,
+      energyRegen: 1.05,
+      bulletTime: 100,
+      maxBulletTime: 100,
+      bulletTimeActive: false,
+      dodgeCooldown: 0,
+      dodgeTimer: 0,
+      dodgeDirX: 1,
+      dodgeDirY: 0,
+      invulnTimer: 0,
+      hitFlashSec: 0,
+      baseDamage: starter.baseDamage,
+      fireCooldown: 0,
+      fireInterval: starter.fireInterval,
+      moveSpeed: 285,
+      gold: 30,
+      comboCount: 0,
+      comboTimer: 0,
+      verdictStacks: 0,
+      verdictMult: 0.65,
+      archetype,
+      playMode: starter.playMode,
+      activeMods: [],
+      activeBuffs: [],
+      relics: [{ id: starter.starterRelicId, stacks: 1 }],
+      afterimages: []
+    };
+
+    this.deck = createInitialDeck(archetype, this.rng);
+    this.registerCoreBusHooks();
+
+    if (mode === 'campaign') {
+      this.chapterIndex = 1;
+      this.endlessFloor = 0;
+      this.loadChapter(1);
+    } else {
+      this.chapterIndex = 1;
+      this.endlessFloor = 1;
+      this.loadEndlessFloor(1);
+    }
+
+    this.phase = 'playing';
+  }
+
+  private registerCoreBusHooks(): void {
+    // Exhaust -> bonus homing lightning arc when exhaustToDamage buff active
+    this.bus.on('onCardExhausted', () => {
+      const st = this.getStats();
+      if (st.exhaustToDamage > 0 && this.enemies.length > 0) {
+        const target = this.findNearestEnemy(this.player.x, this.player.y);
+        if (target) {
+          const angle = Math.atan2(target.y - this.player.y, target.x - this.player.x);
+          const dmg = safeMul(st.exhaustToDamage, st.damageMul);
+          this.projectiles.spawn({
+            friendly: true,
+            x: this.player.x,
+            y: this.player.y,
+            vx: Math.cos(angle) * 760,
+            vy: Math.sin(angle) * 760,
+            radius: 6,
+            damage: dmg,
+            isCrit: this.rng.next() < st.critChance,
+            pierceLeft: 1,
+            bouncesLeft: 1,
+            splitCount: 0,
+            homing: 7,
+            age: 0,
+            maxAge: 2.0,
+            spriteId: 'proj_shard'
+          });
+        }
+      }
+      // Cascade passive: exhausting an ephemeral restores a sliver of bullet time & combo
+      if (this.player.archetype === 'cascade') {
+        this.player.bulletTime = Math.min(
+          this.getMaxBulletTime(),
+          this.player.bulletTime + 4
+        );
+      }
+    });
+
+    // Kill -> combo + bullet time recharge + kill-charge special cards + cascade synergy
+    this.bus.on('onKill', ({ x, y, isBoss }) => {
+      this.player.comboCount += 1;
+      this.player.comboTimer = 3.5;
+      chargeKillSpecialCards(this.deck, isBoss ? 4 : 1);
+      const st = this.getStats();
+      this.player.bulletTime = Math.min(
+        this.getMaxBulletTime(),
+        this.player.bulletTime + (isBoss ? 40 : 9) * st.btGainMul
+      );
+      if (this.player.archetype === 'cascade' && this.rng.next() < 0.45) {
+        generateEphemeralCard(this.deck, 'temp_shard_bolt', 1, this.bus, 'kill_cascade');
+        this.stats.ephemeralGenerated += 1;
+      }
+      if (this.player.archetype === 'verdict') {
+        this.player.verdictStacks = Math.min(20, this.player.verdictStacks + 1);
+      }
+      this.spawnExplosionParticles(x, y, isBoss ? 34 : 14, isBoss ? '#facc15' : '#f43f5e');
+    });
+
+    this.bus.on('onCardExpired', () => {
+      this.stats.ephemeralExpired += 1;
+    });
+
+    this.bus.on('onCardDepleted', () => {
+      this.stats.standardDepleted += 1;
+    });
+
+    this.bus.on('onBulletTimeEnter', () => {
+      this.pushAudio({ type: 'bt_enter' });
+      if (this.player.archetype === 'verdict') {
+        this.player.verdictStacks = Math.min(20, this.player.verdictStacks + 1);
+      }
+    });
+  }
+
+  public getMaxBulletTime(): number {
+    let extra = 0;
+    for (const r of this.player.relics) {
+      const def = RELIC_MAP.get(r.id);
+      if (def?.stats.btMaxAdd) extra += def.stats.btMaxAdd * r.stacks;
+    }
+    return this.player.maxBulletTime + extra;
+  }
+
+  public getStats() {
+    const law = this.chapter.lawMod;
+    return computePlayerStats(
+      this.player,
+      this.deck?.hand ?? [],
+      law?.critBonus ?? 0,
+      law?.cardGenBonus ?? 0
+    );
+  }
+
+  public loadChapter(index: number): void {
+    const gen = generateChapterFloor(index, this.rng);
+    this.chapter = gen.chapter;
+    this.chapterIndex = index;
+    this.rooms = gen.rooms;
+    this.currentHpScale = Math.pow(2.25, index - 1);
+    this.currentDamageScale = 1 + (index - 1) * 0.72;
+    this.currentSpeedScale = 1 + (index - 1) * 0.16;
+    this.currentAffixes = [];
+    this.enterRoom(gen.startId, null);
+    this.showBanner(`${this.chapter.name} · ${this.chapter.subtitle}`, 2.6);
+  }
+
+  public loadEndlessFloor(floor: number): void {
+    this.endlessFloor = floor;
+    this.stats.endlessFloor = Math.max(this.stats.endlessFloor, floor);
+    const spec = generateEndlessFloor(floor, this.rng);
+    this.chapter = spec.chapterVisual;
+    this.currentHpScale = spec.hpScale;
+    this.currentDamageScale = spec.damageScale;
+    this.currentSpeedScale = spec.speedScale;
+    this.currentAffixes = spec.affixes;
+    this.rooms = new Map([[spec.room.id, spec.room]]);
+    this.enterRoom(spec.room.id, null);
+    this.showBanner(
+      `永恒爬塔 · 第 ${floor} 层${spec.isBossFloor ? ' [融合 BOSS]' : ''}`,
+      2.2
+    );
+  }
+
+  public enterRoom(
+    roomId: string,
+    enteredFrom: 'N' | 'S' | 'E' | 'W' | null
+  ): void {
+    const room = this.rooms.get(roomId);
+    if (!room) return;
+    this.currentRoom = room;
+    room.visited = true;
+    this.projectiles.reset();
+    this.enemies = [];
+    this.summons = [];
+    this.bursts = [];
+    purgeEphemeralOnRoomExit(this.deck, this.rng, this.bus);
+
+    // Position player cleanly inside room away from doors
+    if (enteredFrom === 'N') {
+      this.player.x = ARENA_W * 0.5;
+      this.player.y = ARENA_H - WALL_PAD - 56;
+    } else if (enteredFrom === 'S') {
+      this.player.x = ARENA_W * 0.5;
+      this.player.y = WALL_PAD + 56;
+    } else if (enteredFrom === 'E') {
+      this.player.x = WALL_PAD + 56;
+      this.player.y = ARENA_H * 0.5;
+    } else if (enteredFrom === 'W') {
+      this.player.x = ARENA_W - WALL_PAD - 56;
+      this.player.y = ARENA_H * 0.5;
+    } else {
+      this.player.x = ARENA_W * 0.5;
+      this.player.y = ARENA_H * 0.72;
+    }
+
+    if (!room.cleared && room.enemyWaveIds.length > 0) {
+      const count = room.enemyWaveIds.length;
+      for (let i = 0; i < count; i++) {
+        const defId = room.enemyWaveIds[i];
+        const isBoss = defId.startsWith('boss_');
+        const angle = (Math.PI * 2 * i) / Math.max(1, count);
+        const dist = isBoss ? 0 : 180 + (i % 2) * 75;
+        let sx = isBoss ? ARENA_W * 0.5 : ARENA_W * 0.5 + Math.cos(angle) * dist;
+        let sy = isBoss ? ARENA_H * 0.3 : ARENA_H * 0.38 + Math.sin(angle) * dist * 0.6;
+        // Ensure spawn isn't right on top of player
+        if (Math.hypot(sx - this.player.x, sy - this.player.y) < 170) {
+          sx = ARENA_W - this.player.x;
+          sy = ARENA_H - this.player.y;
+        }
+        this.enemies.push(
+          spawnEnemyEntity(
+            defId,
+            sx,
+            sy,
+            this.currentHpScale,
+            this.currentDamageScale,
+            this.currentSpeedScale,
+            this.currentAffixes,
+            this.rng
+          )
+        );
+      }
+      if (room.type === 'boss') {
+        this.pushAudio({ type: 'boss_warn' });
+      }
+    } else if (room.type === 'treasure' && !room.treasureOpened) {
+      room.treasureOpened = true;
+      this.openRewardChoice('relic');
+    } else if (room.type === 'shop') {
+      this.prepareShopInventory();
+    }
+  }
+
+  public triggerDodge(): boolean {
+    if (this.phase !== 'playing') return false;
+    if (this.player.dodgeCooldown > 0) return false;
+    let dx = (this.input.right ? 1 : 0) - (this.input.left ? 1 : 0);
+    let dy = (this.input.down ? 1 : 0) - (this.input.up ? 1 : 0);
+    if (dx === 0 && dy === 0) {
+      dx = this.player.aimX - this.player.x;
+      dy = this.player.aimY - this.player.y;
+    }
+    const len = Math.hypot(dx, dy) || 1;
+    this.player.dodgeDirX = dx / len;
+    this.player.dodgeDirY = dy / len;
+    this.player.dodgeTimer = 0.17;
+    this.player.invulnTimer = Math.max(this.player.invulnTimer, 0.28);
+    this.player.dodgeCooldown = 0.72;
+    this.pushAudio({ type: 'dodge' });
+    this.bus.emit('onDodge', { x: this.player.x, y: this.player.y });
+    return true;
+  }
+
+  public playAnchoredCard(slotIndex: number): boolean {
+    if (this.phase !== 'playing') return false;
+    const card = this.deck.anchored[slotIndex];
+    if (!card || card.cooldownRemaining > 0) return false;
+    return this.executeCard(card, true);
+  }
+
+  public playHandCard(handIndex: number): boolean {
+    if (this.phase !== 'playing') return false;
+    const card = this.deck.hand[handIndex];
+    if (!card) return false;
+    return this.executeCard(card, false);
+  }
+
+  public canPlayCard(card: CardInstance, fromAnchored = false): boolean {
+    if (this.phase !== 'playing') return false;
+    const def = getCardDef(card.defId);
+    if (fromAnchored && card.cooldownRemaining > 0) return false;
+    if (def.lifecycle === 'SPECIAL') {
+      if (def.specialRule === 'ONLY_IN_BULLET_TIME' && !this.player.bulletTimeActive) {
+        return false;
+      }
+      if (def.specialRule === 'BLOOD_PACT') {
+        return this.player.hp > (def.bloodCost ?? 10);
+      }
+      if (def.specialRule === 'CHARGE_ON_KILL') {
+        return card.killCharge >= (def.killChargeRequired ?? 4);
+      }
+    }
+    return this.player.energy >= def.cost;
+  }
+
+  private drawAndTriggerAutoCards(count: number): void {
+    const drawn = drawCards(this.deck, count, this.rng);
+    for (const c of drawn) {
+      const def = getCardDef(c.defId);
+      if (def.lifecycle === 'SPECIAL' && def.specialRule === 'AUTO_ON_DRAW') {
+        this.executeCard(c, false, true);
+      }
+    }
+  }
+
+  private executeCard(
+    card: CardInstance,
+    fromAnchored: boolean,
+    bypassChecks = false
+  ): boolean {
+    const def = getCardDef(card.defId);
+    if (!bypassChecks && !this.canPlayCard(card, fromAnchored)) return false;
+
+    if (!bypassChecks) {
+      if (def.lifecycle === 'SPECIAL' && def.specialRule === 'BLOOD_PACT') {
+        const hpCost = def.bloodCost ?? 10;
+        this.player.hp = Math.max(1, this.player.hp - hpCost);
+      } else {
+        this.player.energy = Math.max(0, this.player.energy - def.cost);
+      }
+    }
+
+    const st = this.getStats();
+    const levelScale = 1 + card.upgradeLevel * 0.28 + card.overlimitStacks * 0.45;
+    const fx = def.effects;
+    const repeatCount =
+      def.lifecycle === 'SPECIAL' && def.specialRule === 'ECHO_REPEAT' ? 2 : 1;
+
+    for (let rep = 0; rep < repeatCount; rep++) {
+      if (fx.fireProjectile) {
+        const bonus = def.overlimitScalable ? st.bonusProjectiles : 0;
+        const totalCount = Math.min(
+          40,
+          fx.fireProjectile.count + bonus + card.overlimitStacks
+        );
+        this.firePlayerVolley(
+          this.player.x,
+          this.player.y,
+          this.player.aimX,
+          this.player.aimY,
+          {
+            ...fx.fireProjectile,
+            count: totalCount,
+            damageMul: safeMul(fx.fireProjectile.damageMul, levelScale),
+            pierce: (fx.fireProjectile.pierce ?? 0) + st.pierceAdd,
+            bounces: (fx.fireProjectile.bounces ?? 0) + st.bounceAdd,
+            splitCount: (fx.fireProjectile.splitCount ?? 0) + st.splitAdd
+          },
+          'player'
+        );
+      }
+
+      if (fx.directStrike) {
+        this.resolveDirectStrike(fx.directStrike, levelScale);
+      }
+
+      if (fx.statSurvive) {
+        const ss = fx.statSurvive;
+        if (ss.baseDamageAdd) {
+          this.player.baseDamage += ss.baseDamageAdd;
+        }
+        if (ss.maxHpAdd) {
+          this.player.maxHp += ss.maxHpAdd;
+          this.player.hp = Math.min(this.player.maxHp, this.player.hp + ss.maxHpAdd);
+        }
+        if (ss.heal) {
+          this.player.hp = Math.min(
+            this.player.maxHp,
+            this.player.hp + Math.round(ss.heal * levelScale)
+          );
+        }
+        if (ss.shield) {
+          this.player.shield = Math.min(
+            this.player.maxHp * 1.5,
+            this.player.shield + Math.round(ss.shield * levelScale)
+          );
+        }
+      }
+
+      if (fx.debuffEnemies) {
+        const db = fx.debuffEnemies;
+        for (const e of this.enemies) {
+          if (Math.hypot(e.x - this.player.aimX, e.y - this.player.aimY) <= db.radius ||
+              Math.hypot(e.x - this.player.x, e.y - this.player.y) <= db.radius) {
+            if (db.vulnerableMul) {
+              e.vulnerableSec = Math.max(e.vulnerableSec, db.durationSec);
+              e.vulnerableMul = Math.max(e.vulnerableMul, db.vulnerableMul);
+            }
+            if (db.slowMul) {
+              e.slowSec = Math.max(e.slowSec, db.durationSec);
+              e.slowMul = Math.min(e.slowMul, db.slowMul);
+            }
+            if (db.burnDps) {
+              e.burnSec = Math.max(e.burnSec, db.durationSec);
+              e.burnDps = Math.max(e.burnDps, safeMul(db.burnDps, st.damageMul));
+            }
+          }
+        }
+        this.bursts.push({
+          x: this.player.aimX,
+          y: this.player.aimY,
+          radius: db.radius * 0.65,
+          color: '#a855f7',
+          age: 0,
+          maxAge: 0.35,
+          kind: 'ring'
+        });
+      }
+
+      if (fx.addAttackMod) {
+        this.player.activeMods.push({
+          spec: {
+            ...fx.addAttackMod,
+            bonusProjectiles:
+              (fx.addAttackMod.bonusProjectiles ?? 0) +
+              Math.floor(card.overlimitStacks / 2)
+          },
+          remaining: fx.addAttackMod.durationSec
+        });
+      }
+
+      if (fx.addBuffLaw) {
+        const b = fx.addBuffLaw;
+        if (b.shield) {
+          this.player.shield = Math.min(
+            this.player.maxHp * 1.5,
+            this.player.shield + Math.round(b.shield * levelScale)
+          );
+        }
+        if (b.heal) {
+          this.player.hp = Math.min(
+            this.player.maxHp,
+            this.player.hp + Math.round(b.heal * levelScale)
+          );
+        }
+        this.player.activeBuffs.push({ spec: { ...b }, remaining: b.durationSec });
+      }
+
+      if (fx.spawnSummon) {
+        const sp = fx.spawnSummon;
+        const spawnCount = sp.count + Math.floor(card.overlimitStacks / 2);
+        for (let i = 0; i < spawnCount; i++) {
+          this.spawnSummonUnit(sp, levelScale, i, spawnCount);
+        }
+      }
+
+      if (fx.generateCard) {
+        const gc = fx.generateCard;
+        const genTotal = gc.count + st.genCardBonus;
+        const created = generateEphemeralCard(
+          this.deck,
+          gc.cardId,
+          genTotal,
+          this.bus,
+          card.defId,
+          gc.upgradeBonus ?? card.upgradeLevel
+        );
+        this.stats.ephemeralGenerated += created.length;
+        if (created.length > 0) {
+          this.pushAudio({ type: 'card_gen', combo: this.player.comboCount });
+        }
+      }
+
+      if (fx.rechargeStandardUses) {
+        rechargeStandardCardUses(this.deck, fx.rechargeStandardUses);
+      }
+
+      if (fx.drawCards) {
+        this.drawAndTriggerAutoCards(fx.drawCards);
+      }
+      if (fx.gainEnergy) {
+        this.player.energy = Math.min(
+          this.player.maxEnergy + 3,
+          this.player.energy + fx.gainEnergy
+        );
+      }
+      if (fx.gainBulletTime) {
+        this.player.bulletTime = Math.min(
+          this.getMaxBulletTime(),
+          this.player.bulletTime + fx.gainBulletTime * st.btGainMul
+        );
+      }
+      if (fx.verdictCharge) {
+        const addStacks = fx.verdictCharge.stacks + Math.floor(card.upgradeLevel);
+        this.player.verdictStacks = Math.min(35, this.player.verdictStacks + addStacks);
+        this.player.verdictMult = Math.max(
+          this.player.verdictMult,
+          fx.verdictCharge.multPerStack + st.verdictMultBonus
+        );
+      }
+      if (fx.tactical) {
+        this.resolveTacticalEffect(fx.tactical, levelScale);
+      }
+      if (fx.selfDamage && fx.selfDamage > 0) {
+        this.damagePlayer(fx.selfDamage, true);
+      }
+    }
+
+    resolveCardPostPlay(this.deck, card, fromAnchored, this.bus);
+    this.stats.cardsPlayed += 1;
+    this.pushAudio({ type: 'card_play', combo: this.player.comboCount });
+
+    // Cascade archetype: INSTANT_CHAIN auto-dumps 0-cost ephemeral cards when chain buff active
+    if (
+      (this.player.archetype === 'cascade' || st.autoChainNext) &&
+      def.lifecycle !== 'EPHEMERAL' &&
+      !fromAnchored &&
+      !bypassChecks
+    ) {
+      const maxChain = 1 + st.chainTriggerBonus + (st.autoChainNext ? 1 : 0);
+      let chained = 0;
+      while (chained < maxChain) {
+        const epIdx = this.deck.hand.findIndex(
+          (c) =>
+            getCardDef(c.defId).lifecycle === 'EPHEMERAL' &&
+            getCardDef(c.defId).cost === 0 &&
+            !c.isInterference
+        );
+        if (epIdx < 0) break;
+        this.executeCard(this.deck.hand[epIdx], false);
+        chained++;
+      }
+    }
+
+    return true;
+  }
+
+  private resolveDirectStrike(
+    ds: NonNullable<ReturnType<typeof getCardDef>['effects']['directStrike']>,
+    levelScale: number
+  ): void {
+    const st = this.getStats();
+    const isCrit = this.rng.next() < st.critChance;
+    let dmg = safeMul(safeMul(this.player.baseDamage * ds.damageMul, levelScale), st.damageMul);
+    if (isCrit) dmg = safeMul(dmg, st.critMul);
+
+    if (ds.kind === 'chain_lightning') {
+      const targets = [...this.enemies]
+        .sort(
+          (a, b) =>
+            Math.hypot(a.x - this.player.x, a.y - this.player.y) -
+            Math.hypot(b.x - this.player.x, b.y - this.player.y)
+        )
+        .slice(0, ds.targets ?? 4);
+      for (const e of targets) {
+        if (Math.hypot(e.x - this.player.x, e.y - this.player.y) <= ds.radius * 1.4) {
+          this.applyDamageToEnemy(e, dmg, isCrit, 0, 0);
+          this.bursts.push({
+            x: e.x,
+            y: e.y,
+            radius: 42,
+            color: '#38bdf8',
+            age: 0,
+            maxAge: 0.25,
+            kind: 'ring'
+          });
+        }
+      }
+      this.addShake(5);
+    } else if (ds.kind === 'meteor_aoe') {
+      for (const e of [...this.enemies]) {
+        if (Math.hypot(e.x - this.player.aimX, e.y - this.player.aimY) <= ds.radius) {
+          this.applyDamageToEnemy(e, dmg, true, 0, 0);
+        }
+      }
+      this.bursts.push({
+        x: this.player.aimX,
+        y: this.player.aimY,
+        radius: ds.radius,
+        color: '#f97316',
+        age: 0,
+        maxAge: 0.45,
+        kind: 'ring'
+      });
+      this.triggerHitstop(0.04);
+      this.addShake(9);
+    } else if (ds.kind === 'execute_beam') {
+      for (const e of [...this.enemies]) {
+        if (Math.hypot(e.x - this.player.x, e.y - this.player.y) <= ds.radius) {
+          this.applyDamageToEnemy(e, dmg, true, 0, 0);
+        }
+      }
+      this.bursts.push({
+        x: this.player.x,
+        y: this.player.y,
+        radius: ds.radius * 0.85,
+        color: '#fde047',
+        age: 0,
+        maxAge: 0.42,
+        kind: 'ring'
+      });
+      this.triggerHitstop(0.055);
+      this.addShake(11);
+      this.pushAudio({ type: 'verdict_boom' });
+    }
+  }
+
+  private spawnSummonUnit(
+    sp: NonNullable<ReturnType<typeof getCardDef>['effects']['spawnSummon']>,
+    levelScale: number,
+    index: number,
+    total: number
+  ): void {
+    const st = this.getStats();
+    while (this.summons.length >= st.summonCap) {
+      this.summons.shift();
+    }
+    // Deploy command: swarm places units near aimed point!
+    const anchorX =
+      this.player.playMode === 'DEPLOY_COMMAND' ? this.player.aimX : this.player.x;
+    const anchorY =
+      this.player.playMode === 'DEPLOY_COMMAND' ? this.player.aimY : this.player.y;
+    const angle = (Math.PI * 2 * index) / Math.max(1, total);
+    const offset = total > 1 ? 34 : 0;
+    const clamped = clampToArena(
+      anchorX + Math.cos(angle) * offset,
+      anchorY + Math.sin(angle) * offset,
+      14
+    );
+
+    const summon: SummonEntity = {
+      id: `sum_${this.summonUidSeq++}`,
+      summonType: sp.summonType,
+      x: clamped.x,
+      y: clamped.y,
+      vx: 0,
+      vy: 0,
+      radius: sp.summonType === 'kamikaze' ? 10 : 14,
+      hp: Math.round(sp.hp * levelScale),
+      maxHp: Math.round(sp.hp * levelScale),
+      damageMul: safeMul(sp.damageMul, levelScale),
+      fireInterval: sp.fireInterval,
+      fireCooldown: 0.15,
+      ttl: sp.durationSec,
+      maxTtl: sp.durationSec,
+      inheritMods: sp.inheritMods,
+      spriteId: sp.spriteId,
+      orbitAngle: angle
+    };
+    this.summons.push(summon);
+    this.bus.emit('onSummonSpawn', {
+      summonId: summon.id,
+      summonType: summon.summonType
+    });
+  }
+
+  private resolveTacticalEffect(
+    tac: NonNullable<ReturnType<typeof getCardDef>['effects']['tactical']>,
+    levelScale: number
+  ): void {
+    const st = this.getStats();
+    if (tac.kind === 'blink_slash') {
+      const dx = this.player.aimX - this.player.x;
+      const dy = this.player.aimY - this.player.y;
+      const dist = Math.min(220, Math.hypot(dx, dy) || 140);
+      const angle = Math.atan2(dy, dx);
+      const startX = this.player.x;
+      const startY = this.player.y;
+      const dest = clampToArena(
+        startX + Math.cos(angle) * dist,
+        startY + Math.sin(angle) * dist,
+        this.player.radius
+      );
+      this.player.x = dest.x;
+      this.player.y = dest.y;
+      this.player.invulnTimer = Math.max(this.player.invulnTimer, 0.32);
+      const dmg = safeMul(
+        safeMul(this.player.baseDamage * tac.power, levelScale),
+        st.damageMul
+      );
+      for (const e of [...this.enemies]) {
+        const midDist = Math.hypot(
+          e.x - (startX + dest.x) * 0.5,
+          e.y - (startY + dest.y) * 0.5
+        );
+        if (midDist <= tac.radius) {
+          this.applyDamageToEnemy(e, dmg, true, Math.cos(angle), Math.sin(angle));
+        }
+      }
+      this.bursts.push({
+        x: dest.x,
+        y: dest.y,
+        radius: tac.radius,
+        color: '#c084fc',
+        age: 0,
+        maxAge: 0.28,
+        kind: 'slash',
+        angle
+      });
+      this.addShake(7);
+    } else if (tac.kind === 'black_hole') {
+      const cx = this.player.aimX;
+      const cy = this.player.aimY;
+      const dmg = safeMul(
+        safeMul(this.player.baseDamage * tac.power, levelScale),
+        st.damageMul
+      );
+      for (const e of [...this.enemies]) {
+        const dist = Math.hypot(e.x - cx, e.y - cy);
+        if (dist <= tac.radius) {
+          const pull = e.role === 'boss' ? 0.22 : 0.68;
+          e.x += (cx - e.x) * pull;
+          e.y += (cy - e.y) * pull;
+          this.applyDamageToEnemy(e, dmg, false, 0, 0);
+        }
+      }
+      this.bursts.push({
+        x: cx,
+        y: cy,
+        radius: tac.radius,
+        color: '#a855f7',
+        age: 0,
+        maxAge: 0.55,
+        kind: 'blackhole'
+      });
+      this.addShake(6);
+    } else if (tac.kind === 'clear_bullets') {
+      let cleared = 0;
+      for (let pi = this.projectiles.activeItems.length - 1; pi >= 0; pi--) {
+        const p = this.projectiles.activeItems[pi];
+        if (!p.active || p.friendly) continue;
+        if (Math.hypot(p.x - this.player.x, p.y - this.player.y) <= tac.radius) {
+          this.projectiles.release(p);
+          cleared++;
+        }
+      }
+      this.player.shield = Math.min(this.player.maxHp * 1.5, this.player.shield + cleared);
+      this.bursts.push({
+        x: this.player.x,
+        y: this.player.y,
+        radius: tac.radius,
+        color: '#22d3ee',
+        age: 0,
+        maxAge: 0.35,
+        kind: 'ring'
+      });
+    } else if (tac.kind === 'discharge_verdict') {
+      this.dischargeVerdictSlash(tac.power * levelScale, tac.radius);
+    }
+  }
+
+  public dischargeVerdictSlash(basePower = 1.75, radius = 260): void {
+    const st = this.getStats();
+    const stacks = Math.max(1, this.player.verdictStacks);
+    const stackMult = 1 + stacks * (this.player.verdictMult + st.verdictMultBonus) * 0.72;
+    const dmg = safeMul(
+      safeMul(safeMul(this.player.baseDamage * basePower, stackMult), st.damageMul),
+      st.critMul
+    );
+    const angle = Math.atan2(
+      this.player.aimY - this.player.y,
+      this.player.aimX - this.player.x
+    );
+    let hits = 0;
+    for (const e of [...this.enemies]) {
+      const dx = e.x - this.player.x;
+      const dy = e.y - this.player.y;
+      const dist = Math.hypot(dx, dy);
+      const diff = Math.abs(Math.atan2(Math.sin(Math.atan2(dy, dx) - angle), Math.cos(Math.atan2(dy, dx) - angle)));
+      if (dist <= radius * 0.85 || (dist <= radius * 1.6 && diff < 0.55)) {
+        this.applyDamageToEnemy(e, dmg, true, Math.cos(angle), Math.sin(angle));
+        hits++;
+      }
+    }
+    this.player.verdictStacks = 0;
+    this.bursts.push({
+      x: this.player.x,
+      y: this.player.y,
+      radius: radius * 1.25,
+      color: '#facc15',
+      age: 0,
+      maxAge: 0.42,
+      kind: 'slash',
+      angle
+    });
+    if (hits > 0) {
+      this.triggerHitstop(0.055);
+      this.addShake(12);
+    }
+    this.pushAudio({ type: 'verdict_boom', intensity: Math.min(2, stacks * 0.25) });
+  }
+
+  private firePlayerVolley(
+    ox: number,
+    oy: number,
+    tx: number,
+    ty: number,
+    spec: NonNullable<ReturnType<typeof getCardDef>['effects']['fireProjectile']>,
+    source: 'player' | 'summon'
+  ): void {
+    const st = this.getStats();
+    const lawSpeedMul = this.chapter.lawMod?.projectileSpeedMul ?? 1;
+    const baseAngle = Math.atan2(ty - oy, tx - ox);
+    const count = Math.max(1, spec.count);
+    const spreadRad = ((spec.spreadDeg || 0) * Math.PI) / 180;
+
+    for (let i = 0; i < count; i++) {
+      const t = count === 1 ? 0 : i / (count - 1) - 0.5;
+      const angle = baseAngle + t * spreadRad;
+      const isCrit = this.rng.next() < st.critChance;
+      let dmg = safeMul(this.player.baseDamage * spec.damageMul, st.damageMul);
+      if (isCrit) dmg = safeMul(dmg, st.critMul);
+      const speed = spec.speed * lawSpeedMul;
+
+      this.projectiles.spawn({
+        friendly: true,
+        x: ox,
+        y: oy,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        radius: spec.radius,
+        damage: dmg,
+        isCrit,
+        pierceLeft: spec.pierce ?? 0,
+        bouncesLeft: spec.bounces ?? 0,
+        splitCount: spec.splitCount ?? 0,
+        homing: spec.homing ?? 0,
+        age: 0,
+        maxAge: spec.orbitSec ?? (spec.delayDetonateSec ?? 2.2),
+        orbitAngle: spec.orbitSec ? (Math.PI * 2 * i) / count : undefined,
+        orbitRadius: spec.orbitSec ? 64 : undefined,
+        delayDetonateSec: spec.delayDetonateSec,
+        isLaser: spec.isLaser,
+        spriteId: spec.spriteId
+      });
+    }
+
+    this.stats.peakProjectiles = Math.max(
+      this.stats.peakProjectiles,
+      this.projectiles.activeCount
+    );
+    this.stats.condensedMerges = this.projectiles.condensedMerges;
+
+    if (source === 'player') {
+      this.pushAudio({ type: 'shoot' });
+    }
+    this.bus.emit('onAttack', {
+      damage: safeMul(this.player.baseDamage * spec.damageMul, st.damageMul),
+      projectileCount: count,
+      source
+    });
+  }
+
+  public step(rawDt: number): void {
+    const dt = Math.max(0, Math.min(0.05, rawDt));
+    if (this.phase !== 'playing') return;
+
+    if (this.bannerTimer > 0) this.bannerTimer = Math.max(0, this.bannerTimer - dt);
+    if (this.shakeIntensity > 0) {
+      this.shakeIntensity = Math.max(0, this.shakeIntensity * Math.pow(0.004, dt) - dt * 1.5);
+    }
+
+    // Hitstop freeze frame (25ms-65ms)
+    if (this.hitstopTimer > 0) {
+      this.hitstopTimer = Math.max(0, this.hitstopTimer - dt);
+      return;
+    }
+
+    const st = this.getStats();
+
+    // Bullet time state
+    const wantsBt = this.input.bulletTimeHeld && this.player.bulletTime > 3;
+    this.player.bulletTimeActive = wantsBt;
+    if (wantsBt && !this.bulletTimeWasActive) {
+      this.bus.emit('onBulletTimeEnter', { remaining: this.player.bulletTime });
+    } else if (!wantsBt && this.bulletTimeWasActive) {
+      this.pushAudio({ type: 'bt_exit' });
+      // Verdict archetype: exiting bullet time with >= 2 stacks triggers automatic "拔刀斩"!
+      if (
+        this.player.playMode === 'CHARGE_VERDICT' &&
+        this.player.verdictStacks >= 2 &&
+        this.verdictSlashCooldown <= 0
+      ) {
+        this.dischargeVerdictSlash(1.85, 270);
+        this.verdictSlashCooldown = 0.85;
+      }
+    }
+    this.bulletTimeWasActive = wantsBt;
+
+    if (this.verdictSlashCooldown > 0) {
+      this.verdictSlashCooldown = Math.max(0, this.verdictSlashCooldown - dt);
+    }
+
+    if (wantsBt) {
+      this.timeScale = 0.2;
+      this.player.bulletTime = Math.max(0, this.player.bulletTime - 28 * st.btDrainMul * dt);
+      if (this.player.playMode === 'CHARGE_VERDICT') {
+        // Slowly accumulate charge in bullet time
+        if (this.rng.next() < dt * 1.8) {
+          this.player.verdictStacks = Math.min(25, this.player.verdictStacks + 1);
+        }
+      }
+    } else {
+      this.timeScale = 1.0;
+      this.player.bulletTime = Math.min(
+        this.getMaxBulletTime(),
+        this.player.bulletTime + 11 * st.btGainMul * dt
+      );
+    }
+
+    const worldDt = dt * this.timeScale;
+    const playerDt = dt * (wantsBt ? 0.62 : 1.0);
+    this.stats.elapsedSec += dt;
+
+    // Energy & cooldowns & buffs
+    this.player.energy = Math.min(
+      this.player.maxEnergy,
+      this.player.energy + this.player.energyRegen * st.energyRegenMul * dt
+    );
+    tickAnchoredCooldowns(this.deck, dt);
+
+    if (this.player.comboTimer > 0) {
+      this.player.comboTimer = Math.max(0, this.player.comboTimer - dt);
+      if (this.player.comboTimer === 0) this.player.comboCount = 0;
+    }
+
+    for (let i = this.player.activeMods.length - 1; i >= 0; i--) {
+      this.player.activeMods[i].remaining -= dt;
+      if (this.player.activeMods[i].remaining <= 0) {
+        this.player.activeMods.splice(i, 1);
+      }
+    }
+    for (let i = this.player.activeBuffs.length - 1; i >= 0; i--) {
+      this.player.activeBuffs[i].remaining -= dt;
+      if (this.player.activeBuffs[i].remaining <= 0) {
+        this.player.activeBuffs.splice(i, 1);
+      }
+    }
+
+    // Auto refill hand if empty
+    if (this.deck.hand.length === 0) {
+      this.drawAndTriggerAutoCards(3);
+    }
+
+    this.updatePlayerMovement(playerDt, st.moveSpeedMul);
+    this.updatePlayerCombat(dt, st);
+    this.updateHazards(worldDt);
+    this.updateSummons(worldDt, st);
+    this.updateEnemies(worldDt, dt);
+    this.updateProjectiles(worldDt);
+    this.particles.update(worldDt);
+    this.damageNumbers.update(dt);
+
+    for (let i = this.bursts.length - 1; i >= 0; i--) {
+      this.bursts[i].age += dt;
+      if (this.bursts[i].age >= this.bursts[i].maxAge) {
+        this.bursts.splice(i, 1);
+      }
+    }
+
+    // Room clear & door checks (never walk through doors on the frame a reward/victory modal opens)
+    if (!this.currentRoom.cleared && this.enemies.length === 0) {
+      this.onCurrentRoomCleared();
+    } else if (this.currentRoom.cleared && this.phase === 'playing') {
+      this.checkDoorTransition();
+    }
+  }
+
+  private updatePlayerMovement(dt: number, moveSpeedMul: number): void {
+    if (this.player.dodgeCooldown > 0) {
+      this.player.dodgeCooldown = Math.max(0, this.player.dodgeCooldown - dt);
+    }
+    if (this.player.invulnTimer > 0) {
+      this.player.invulnTimer = Math.max(0, this.player.invulnTimer - dt);
+    }
+    if (this.player.hitFlashSec > 0) {
+      this.player.hitFlashSec = Math.max(0, this.player.hitFlashSec - dt);
+    }
+
+    // Fade dodge afterimages
+    for (let i = this.player.afterimages.length - 1; i >= 0; i--) {
+      this.player.afterimages[i].alpha -= dt * 4.5;
+      if (this.player.afterimages[i].alpha <= 0) {
+        this.player.afterimages.splice(i, 1);
+      }
+    }
+
+    if (this.player.dodgeTimer > 0) {
+      this.player.dodgeTimer = Math.max(0, this.player.dodgeTimer - dt);
+      const speed = 760;
+      this.player.vx = this.player.dodgeDirX * speed;
+      this.player.vy = this.player.dodgeDirY * speed;
+      this.player.afterimages.push({
+        x: this.player.x,
+        y: this.player.y,
+        alpha: 0.72
+      });
+    } else {
+      let mx = (this.input.right ? 1 : 0) - (this.input.left ? 1 : 0);
+      let my = (this.input.down ? 1 : 0) - (this.input.up ? 1 : 0);
+      const len = Math.hypot(mx, my);
+      if (len > 0) {
+        mx /= len;
+        my /= len;
+      }
+      const speed = this.player.moveSpeed * moveSpeedMul;
+      this.player.vx = mx * speed;
+      this.player.vy = my * speed;
+    }
+
+    const next = clampToArena(
+      this.player.x + this.player.vx * dt,
+      this.player.y + this.player.vy * dt,
+      this.player.radius
+    );
+    this.player.x = next.x;
+    this.player.y = next.y;
+  }
+
+  private updatePlayerCombat(
+    dt: number,
+    st: ReturnType<GameEngine['getStats']>
+  ): void {
+    this.player.aimX = this.input.aimX;
+    this.player.aimY = this.input.aimY;
+
+    if (this.player.fireCooldown > 0) {
+      this.player.fireCooldown = Math.max(0, this.player.fireCooldown - dt);
+    }
+    if (this.autoWeaveTimer > 0) {
+      this.autoWeaveTimer = Math.max(0, this.autoWeaveTimer - dt);
+    }
+
+    if (this.input.fireHeld && this.player.fireCooldown <= 0) {
+      const interval = Math.max(0.06, this.player.fireInterval / st.fireRateMul);
+      this.player.fireCooldown = interval;
+      this.firePlayerVolley(
+        this.player.x,
+        this.player.y,
+        this.player.aimX,
+        this.player.aimY,
+        {
+          count: 1 + st.bonusProjectiles,
+          damageMul: 1.0,
+          speed: 680,
+          spreadDeg: st.bonusProjectiles > 0 ? Math.min(48, 8 + st.bonusProjectiles * 5) : 0,
+          radius: 5,
+          pierce: st.pierceAdd,
+          bounces: st.bounceAdd,
+          splitCount: st.splitAdd,
+          spriteId: 'proj_player_bolt'
+        },
+        'player'
+      );
+
+      // Barrage archetype: RAPID_WEAVE automatically weaves ready 0-cost/anchored attack mod cards!
+      if (this.player.playMode === 'RAPID_WEAVE' && this.autoWeaveTimer <= 0) {
+        this.autoWeaveTimer = 0.55;
+        if (this.deck.anchored[0] && this.deck.anchored[0].cooldownRemaining <= 0) {
+          this.playAnchoredCard(0);
+        } else {
+          const modIdx = this.deck.hand.findIndex((c) => {
+            const d = getCardDef(c.defId);
+            return d.category === 'ATTACK_MOD' && d.cost <= this.player.energy && d.cost <= 1;
+          });
+          if (modIdx >= 0) {
+            this.playHandCard(modIdx);
+          }
+        }
+      }
+    }
+  }
+
+  private updateHazards(dt: number): void {
+    for (const h of this.currentRoom.hazards) {
+      if (!h.active) continue;
+      h.timer += dt;
+
+      if (h.type === 'conveyor') {
+        const insidePlayer =
+          Math.abs(this.player.x - h.x) <= h.w * 0.5 &&
+          Math.abs(this.player.y - h.y) <= h.h * 0.5;
+        if (insidePlayer) {
+          const moved = clampToArena(
+            this.player.x + h.dirX * 145 * dt,
+            this.player.y + h.dirY * 145 * dt,
+            this.player.radius
+          );
+          this.player.x = moved.x;
+          this.player.y = moved.y;
+        }
+      } else if (h.type === 'pulse_floor') {
+        const cycle = h.timer % 3.5;
+        if (cycle >= 2.75 && cycle - dt < 2.75) {
+          if (Math.hypot(this.player.x - h.x, this.player.y - h.y) <= h.radius) {
+            this.damagePlayer(8);
+          }
+          for (const e of [...this.enemies]) {
+            if (Math.hypot(e.x - h.x, e.y - h.y) <= h.radius) {
+              this.applyDamageToEnemy(e, 24, false, 0, 0);
+            }
+          }
+        }
+      } else if (h.type === 'moving_laser') {
+        h.x = ARENA_W * 0.5 + Math.sin(h.timer * 0.9) * (ARENA_W * 0.32);
+        const hitPlayer =
+          Math.abs(this.player.x - h.x) <= h.w * 0.5 + this.player.radius * 0.6 &&
+          Math.abs(this.player.y - h.y) <= h.h * 0.5;
+        if (hitPlayer) {
+          this.damagePlayer(9);
+        }
+      } else if (h.type === 'sacrifice_altar' && !h.used) {
+        if (Math.hypot(this.player.x - h.x, this.player.y - h.y) <= h.radius + this.player.radius) {
+          h.used = true;
+          this.player.hp = Math.max(15, this.player.hp - 15);
+          this.player.gold += 35;
+          upgradeRandomCards(this.deck, 2, this.rng);
+          this.showBanner('献祭祭坛回应：-15 HP，+35 金币，2 张牌强化！', 2.0);
+        }
+      }
+    }
+  }
+
+  private detonateBarrel(barrel: HazardEntity): void {
+    if (!barrel.active) return;
+    barrel.active = false;
+    const radius = 155;
+    const dmg = safeMul(this.player.baseDamage * 5.2, this.getStats().damageMul);
+    for (const e of [...this.enemies]) {
+      if (Math.hypot(e.x - barrel.x, e.y - barrel.y) <= radius) {
+        this.applyDamageToEnemy(e, dmg, true, 0, 0);
+      }
+    }
+    this.bursts.push({
+      x: barrel.x,
+      y: barrel.y,
+      radius,
+      color: '#f97316',
+      age: 0,
+      maxAge: 0.38,
+      kind: 'ring'
+    });
+    this.spawnExplosionParticles(barrel.x, barrel.y, 24, '#f97316');
+    this.addShake(9);
+    this.triggerHitstop(0.035);
+    // Chain detonate nearby barrels
+    for (const other of this.currentRoom.hazards) {
+      if (
+        other.active &&
+        other.type === 'explosive_barrel' &&
+        Math.hypot(other.x - barrel.x, other.y - barrel.y) <= radius
+      ) {
+        this.detonateBarrel(other);
+      }
+    }
+  }
+
+  private updateSummons(
+    dt: number,
+    st: ReturnType<GameEngine['getStats']>
+  ): void {
+    for (let i = this.summons.length - 1; i >= 0; i--) {
+      const s = this.summons[i];
+      s.ttl -= dt;
+      if (s.ttl <= 0 || s.hp <= 0) {
+        this.summons.splice(i, 1);
+        continue;
+      }
+
+      const target = this.findNearestEnemy(s.x, s.y);
+
+      if (s.summonType === 'drone') {
+        s.orbitAngle += dt * 2.4;
+        s.x = this.player.x + Math.cos(s.orbitAngle) * 62;
+        s.y = this.player.y + Math.sin(s.orbitAngle) * 62;
+      } else if (s.summonType === 'kamikaze' && target) {
+        const angle = Math.atan2(target.y - s.y, target.x - s.x);
+        s.x += Math.cos(angle) * 330 * dt;
+        s.y += Math.sin(angle) * 330 * dt;
+        if (Math.hypot(target.x - s.x, target.y - s.y) <= target.radius + s.radius + 6) {
+          const dmg = safeMul(this.player.baseDamage * s.damageMul, st.damageMul);
+          for (const e of [...this.enemies]) {
+            if (Math.hypot(e.x - s.x, e.y - s.y) <= 95) {
+              this.applyDamageToEnemy(e, dmg, true, 0, 0);
+            }
+          }
+          this.bursts.push({
+            x: s.x,
+            y: s.y,
+            radius: 95,
+            color: '#f59e0b',
+            age: 0,
+            maxAge: 0.25,
+            kind: 'ring'
+          });
+          this.summons.splice(i, 1);
+          continue;
+        }
+      }
+
+      if (s.summonType !== 'kamikaze' && target) {
+        s.fireCooldown -= dt;
+        if (s.fireCooldown <= 0) {
+          s.fireCooldown = s.fireInterval;
+          const inheritCount = s.inheritMods
+            ? 1 + Math.min(4, st.bonusProjectiles)
+            : 1;
+          this.firePlayerVolley(
+            s.x,
+            s.y,
+            target.x,
+            target.y,
+            {
+              count: inheritCount,
+              damageMul: s.damageMul,
+              speed: 620,
+              spreadDeg: inheritCount > 1 ? 18 : 0,
+              radius: 4.5,
+              pierce: s.inheritMods ? st.pierceAdd : 0,
+              bounces: s.inheritMods ? st.bounceAdd : 0,
+              splitCount: s.inheritMods ? Math.min(2, st.splitAdd) : 0,
+              spriteId: 'proj_summon'
+            },
+            'summon'
+          );
+        }
+      }
+    }
+  }
+
+  private updateEnemies(worldDt: number, rawDt: number): void {
+    const lawSpeedMul = this.chapter.lawMod?.projectileSpeedMul ?? 1;
+
+    for (let i = this.enemies.length - 1; i >= 0; i--) {
+      const e = this.enemies[i];
+      // Time-resistant enemies resist half of bullet time slow
+      const eDt =
+        this.player.bulletTimeActive && e.affixes.includes('time_resist')
+          ? rawDt * 0.55
+          : worldDt;
+
+      if (e.hitFlashSec > 0) e.hitFlashSec = Math.max(0, e.hitFlashSec - rawDt);
+      if (e.invulnSec > 0) e.invulnSec = Math.max(0, e.invulnSec - eDt);
+      if (e.vulnerableSec > 0) {
+        e.vulnerableSec = Math.max(0, e.vulnerableSec - eDt);
+        if (e.vulnerableSec === 0) e.vulnerableMul = 1;
+      }
+      if (e.slowSec > 0) {
+        e.slowSec = Math.max(0, e.slowSec - eDt);
+        if (e.slowSec === 0) e.slowMul = 1;
+      }
+      if (e.burnSec > 0) {
+        e.burnSec = Math.max(0, e.burnSec - eDt);
+        const burnTick = safeMul(e.burnDps, eDt);
+        if (burnTick > 0.5) {
+          this.applyDamageToEnemy(e, burnTick, false, 0, 0);
+          if (e.hp <= 0) continue;
+        }
+      }
+
+      // Shield regen affix
+      if (e.maxShield > 0 && e.affixes.includes('shield_regen')) {
+        e.shield = Math.min(e.maxShield, e.shield + e.maxShield * 0.08 * eDt);
+      }
+
+      const berserkMul =
+        e.affixes.includes('berserk') && e.hp < e.maxHp * 0.5 ? 1.45 : 1;
+
+      const dx = this.player.x - e.x;
+      const dy = this.player.y - e.y;
+      const dist = Math.hypot(dx, dy) || 1;
+      const toPlayerAngle = Math.atan2(dy, dx);
+
+      // Boss phase transitions
+      if (e.role === 'boss') {
+        e.phaseTimer += eDt;
+        const hpRatio = e.hp / Math.max(1, e.maxHp);
+        const targetPhase = hpRatio < 0.35 ? 3 : hpRatio < 0.7 ? 2 : 1;
+        if (targetPhase > e.phase) {
+          e.phase = targetPhase;
+          this.pushAudio({ type: 'boss_warn' });
+          this.addShake(8);
+          if (e.pattern === 'boss_fate') {
+            this.showBanner(`既定命运 · 阶段 ${e.phase}：律法改写！`, 1.8);
+          }
+        }
+        if (e.pattern === 'boss_arbiter') {
+          e.shieldAngle = toPlayerAngle;
+        } else if (e.pattern === 'boss_paradox') {
+          // Alternating invuln window every 7s for 1.2s + injects void static card
+          if (Math.floor(e.phaseTimer) % 7 === 0 && e.invulnSec <= 0 && e.phaseTimer > 1) {
+            e.invulnSec = 1.1;
+            generateEphemeralCard(this.deck, 'temp_void_static', 1, this.bus, 'boss_paradox');
+          }
+        }
+      }
+
+      // Movement AI
+      const desiredDist =
+        e.role === 'rusher' ? 0 : e.role === 'boss' ? 230 : e.role === 'ranged' ? 260 : 140;
+      let moveAngle = toPlayerAngle;
+      if (dist < desiredDist * 0.75) {
+        moveAngle = toPlayerAngle + Math.PI;
+      } else if (dist < desiredDist * 1.15) {
+        moveAngle = toPlayerAngle + Math.PI * 0.5;
+      }
+      const nextPos = clampToArena(
+        e.x + Math.cos(moveAngle) * e.speed * berserkMul * e.slowMul * eDt,
+        e.y + Math.sin(moveAngle) * e.speed * berserkMul * e.slowMul * eDt,
+        e.radius
+      );
+      e.x = nextPos.x;
+      e.y = nextPos.y;
+
+      // Contact damage
+      if (dist < e.radius + this.player.radius) {
+        this.damagePlayer(e.contactDamage);
+      }
+
+      // Fire & telegraph
+      e.fireCooldown -= eDt * berserkMul;
+      if (e.fireCooldown <= 0.35 && e.telegraphSec <= 0) {
+        e.telegraphSec = 0.35;
+        e.telegraphAngle = toPlayerAngle;
+      }
+      if (e.telegraphSec > 0) {
+        e.telegraphSec = Math.max(0, e.telegraphSec - eDt);
+      }
+
+      if (e.fireCooldown <= 0) {
+        e.fireCooldown = e.fireInterval / (e.role === 'boss' ? 1 + (e.phase - 1) * 0.2 : 1);
+        this.fireEnemyPattern(e, toPlayerAngle, lawSpeedMul);
+
+        // Reinforce affix
+        if (
+          e.affixes.includes('reinforce') &&
+          this.enemies.length < 14 &&
+          this.rng.next() < 0.22
+        ) {
+          this.enemies.push(
+            spawnEnemyEntity(
+              'dash_striker',
+              e.x + this.rng.range(-40, 40),
+              e.y + this.rng.range(-40, 40),
+              this.currentHpScale * 0.5,
+              this.currentDamageScale * 0.75,
+              this.currentSpeedScale,
+              [],
+              this.rng,
+              1
+            )
+          );
+        }
+      }
+    }
+  }
+
+  private fireEnemyPattern(
+    e: EnemyEntity,
+    angle: number,
+    lawSpeedMul: number
+  ): void {
+    const spd = e.projectileSpeed * lawSpeedMul;
+    const voidExtra = e.affixes.includes('void_link') ? 2 : 0;
+
+    const shoot = (a: number, speed = spd, radius = 6) => {
+      this.projectiles.spawn({
+        friendly: false,
+        x: e.x,
+        y: e.y,
+        vx: Math.cos(a) * speed,
+        vy: Math.sin(a) * speed,
+        radius,
+        damage: e.projectileDamage,
+        isCrit: false,
+        pierceLeft: 0,
+        bouncesLeft: 0,
+        splitCount: 0,
+        homing: 0,
+        age: 0,
+        maxAge: 4.0,
+        spriteId: 'proj_enemy_orb'
+      });
+    };
+
+    switch (e.pattern) {
+      case 'single':
+      case 'sniper':
+        shoot(angle, e.pattern === 'sniper' ? spd * 1.25 : spd, 6);
+        break;
+      case 'fan3':
+      case 'burst': {
+        const n = 3 + voidExtra;
+        for (let i = 0; i < n; i++) {
+          const offset = (i - (n - 1) / 2) * 0.24;
+          shoot(angle + offset);
+        }
+        break;
+      }
+      case 'ring8':
+      case 'bomber': {
+        const n = 8 + voidExtra;
+        for (let i = 0; i < n; i++) {
+          shoot((Math.PI * 2 * i) / n + e.phaseTimer * 0.5);
+        }
+        break;
+      }
+      case 'laser_sweep':
+        for (let i = -2; i <= 2; i++) {
+          shoot(angle + i * 0.14, spd * 1.15, 7);
+        }
+        break;
+      case 'summoner':
+        shoot(angle - 0.2);
+        shoot(angle + 0.2);
+        if (this.enemies.length < 12) {
+          this.enemies.push(
+            spawnEnemyEntity(
+              'vector_grunt',
+              e.x + 28,
+              e.y + 28,
+              this.currentHpScale * 0.55,
+              this.currentDamageScale * 0.8,
+              this.currentSpeedScale,
+              [],
+              this.rng,
+              1
+            )
+          );
+        }
+        break;
+      case 'boss_arbiter': {
+        const ringCount = 8 + e.phase * 3 + voidExtra;
+        for (let i = 0; i < ringCount; i++) {
+          shoot((Math.PI * 2 * i) / ringCount + e.phaseTimer, spd * 0.95, 7);
+        }
+        for (let k = -1; k <= 1; k++) {
+          shoot(angle + k * 0.2, spd * 1.15, 7);
+        }
+        break;
+      }
+      case 'boss_architect': {
+        for (let i = 0; i < 6 + e.phase * 2; i++) {
+          shoot((Math.PI * 2 * i) / (6 + e.phase * 2) + e.phaseTimer * 1.2, spd, 7);
+        }
+        if (this.enemies.length < 6) {
+          this.enemies.push(
+            spawnEnemyEntity(
+              'prism_turret',
+              e.x + this.rng.range(-120, 120),
+              e.y + this.rng.range(-80, 80),
+              this.currentHpScale * 0.55,
+              this.currentDamageScale * 0.8,
+              this.currentSpeedScale,
+              [],
+              this.rng,
+              1
+            )
+          );
+        }
+        break;
+      }
+      case 'boss_paradox': {
+        const count = 5 + e.phase * 2 + voidExtra;
+        for (let i = 0; i < count; i++) {
+          const offset = (i - (count - 1) / 2) * 0.18;
+          shoot(angle + offset, spd * 1.1, 7);
+        }
+        break;
+      }
+      case 'boss_fate': {
+        const arms = 10 + e.phase * 4 + voidExtra;
+        for (let i = 0; i < arms; i++) {
+          shoot((Math.PI * 2 * i) / arms + e.phaseTimer * 1.4, spd * 1.05, 7);
+        }
+        for (let k = -2; k <= 2; k++) {
+          shoot(angle + k * 0.16, spd * 1.25, 8);
+        }
+        break;
+      }
+    }
+  }
+
+  private updateProjectiles(dt: number): void {
+    for (let pi = this.projectiles.activeItems.length - 1; pi >= 0; pi--) {
+      const p = this.projectiles.activeItems[pi];
+      if (!p || !p.active) continue;
+      p.age += dt;
+      if (p.age >= p.maxAge) {
+        if (p.friendly && p.delayDetonateSec) {
+          this.splitProjectile(p, Math.max(3, p.splitCount));
+        }
+        this.projectiles.release(p);
+        continue;
+      }
+
+      if (p.orbitRadius && p.orbitAngle !== undefined) {
+        p.orbitAngle += dt * 4.8;
+        p.x = this.player.x + Math.cos(p.orbitAngle) * p.orbitRadius;
+        p.y = this.player.y + Math.sin(p.orbitAngle) * p.orbitRadius;
+      } else {
+        if (p.friendly && p.homing > 0 && this.enemies.length > 0) {
+          const target = this.findNearestEnemy(p.x, p.y);
+          if (target) {
+            const desired = Math.atan2(target.y - p.y, target.x - p.x);
+            const cur = Math.atan2(p.vy, p.vx);
+            const speed = Math.hypot(p.vx, p.vy) || 500;
+            const diff = Math.atan2(
+              Math.sin(desired - cur),
+              Math.cos(desired - cur)
+            );
+            const nextA = cur + Math.max(-p.homing * dt, Math.min(p.homing * dt, diff));
+            p.vx = Math.cos(nextA) * speed;
+            p.vy = Math.sin(nextA) * speed;
+          }
+        }
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+      }
+
+      // Arena walls & bounce
+      let bounced = false;
+      if (p.x < WALL_PAD + p.radius || p.x > ARENA_W - WALL_PAD - p.radius) {
+        if (p.bouncesLeft > 0) {
+          p.vx = -p.vx;
+          p.x = Math.max(WALL_PAD + p.radius, Math.min(ARENA_W - WALL_PAD - p.radius, p.x));
+          p.bouncesLeft -= 1;
+          bounced = true;
+        } else if (!p.orbitRadius) {
+          this.projectiles.release(p);
+          continue;
+        }
+      }
+      if (p.y < WALL_PAD + p.radius || p.y > ARENA_H - WALL_PAD - p.radius) {
+        if (p.bouncesLeft > 0) {
+          p.vy = -p.vy;
+          p.y = Math.max(WALL_PAD + p.radius, Math.min(ARENA_H - WALL_PAD - p.radius, p.y));
+          p.bouncesLeft -= 1;
+          bounced = true;
+        } else if (!p.orbitRadius) {
+          this.projectiles.release(p);
+          continue;
+        }
+      }
+      if (bounced) p.hitIds.clear();
+
+      // Hazard interactions (cover, barrels, portals)
+      let consumedByHazard = false;
+      for (const h of this.currentRoom.hazards) {
+        if (!h.active) continue;
+        if (h.type === 'destructible_cover') {
+          if (
+            Math.abs(p.x - h.x) <= h.w * 0.5 + p.radius &&
+            Math.abs(p.y - h.y) <= h.h * 0.5 + p.radius
+          ) {
+            h.hp -= p.damage;
+            if (h.hp <= 0) h.active = false;
+            if (!p.isLaser && !p.orbitRadius) {
+              this.projectiles.release(p);
+              consumedByHazard = true;
+              break;
+            }
+          }
+        } else if (h.type === 'explosive_barrel' && p.friendly) {
+          if (Math.hypot(p.x - h.x, p.y - h.y) <= h.radius + p.radius) {
+            h.hp -= p.damage;
+            if (h.hp <= 0) this.detonateBarrel(h);
+            if (!p.orbitRadius) {
+              this.projectiles.release(p);
+              consumedByHazard = true;
+              break;
+            }
+          }
+        } else if (h.type === 'refract_portal' && p.friendly && !p.hitIds.has(h.id)) {
+          if (Math.hypot(p.x - h.x, p.y - h.y) <= h.radius) {
+            const pair = this.currentRoom.hazards.find((o) => o.id === h.pairId);
+            if (pair) {
+              p.x = pair.x;
+              p.y = pair.y;
+              p.damage = safeMul(p.damage, 1.35);
+              p.hitIds.add(h.id);
+              p.hitIds.add(pair.id);
+            }
+          }
+        }
+      }
+      if (consumedByHazard) continue;
+
+      if (p.friendly) {
+        for (let ei = this.enemies.length - 1; ei >= 0; ei--) {
+          const e = this.enemies[ei];
+          if (p.hitIds.has(e.id)) continue;
+          if (Math.hypot(p.x - e.x, p.y - e.y) <= p.radius + e.radius) {
+            p.hitIds.add(e.id);
+            const speed = Math.hypot(p.vx, p.vy) || 1;
+            let finalDmg = p.damage;
+            // Boss 1 directional shield: bullet time breaks shield for 1.6x damage!
+            if (e.pattern === 'boss_arbiter' && e.shieldAngle !== undefined) {
+              if (this.player.bulletTimeActive) {
+                finalDmg = safeMul(finalDmg, 1.6);
+              } else {
+                const hitAngle = Math.atan2(p.y - e.y, p.x - e.x);
+                const diff = Math.abs(
+                  Math.atan2(
+                    Math.sin(hitAngle - e.shieldAngle),
+                    Math.cos(hitAngle - e.shieldAngle)
+                  )
+                );
+                if (diff < 0.85) {
+                  finalDmg = safeMul(finalDmg, 0.35);
+                }
+              }
+            }
+
+            this.applyDamageToEnemy(
+              e,
+              finalDmg,
+              p.isCrit,
+              p.vx / speed,
+              p.vy / speed
+            );
+
+            // Reflect affix fires back occasionally
+            if (e.affixes.includes('reflect') && this.rng.next() < 0.14) {
+              const backA = Math.atan2(this.player.y - e.y, this.player.x - e.x);
+              this.projectiles.spawn({
+                friendly: false,
+                x: e.x,
+                y: e.y,
+                vx: Math.cos(backA) * 260,
+                vy: Math.sin(backA) * 260,
+                radius: 5,
+                damage: e.projectileDamage * 0.75,
+                isCrit: false,
+                pierceLeft: 0,
+                bouncesLeft: 0,
+                splitCount: 0,
+                homing: 0,
+                age: 0,
+                maxAge: 2.5,
+                spriteId: 'proj_enemy_orb'
+              });
+            }
+
+            if (p.splitCount > 0) {
+              this.splitProjectile(p, p.splitCount);
+              p.splitCount = 0;
+            }
+            if (p.pierceLeft > 0) {
+              p.pierceLeft -= 1;
+            } else if (!p.orbitRadius) {
+              this.projectiles.release(p);
+              break;
+            }
+          }
+        }
+      } else {
+        if (Math.hypot(p.x - this.player.x, p.y - this.player.y) <= p.radius + this.player.radius) {
+          this.damagePlayer(p.damage);
+          this.projectiles.release(p);
+        }
+      }
+    }
+  }
+
+  private splitProjectile(
+    p: ReturnType<ProjectilePool['spawn']>,
+    count: number
+  ): void {
+    const baseAngle = Math.atan2(p.vy, p.vx);
+    const speed = Math.hypot(p.vx, p.vy) || 560;
+    const n = Math.min(5, count);
+    for (let i = 0; i < n; i++) {
+      const a = baseAngle + ((i - (n - 1) / 2) * 0.55);
+      this.projectiles.spawn({
+        friendly: true,
+        x: p.x,
+        y: p.y,
+        vx: Math.cos(a) * speed * 0.9,
+        vy: Math.sin(a) * speed * 0.9,
+        radius: Math.max(4, p.radius - 1),
+        damage: safeMul(p.damage, 0.55),
+        isCrit: p.isCrit,
+        pierceLeft: 0,
+        bouncesLeft: Math.max(0, p.bouncesLeft - 1),
+        splitCount: 0,
+        homing: p.homing,
+        age: 0,
+        maxAge: 1.1,
+        spriteId: 'proj_shard'
+      });
+    }
+  }
+
+  private applyDamageToEnemy(
+    e: EnemyEntity,
+    rawDamage: number,
+    isCrit: boolean,
+    knockX: number,
+    knockY: number
+  ): void {
+    if (e.invulnSec > 0) return;
+    const vulnMul = e.vulnerableSec > 0 ? e.vulnerableMul : 1;
+    const dmg = Math.max(1, safeNum(safeMul(rawDamage, vulnMul), 1));
+    this.stats.maxSingleHit = Math.max(this.stats.maxSingleHit, dmg);
+
+    let remaining = dmg;
+    if (e.shield > 0) {
+      const absorbed = Math.min(e.shield, remaining);
+      e.shield -= absorbed;
+      remaining -= absorbed;
+    }
+    e.hp -= remaining;
+    e.hitFlashSec = 0.06;
+
+    // Knockback
+    const kb = e.role === 'boss' ? 2.5 : 11;
+    const pushed = clampToArena(e.x + knockX * kb, e.y + knockY * kb, e.radius);
+    e.x = pushed.x;
+    e.y = pushed.y;
+
+    // Lifesteal
+    const st = this.getStats();
+    if (st.lifesteal > 0) {
+      this.player.hp = Math.min(
+        this.player.maxHp,
+        this.player.hp + Math.min(8, dmg * st.lifesteal)
+      );
+    }
+
+    const tier = getDamageTier(dmg, isCrit);
+    this.damageNumbers.spawn(
+      e.x + this.rng.range(-12, 12),
+      e.y - e.radius,
+      dmg,
+      formatBigNumber(dmg),
+      tier
+    );
+
+    if (isCrit || tier === 'overlimit') {
+      this.pushAudio({ type: 'crit' });
+      this.triggerHitstop(tier === 'overlimit' ? 0.042 : 0.025);
+      this.addShake(tier === 'overlimit' ? 6.5 : 3.2);
+    } else {
+      this.pushAudio({ type: 'hit' });
+    }
+
+    this.bus.emit('onProjectileHit', {
+      enemyId: e.id,
+      damage: dmg,
+      isCrit,
+      friendly: true,
+      x: e.x,
+      y: e.y
+    });
+
+    if (e.hp <= 0) {
+      const idx = this.enemies.indexOf(e);
+      if (idx >= 0) this.enemies.splice(idx, 1);
+      this.stats.kills += 1;
+      this.player.gold += e.goldValue;
+      this.pushAudio({ type: 'kill', combo: this.player.comboCount });
+      if (e.role === 'elite' || e.role === 'boss') {
+        this.triggerHitstop(0.06);
+        this.addShake(11);
+      }
+
+      // Affix death effects
+      if (e.affixes.includes('death_nova')) {
+        for (let k = 0; k < 8; k++) {
+          const a = (Math.PI * 2 * k) / 8;
+          this.projectiles.spawn({
+            friendly: false,
+            x: e.x,
+            y: e.y,
+            vx: Math.cos(a) * 240,
+            vy: Math.sin(a) * 240,
+            radius: 6,
+            damage: e.projectileDamage,
+            isCrit: false,
+            pierceLeft: 0,
+            bouncesLeft: 0,
+            splitCount: 0,
+            homing: 0,
+            age: 0,
+            maxAge: 2.5,
+            spriteId: 'proj_enemy_orb'
+          });
+        }
+      }
+      if (e.affixes.includes('split') && e.splitGeneration === 0 && e.role !== 'boss') {
+        for (let k = 0; k < 2; k++) {
+          this.enemies.push(
+            spawnEnemyEntity(
+              e.defId,
+              e.x + (k === 0 ? -18 : 18),
+              e.y,
+              this.currentHpScale,
+              this.currentDamageScale,
+              this.currentSpeedScale,
+              [],
+              this.rng,
+              1
+            )
+          );
+        }
+      }
+
+      this.bus.emit('onKill', {
+        enemyId: e.id,
+        defId: e.defId,
+        isBoss: e.role === 'boss',
+        x: e.x,
+        y: e.y
+      });
+    }
+  }
+
+  public damagePlayer(rawAmount: number, ignoreInvuln = false): void {
+    if (!ignoreInvuln && this.player.invulnTimer > 0) return;
+    let dmg = Math.max(1, Math.round(safeNum(rawAmount, 1)));
+    if (this.player.shield > 0) {
+      const absorbed = Math.min(this.player.shield, dmg);
+      this.player.shield -= absorbed;
+      dmg -= absorbed;
+    }
+    if (dmg > 0) {
+      this.player.hp = Math.max(0, this.player.hp - dmg);
+      this.player.hitFlashSec = 0.16;
+      this.addShake(8);
+      this.pushAudio({ type: 'hurt' });
+    }
+    if (!ignoreInvuln) {
+      this.player.invulnTimer = 0.22;
+    }
+    if (this.player.hp <= 0) {
+      this.phase = 'gameover';
+    }
+  }
+
+  private onCurrentRoomCleared(): void {
+    this.currentRoom.cleared = true;
+    this.stats.roomsCleared += 1;
+    this.pushAudio({ type: 'room_clear' });
+    this.bus.emit('onRoomClear', {
+      roomId: this.currentRoom.id,
+      roomType: this.currentRoom.type,
+      chapterIndex: this.chapterIndex,
+      endlessFloor: this.endlessFloor
+    });
+
+    if (this.mode === 'endless') {
+      this.openRewardChoice(this.endlessFloor % 2 === 0 ? 'overlimit' : 'card');
+      return;
+    }
+
+    if (this.currentRoom.type === 'boss') {
+      this.stats.chaptersCleared = Math.max(
+        this.stats.chaptersCleared,
+        this.chapterIndex
+      );
+      if (this.chapterIndex >= CHAPTERS.length) {
+        this.phase = 'victory';
+        return;
+      }
+      this.openRewardChoice('relic');
+    } else if (
+      this.currentRoom.type === 'combat' ||
+      this.currentRoom.type === 'hazard' ||
+      this.currentRoom.type === 'elite'
+    ) {
+      this.openRewardChoice(this.currentRoom.type === 'elite' ? 'relic' : 'card');
+    }
+  }
+
+  public openRewardChoice(kind: 'card' | 'relic' | 'overlimit'): void {
+    const options: RewardOption[] = [];
+    if (kind === 'card') {
+      const candidates = CARDS.filter(
+        (c) =>
+          (c.lifecycle === 'STANDARD' || c.lifecycle === 'SPECIAL') &&
+          (c.archetype === this.player.archetype || c.archetype === 'universal')
+      );
+      const copy = [...candidates];
+      this.rng.shuffle(copy);
+      for (const c of copy.slice(0, 3)) {
+        const lifeTag =
+          c.lifecycle === 'SPECIAL'
+            ? `特殊 · ${c.specialRule}`
+            : `普通 · ${c.maxUses ?? 6}次耐久`;
+        options.push({
+          id: `rw_${c.id}`,
+          kind: 'card',
+          title: c.name,
+          subtitle: `${lifeTag} · ${c.category} · ${c.cost}费`,
+          description: c.description,
+          rarity: c.rarity,
+          refId: c.id
+        });
+      }
+    } else if (kind === 'relic') {
+      const candidates = RELICS.filter(
+        (r) =>
+          !r.overlimit &&
+          (r.archetype === this.player.archetype || r.archetype === 'universal')
+      );
+      const copy = [...candidates];
+      this.rng.shuffle(copy);
+      for (const r of copy.slice(0, 3)) {
+        options.push({
+          id: `rw_${r.id}`,
+          kind: 'relic',
+          title: r.name,
+          subtitle: '核心遗物',
+          description: r.description,
+          rarity: 'epic',
+          refId: r.id
+        });
+      }
+    } else {
+      const candidates = RELICS.filter((r) => r.overlimit);
+      const copy = [...candidates];
+      this.rng.shuffle(copy);
+      for (const r of copy.slice(0, 2)) {
+        options.push({
+          id: `rw_${r.id}`,
+          kind: 'overlimit',
+          title: r.name,
+          subtitle: '爬塔超限法则（无限叠加）',
+          description: r.description,
+          rarity: 'law',
+          refId: r.id
+        });
+      }
+      options.push({
+        id: 'rw_overlimit_upgrade',
+        kind: 'upgrade',
+        title: '牌组超限强化',
+        subtitle: '全牌库随机 2 张牌叠加超限层数',
+        description: '提升 2 张牌的基础倍率、投射物数量与召唤上限。',
+        rarity: 'law',
+        refId: 'overlimit_upgrade'
+      });
+    }
+
+    this.rewards = options;
+    this.phase = 'reward';
+  }
+
+  public pickReward(index: number): boolean {
+    if (this.phase !== 'reward') return false;
+    const choice = this.rewards[index];
+    if (!choice) return false;
+
+    if (choice.kind === 'card') {
+      addCardToDeck(this.deck, choice.refId);
+    } else if (choice.kind === 'relic' || choice.kind === 'overlimit') {
+      this.grantRelic(choice.refId);
+    } else if (choice.kind === 'upgrade') {
+      upgradeRandomCards(this.deck, 2, this.rng, true);
+    }
+
+    this.rewards = [];
+    this.phase = 'playing';
+
+    if (this.mode === 'endless') {
+      this.player.hp = Math.min(this.player.maxHp, this.player.hp + Math.round(this.player.maxHp * 0.25));
+      this.loadEndlessFloor(this.endlessFloor + 1);
+    } else if (this.currentRoom.type === 'boss' && this.chapterIndex < CHAPTERS.length) {
+      this.player.hp = Math.min(this.player.maxHp, this.player.hp + 20);
+      this.loadChapter(this.chapterIndex + 1);
+    }
+
+    return true;
+  }
+
+  public skipReward(): void {
+    if (this.phase !== 'reward') return;
+    this.player.gold += 15;
+    this.rewards = [];
+    this.phase = 'playing';
+    if (this.mode === 'endless') {
+      this.loadEndlessFloor(this.endlessFloor + 1);
+    } else if (this.currentRoom.type === 'boss' && this.chapterIndex < CHAPTERS.length) {
+      this.loadChapter(this.chapterIndex + 1);
+    }
+  }
+
+  public grantRelic(relicId: string): void {
+    const def = getRelicDef(relicId);
+    const existing = this.player.relics.find((r) => r.id === relicId);
+    if (existing) {
+      existing.stacks += 1;
+    } else {
+      this.player.relics.push({ id: relicId, stacks: 1 });
+    }
+    if (def.stats.maxHpAdd) {
+      this.player.maxHp += def.stats.maxHpAdd;
+      this.player.hp = Math.min(this.player.maxHp, this.player.hp + def.stats.maxHpAdd);
+    }
+  }
+
+  private prepareShopInventory(): void {
+    const candidates = CARDS.filter(
+      (c) => c.lifecycle === 'STANDARD' || c.lifecycle === 'SPECIAL'
+    );
+    const copy = [...candidates];
+    this.rng.shuffle(copy);
+    this.shopItems = [
+      {
+        id: 'shop_heal',
+        kind: 'heal',
+        title: '紧急纳米修复',
+        subtitle: '回复 45 点生命',
+        description: '立即恢复 45 HP 与 20 护盾。',
+        rarity: 'common',
+        refId: 'heal',
+        costGold: 20
+      },
+      {
+        id: 'shop_recharge',
+        kind: 'recharge',
+        title: '牌库全耐久充能',
+        subtitle: '所有普通牌使用次数 +4',
+        description: '修复全牌组所有有限次卡牌的使用次数，延长构筑续航。',
+        rarity: 'rare',
+        refId: 'recharge',
+        costGold: 22
+      },
+      {
+        id: 'shop_upgrade',
+        kind: 'upgrade',
+        title: '牌库超频熔炉',
+        subtitle: '强化随机 2 张牌（含耐久+2）',
+        description: '永久提升 2 张牌的基础威力 +28% 与使用次数上限 +2。',
+        rarity: 'rare',
+        refId: 'upgrade',
+        costGold: 30
+      },
+      ...copy.slice(0, 2).map((c) => ({
+        id: `shop_${c.id}`,
+        kind: 'card' as const,
+        title: c.name,
+        subtitle: `${c.lifecycle === 'SPECIAL' ? '特殊牌' : `普通 ${c.maxUses ?? 6}次`} · 费用 ${c.cost}`,
+        description: c.description,
+        rarity: c.rarity,
+        refId: c.id,
+        costGold: c.rarity === 'law' ? 48 : c.rarity === 'epic' ? 40 : c.rarity === 'rare' ? 28 : 18
+      }))
+    ];
+  }
+
+  public openShop(): boolean {
+    if (this.currentRoom.type !== 'shop' || this.phase !== 'playing') return false;
+    this.phase = 'shop';
+    return true;
+  }
+
+  public buyShopItem(index: number): boolean {
+    if (this.phase !== 'shop') return false;
+    const item = this.shopItems[index];
+    if (!item || (item.costGold ?? 0) > this.player.gold) return false;
+    this.player.gold -= item.costGold ?? 0;
+    if (item.kind === 'heal') {
+      this.player.hp = Math.min(this.player.maxHp, this.player.hp + 45);
+      this.player.shield = Math.min(this.player.maxHp * 1.5, this.player.shield + 20);
+    } else if (item.kind === 'recharge') {
+      rechargeStandardCardUses(this.deck, 4);
+    } else if (item.kind === 'upgrade') {
+      upgradeRandomCards(this.deck, 2, this.rng);
+    } else if (item.kind === 'card') {
+      addCardToDeck(this.deck, item.refId);
+    }
+    this.shopItems.splice(index, 1);
+    return true;
+  }
+
+  public closeShop(): void {
+    if (this.phase === 'shop') this.phase = 'playing';
+  }
+
+  public moveThroughDoor(dir: 'N' | 'S' | 'E' | 'W'): boolean {
+    if (!this.currentRoom.cleared || !this.currentRoom.doors.includes(dir)) {
+      return false;
+    }
+    if (this.mode === 'endless') {
+      this.loadEndlessFloor(this.endlessFloor + 1);
+      return true;
+    }
+    const delta =
+      dir === 'N'
+        ? { dx: 0, dy: -1 }
+        : dir === 'S'
+          ? { dx: 0, dy: 1 }
+          : dir === 'E'
+            ? { dx: 1, dy: 0 }
+            : { dx: -1, dy: 0 };
+    const nextId = `${this.currentRoom.gx + delta.dx},${this.currentRoom.gy + delta.dy}`;
+    if (!this.rooms.has(nextId)) return false;
+    this.enterRoom(nextId, dir);
+    return true;
+  }
+
+  private checkDoorTransition(): void {
+    const px = this.player.x;
+    const py = this.player.y;
+    const doorSpan = 42;
+    if (
+      this.currentRoom.doors.includes('N') &&
+      Math.abs(px - ARENA_W * 0.5) < doorSpan &&
+      py <= WALL_PAD + this.player.radius + 6
+    ) {
+      this.moveThroughDoor('N');
+    } else if (
+      this.currentRoom.doors.includes('S') &&
+      Math.abs(px - ARENA_W * 0.5) < doorSpan &&
+      py >= ARENA_H - WALL_PAD - this.player.radius - 6
+    ) {
+      this.moveThroughDoor('S');
+    } else if (
+      this.currentRoom.doors.includes('W') &&
+      Math.abs(py - ARENA_H * 0.5) < doorSpan &&
+      px <= WALL_PAD + this.player.radius + 6
+    ) {
+      this.moveThroughDoor('W');
+    } else if (
+      this.currentRoom.doors.includes('E') &&
+      Math.abs(py - ARENA_H * 0.5) < doorSpan &&
+      px >= ARENA_W - WALL_PAD - this.player.radius - 6
+    ) {
+      this.moveThroughDoor('E');
+    }
+  }
+
+  private findNearestEnemy(x: number, y: number): EnemyEntity | null {
+    let best: EnemyEntity | null = null;
+    let bestDist = Infinity;
+    for (const e of this.enemies) {
+      const d = Math.hypot(e.x - x, e.y - y);
+      if (d < bestDist) {
+        bestDist = d;
+        best = e;
+      }
+    }
+    return best;
+  }
+
+  private spawnExplosionParticles(
+    x: number,
+    y: number,
+    count: number,
+    color: string
+  ): void {
+    for (let i = 0; i < count; i++) {
+      const a = this.rng.range(0, Math.PI * 2);
+      const spd = this.rng.range(60, 290);
+      this.particles.spawn(
+        x,
+        y,
+        Math.cos(a) * spd,
+        Math.sin(a) * spd,
+        this.rng.range(2, 4.5),
+        color,
+        this.rng.range(0.22, 0.52)
+      );
+    }
+  }
+
+  private triggerHitstop(durationSec: number): void {
+    this.hitstopTimer = Math.max(this.hitstopTimer, Math.min(0.065, durationSec));
+  }
+
+  private addShake(amount: number): void {
+    this.shakeIntensity = Math.min(14, this.shakeIntensity + amount);
+  }
+
+  private showBanner(text: string, durationSec: number): void {
+    this.bannerText = text;
+    this.bannerTimer = durationSec;
+  }
+
+  private pushAudio(ev: AudioEvent): void {
+    if (this.audioQueue.length < 32) {
+      this.audioQueue.push(ev);
+    }
+  }
+
+  public drainAudioEvents(): AudioEvent[] {
+    if (this.audioQueue.length === 0) return [];
+    const copy = this.audioQueue;
+    this.audioQueue = [];
+    return copy;
+  }
+
+  public getSnapshot(): EngineSnapshot {
+    return {
+      phase: this.phase,
+      mode: this.mode,
+      archetype: this.player.archetype,
+      chapterIndex: this.chapterIndex,
+      chapterName: this.chapter.name,
+      endlessFloor: this.endlessFloor,
+      roomId: this.currentRoom.id,
+      roomType: this.currentRoom.type,
+      roomCleared: this.currentRoom.cleared,
+      doorsOpen: this.currentRoom.cleared,
+      hp: Math.round(this.player.hp),
+      maxHp: Math.round(this.player.maxHp),
+      shield: Math.round(this.player.shield),
+      energy: Number(this.player.energy.toFixed(2)),
+      maxEnergy: this.player.maxEnergy,
+      bulletTime: Math.round(this.player.bulletTime),
+      maxBulletTime: this.getMaxBulletTime(),
+      bulletTimeActive: this.player.bulletTimeActive,
+      timeScale: this.timeScale,
+      gold: this.player.gold,
+      enemyCount: this.enemies.length,
+      projectileCount: this.projectiles.activeCount,
+      condensedProjectiles: this.projectiles.getCondensedCount(),
+      summonCount: this.summons.length,
+      handSize: this.deck.hand.length,
+      anchoredCount: this.deck.anchored.length,
+      ephemeralInHand: this.deck.hand.filter(
+        (c) => getCardDef(c.defId).lifecycle === 'EPHEMERAL'
+      ).length,
+      specialInHand: this.deck.hand.filter(
+        (c) => getCardDef(c.defId).lifecycle === 'SPECIAL'
+      ).length,
+      verdictStacks: this.player.verdictStacks,
+      relicCount: this.player.relics.reduce((sum, r) => sum + r.stacks, 0),
+      rewardCount: this.rewards.length,
+      stats: { ...this.stats }
+    };
+  }
+}

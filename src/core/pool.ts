@@ -1,0 +1,345 @@
+import { safeAdd, safeNum } from './bignum.ts';
+import type { DamageNumber, Particle, Projectile } from './types.ts';
+
+export const PROJECTILE_CONDENSE_THRESHOLD = 800;
+export const MAX_PARTICLES = 600;
+export const MAX_DAMAGE_NUMBERS = 220;
+
+export class ProjectilePool {
+  public readonly items: Projectile[] = [];
+  public readonly activeItems: Projectile[] = [];
+  private readonly freeList: Projectile[] = [];
+  private nextId = 1;
+  public activeCount = 0;
+  public condensedMerges = 0;
+
+  constructor(initialCapacity = 900) {
+    for (let i = 0; i < initialCapacity; i++) {
+      const p = this.createEmpty();
+      this.items.push(p);
+      this.freeList.push(p);
+    }
+  }
+
+  private createEmpty(): Projectile {
+    return {
+      active: false,
+      id: 0,
+      friendly: true,
+      x: 0,
+      y: 0,
+      vx: 0,
+      vy: 0,
+      radius: 5,
+      damage: 0,
+      isCrit: false,
+      pierceLeft: 0,
+      bouncesLeft: 0,
+      splitCount: 0,
+      homing: 0,
+      age: 0,
+      maxAge: 2,
+      condensedCount: 1,
+      spriteId: 'proj_player_bolt',
+      hitIds: new Set<string>()
+    };
+  }
+
+  reset(): void {
+    while (this.activeItems.length > 0) {
+      const p = this.activeItems.pop()!;
+      p.active = false;
+      p.hitIds.clear();
+      this.freeList.push(p);
+    }
+    this.activeCount = 0;
+  }
+
+  spawn(init: Omit<Projectile, 'active' | 'id' | 'hitIds' | 'condensedCount'>): Projectile {
+    // High-energy condensation when active friendly projectiles exceed threshold
+    if (init.friendly && this.activeCount >= PROJECTILE_CONDENSE_THRESHOLD) {
+      const target = this.findNearestFriendly(init.x, init.y, init.vx, init.vy);
+      if (target) {
+        target.damage = safeAdd(target.damage, init.damage);
+        target.condensedCount += 1;
+        target.radius = Math.min(20, 6 + Math.log2(target.condensedCount + 1) * 2.4);
+        target.pierceLeft = Math.max(target.pierceLeft, init.pierceLeft);
+        target.bouncesLeft = Math.max(target.bouncesLeft, init.bouncesLeft);
+        target.isCrit = target.isCrit || init.isCrit;
+        this.condensedMerges += 1;
+        return target;
+      }
+    }
+
+    let slot = this.freeList.pop();
+    if (!slot) {
+      if (this.items.length < 1400) {
+        slot = this.createEmpty();
+        this.items.push(slot);
+      } else {
+        const fallback = this.findOldest(init.friendly) ?? this.activeItems[0];
+        if (init.friendly && fallback && fallback.friendly) {
+          fallback.damage = safeAdd(fallback.damage, init.damage);
+          fallback.condensedCount += 1;
+          fallback.radius = Math.min(20, fallback.radius + 0.5);
+          this.condensedMerges += 1;
+          return fallback;
+        }
+        if (fallback) {
+          this.release(fallback);
+          slot = this.freeList.pop()!;
+        } else {
+          slot = this.createEmpty();
+          this.items.push(slot);
+        }
+      }
+    }
+
+    slot.active = true;
+    slot.id = this.nextId++;
+    slot.friendly = init.friendly;
+    slot.x = safeNum(init.x);
+    slot.y = safeNum(init.y);
+    slot.vx = safeNum(init.vx);
+    slot.vy = safeNum(init.vy);
+    slot.radius = init.radius;
+    slot.damage = safeNum(init.damage, 1);
+    slot.isCrit = init.isCrit;
+    slot.pierceLeft = init.pierceLeft;
+    slot.bouncesLeft = init.bouncesLeft;
+    slot.splitCount = init.splitCount;
+    slot.homing = init.homing;
+    slot.age = 0;
+    slot.maxAge = init.maxAge;
+    slot.orbitAngle = init.orbitAngle;
+    slot.orbitRadius = init.orbitRadius;
+    slot.delayDetonateSec = init.delayDetonateSec;
+    slot.isLaser = init.isLaser;
+    slot.condensedCount = 1;
+    slot.spriteId = init.spriteId;
+    slot.hitIds.clear();
+    this.activeItems.push(slot);
+    this.activeCount = this.activeItems.length;
+    return slot;
+  }
+
+  release(p: Projectile): void {
+    if (!p.active) return;
+    p.active = false;
+    p.hitIds.clear();
+    const idx = this.activeItems.indexOf(p);
+    if (idx >= 0) {
+      const last = this.activeItems.pop()!;
+      if (idx < this.activeItems.length) {
+        this.activeItems[idx] = last;
+      }
+    }
+    this.freeList.push(p);
+    this.activeCount = this.activeItems.length;
+  }
+
+  getCondensedCount(): number {
+    let count = 0;
+    for (let i = 0; i < this.activeItems.length; i++) {
+      if (this.activeItems[i].condensedCount > 1) count += 1;
+    }
+    return count;
+  }
+
+  private findNearestFriendly(
+    x: number,
+    y: number,
+    vx: number,
+    vy: number
+  ): Projectile | null {
+    let best: Projectile | null = null;
+    let bestScore = Infinity;
+    const speedMag = Math.hypot(vx, vy) || 1;
+    const ndx = vx / speedMag;
+    const ndy = vy / speedMag;
+    const len = this.activeItems.length;
+    // Sample up to 48 candidates for O(1) fast condensation even at 800+ active bullets
+    const step = len > 48 ? Math.floor(len / 48) : 1;
+    for (let i = 0; i < len; i += step) {
+      const p = this.activeItems[i];
+      if (!p.friendly || p.orbitRadius) continue;
+      const dist = Math.hypot(p.x - x, p.y - y);
+      const pMag = Math.hypot(p.vx, p.vy) || 1;
+      const dot = (p.vx / pMag) * ndx + (p.vy / pMag) * ndy;
+      const score = dist + (1 - dot) * 180 + p.condensedCount * 8;
+      if (score < bestScore) {
+        bestScore = score;
+        best = p;
+      }
+    }
+    return best;
+  }
+
+  private findOldest(friendly: boolean): Projectile | null {
+    let oldest: Projectile | null = null;
+    for (let i = 0; i < this.activeItems.length; i++) {
+      const p = this.activeItems[i];
+      if (p.friendly === friendly) {
+        if (!oldest || p.age > oldest.age) oldest = p;
+      }
+    }
+    return oldest;
+  }
+}
+
+export class ParticlePool {
+  public readonly items: Particle[] = [];
+  public readonly activeItems: Particle[] = [];
+  private readonly freeList: Particle[] = [];
+
+  constructor(capacity = MAX_PARTICLES) {
+    for (let i = 0; i < capacity; i++) {
+      const p: Particle = {
+        active: false,
+        x: 0,
+        y: 0,
+        vx: 0,
+        vy: 0,
+        radius: 2,
+        color: '#22d3ee',
+        alpha: 1,
+        age: 0,
+        maxAge: 0.4
+      };
+      this.items.push(p);
+      this.freeList.push(p);
+    }
+  }
+
+  reset(): void {
+    while (this.activeItems.length > 0) {
+      const p = this.activeItems.pop()!;
+      p.active = false;
+      this.freeList.push(p);
+    }
+  }
+
+  spawn(
+    x: number,
+    y: number,
+    vx: number,
+    vy: number,
+    radius: number,
+    color: string,
+    maxAge: number
+  ): void {
+    let slot = this.freeList.pop();
+    if (!slot) {
+      slot = this.activeItems[0];
+      if (!slot) return;
+      const last = this.activeItems.pop()!;
+      if (this.activeItems.length > 0) this.activeItems[0] = last;
+    }
+    slot.active = true;
+    slot.x = x;
+    slot.y = y;
+    slot.vx = vx;
+    slot.vy = vy;
+    slot.radius = radius;
+    slot.color = color;
+    slot.alpha = 1;
+    slot.age = 0;
+    slot.maxAge = maxAge;
+    this.activeItems.push(slot);
+  }
+
+  update(dt: number): void {
+    const damp = Math.pow(0.08, dt);
+    for (let i = this.activeItems.length - 1; i >= 0; i--) {
+      const p = this.activeItems[i];
+      p.age += dt;
+      if (p.age >= p.maxAge) {
+        p.active = false;
+        const last = this.activeItems.pop()!;
+        if (i < this.activeItems.length) this.activeItems[i] = last;
+        this.freeList.push(p);
+        continue;
+      }
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vx *= damp;
+      p.vy *= damp;
+      p.alpha = 1 - p.age / p.maxAge;
+    }
+  }
+}
+
+export class DamageNumberPool {
+  public readonly items: DamageNumber[] = [];
+  public readonly activeItems: DamageNumber[] = [];
+  private readonly freeList: DamageNumber[] = [];
+
+  constructor(capacity = MAX_DAMAGE_NUMBERS) {
+    for (let i = 0; i < capacity; i++) {
+      const d: DamageNumber = {
+        active: false,
+        x: 0,
+        y: 0,
+        vy: -55,
+        value: 0,
+        text: '',
+        tier: 'normal',
+        age: 0,
+        maxAge: 0.75
+      };
+      this.items.push(d);
+      this.freeList.push(d);
+    }
+  }
+
+  reset(): void {
+    while (this.activeItems.length > 0) {
+      const d = this.activeItems.pop()!;
+      d.active = false;
+      this.freeList.push(d);
+    }
+  }
+
+  spawn(
+    x: number,
+    y: number,
+    value: number,
+    text: string,
+    tier: DamageNumber['tier']
+  ): void {
+    let slot = this.freeList.pop();
+    if (!slot) {
+      slot = this.activeItems[0];
+      if (!slot) return;
+      const last = this.activeItems.pop()!;
+      if (this.activeItems.length > 0) this.activeItems[0] = last;
+    }
+    slot.active = true;
+    slot.x = x;
+    slot.y = y;
+    slot.vy = tier === 'overlimit' ? -82 : tier === 'crit' ? -68 : -52;
+    slot.value = value;
+    slot.text = text;
+    slot.tier = tier;
+    slot.age = 0;
+    slot.maxAge = tier === 'overlimit' ? 0.95 : 0.72;
+    this.activeItems.push(slot);
+  }
+
+  update(dt: number): void {
+    const damp = Math.pow(0.25, dt);
+    for (let i = this.activeItems.length - 1; i >= 0; i--) {
+      const d = this.activeItems[i];
+      d.age += dt;
+      if (d.age >= d.maxAge) {
+        d.active = false;
+        const last = this.activeItems.pop()!;
+        if (i < this.activeItems.length) this.activeItems[i] = last;
+        this.freeList.push(d);
+        continue;
+      }
+      d.y += d.vy * dt;
+      d.vy *= damp;
+    }
+  }
+}

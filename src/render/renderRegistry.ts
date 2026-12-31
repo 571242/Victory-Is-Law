@@ -1,0 +1,481 @@
+export interface DrawParams {
+  x: number;
+  y: number;
+  radius: number;
+  angle?: number;
+  time?: number;
+  hitFlash?: boolean;
+  accent?: string;
+  condensedCount?: number;
+  phase?: number;
+  shieldAngle?: number;
+  bulletTimeActive?: boolean;
+  w?: number;
+  h?: number;
+  progress?: number;
+}
+
+export type VectorDrawer = (
+  ctx: CanvasRenderingContext2D,
+  params: DrawParams
+) => void;
+
+export interface ImageSpriteEntry {
+  image: CanvasImageSource;
+  sx?: number;
+  sy?: number;
+  sw?: number;
+  sh?: number;
+  scale?: number;
+}
+
+/**
+ * Mandatory RenderRegistry architecture for zero-logic-change reskinning.
+ * Prototype binds procedural Dark Neon Vector drawers; future custom art
+ * only needs `registerImage(spriteId, img)` without touching game logic.
+ */
+export class RenderRegistry {
+  private vectors = new Map<string, VectorDrawer>();
+  private images = new Map<string, ImageSpriteEntry>();
+
+  constructor() {
+    this.registerDefaults();
+  }
+
+  public registerVector(spriteId: string, drawer: VectorDrawer): void {
+    this.vectors.set(spriteId, drawer);
+  }
+
+  public registerImage(spriteId: string, entry: ImageSpriteEntry): void {
+    this.images.set(spriteId, entry);
+  }
+
+  public unregisterImage(spriteId: string): void {
+    this.images.delete(spriteId);
+  }
+
+  public has(spriteId: string): boolean {
+    return this.images.has(spriteId) || this.vectors.has(spriteId);
+  }
+
+  public listIds(): string[] {
+    return Array.from(new Set([...this.vectors.keys(), ...this.images.keys()])).sort();
+  }
+
+  public draw(
+    ctx: CanvasRenderingContext2D,
+    spriteId: string,
+    params: DrawParams
+  ): void {
+    const imgEntry = this.images.get(spriteId);
+    if (imgEntry) {
+      const size = params.radius * 2 * (imgEntry.scale ?? 1);
+      ctx.save();
+      ctx.translate(params.x, params.y);
+      if (params.angle) ctx.rotate(params.angle);
+      if (
+        imgEntry.sx !== undefined &&
+        imgEntry.sy !== undefined &&
+        imgEntry.sw !== undefined &&
+        imgEntry.sh !== undefined
+      ) {
+        ctx.drawImage(
+          imgEntry.image,
+          imgEntry.sx,
+          imgEntry.sy,
+          imgEntry.sw,
+          imgEntry.sh,
+          -size / 2,
+          -size / 2,
+          size,
+          size
+        );
+      } else {
+        ctx.drawImage(imgEntry.image, -size / 2, -size / 2, size, size);
+      }
+      ctx.restore();
+      return;
+    }
+
+    const drawer = this.vectors.get(spriteId) ?? this.vectors.get('fallback_node');
+    if (drawer) {
+      ctx.save();
+      drawer(ctx, params);
+      ctx.restore();
+    }
+  }
+
+  private registerDefaults(): void {
+    // Player
+    this.registerVector('player_core', (ctx, p) => {
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.angle ?? 0);
+      const col = p.hitFlash ? '#ffffff' : (p.accent ?? '#22d3ee');
+      ctx.shadowColor = col;
+      ctx.shadowBlur = 14;
+      ctx.fillStyle = p.hitFlash ? '#ffffff' : '#0f172a';
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(p.radius + 5, 0);
+      ctx.lineTo(-p.radius * 0.85, -p.radius * 0.88);
+      ctx.lineTo(-p.radius * 0.45, 0);
+      ctx.lineTo(-p.radius * 0.85, p.radius * 0.88);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.arc(2, 0, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    // Player projectiles
+    const drawPlayerProj = (color: string, glow: string): VectorDrawer => (ctx, p) => {
+      const condensed = (p.condensedCount ?? 1) > 1;
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.angle ?? 0);
+      ctx.shadowColor = condensed ? '#fde047' : glow;
+      ctx.shadowBlur = condensed ? 18 : 10;
+      ctx.fillStyle = condensed ? '#fef08a' : color;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, p.radius * 1.45, p.radius * 0.82, 0, 0, Math.PI * 2);
+      ctx.fill();
+      if (condensed) {
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, p.radius + 3, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    };
+
+    this.registerVector('proj_player_bolt', drawPlayerProj('#38bdf8', '#22d3ee'));
+    this.registerVector('proj_prism', drawPlayerProj('#67e8f9', '#06b6d4'));
+    this.registerVector('proj_shard', drawPlayerProj('#34d399', '#10b981'));
+    this.registerVector('proj_nova', drawPlayerProj('#fbbf24', '#f59e0b'));
+    this.registerVector('proj_summon', drawPlayerProj('#fcd34d', '#f59e0b'));
+    this.registerVector('proj_verdict', drawPlayerProj('#e879f9', '#c084fc'));
+
+    this.registerVector('proj_laser', (ctx, p) => {
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.angle ?? 0);
+      ctx.shadowColor = '#38bdf8';
+      ctx.shadowBlur = 16;
+      ctx.fillStyle = '#e0f2fe';
+      ctx.fillRect(-p.radius * 2.6, -p.radius * 0.45, p.radius * 5.2, p.radius * 0.9);
+    });
+
+    this.registerVector('proj_orbit', (ctx, p) => {
+      ctx.translate(p.x, p.y);
+      ctx.rotate((p.time ?? 0) * 6);
+      ctx.shadowColor = '#22d3ee';
+      ctx.shadowBlur = 12;
+      ctx.strokeStyle = '#67e8f9';
+      ctx.fillStyle = 'rgba(34,211,238,0.28)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, -p.radius * 1.2);
+      ctx.lineTo(p.radius * 0.9, 0);
+      ctx.lineTo(0, p.radius * 1.2);
+      ctx.lineTo(-p.radius * 0.9, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    });
+
+    // Enemy projectile (locked high-sat magenta/crimson)
+    this.registerVector('proj_enemy_orb', (ctx, p) => {
+      ctx.translate(p.x, p.y);
+      ctx.shadowColor = '#ff2a6d';
+      ctx.shadowBlur = 10;
+      ctx.fillStyle = '#ff2a6d';
+      ctx.beginPath();
+      ctx.arc(0, 0, p.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffe4e6';
+      ctx.beginPath();
+      ctx.arc(0, 0, p.radius * 0.42, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    // Summons
+    this.registerVector('summon_turret', (ctx, p) => {
+      ctx.translate(p.x, p.y);
+      ctx.shadowColor = '#f59e0b';
+      ctx.shadowBlur = 12;
+      ctx.strokeStyle = '#fbbf24';
+      ctx.fillStyle = '#1e293b';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      for (let i = 0; i < 6; i++) {
+        const a = (Math.PI * 2 * i) / 6;
+        const px = Math.cos(a) * p.radius;
+        const py = Math.sin(a) * p.radius;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath();
+      ctx.arc(0, 0, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    this.registerVector('summon_drone', (ctx, p) => {
+      ctx.translate(p.x, p.y);
+      ctx.rotate((p.time ?? 0) * 3);
+      ctx.shadowColor = '#34d399';
+      ctx.shadowBlur = 10;
+      ctx.strokeStyle = '#34d399';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, p.radius * 0.85, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = '#6ee7b7';
+      ctx.fillRect(-3.5, -3.5, 7, 7);
+    });
+
+    this.registerVector('summon_beetle', (ctx, p) => {
+      ctx.translate(p.x, p.y);
+      ctx.shadowColor = '#fb923c';
+      ctx.shadowBlur = 10;
+      ctx.fillStyle = '#f97316';
+      ctx.beginPath();
+      ctx.moveTo(p.radius, 0);
+      ctx.lineTo(-p.radius, -p.radius * 0.8);
+      ctx.lineTo(-p.radius, p.radius * 0.8);
+      ctx.closePath();
+      ctx.fill();
+    });
+
+    this.registerVector('summon_mirror', (ctx, p) => {
+      ctx.translate(p.x, p.y);
+      ctx.shadowColor = '#c084fc';
+      ctx.shadowBlur = 16;
+      ctx.strokeStyle = '#e879f9';
+      ctx.fillStyle = 'rgba(192,132,252,0.22)';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(p.radius + 4, 0);
+      ctx.lineTo(-p.radius, -p.radius);
+      ctx.lineTo(-p.radius * 0.4, 0);
+      ctx.lineTo(-p.radius, p.radius);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    });
+
+    // Regular & elite enemies
+    const drawPolyEnemy = (
+      sides: number,
+      stroke: string,
+      core: string
+    ): VectorDrawer => (ctx, p) => {
+      ctx.translate(p.x, p.y);
+      ctx.rotate((p.time ?? 0) * 1.1);
+      const isFlash = Boolean(p.hitFlash);
+      ctx.shadowColor = isFlash ? '#ffffff' : stroke;
+      ctx.shadowBlur = isFlash ? 18 : 11;
+      ctx.fillStyle = isFlash ? '#ffffff' : '#1b1024';
+      ctx.strokeStyle = isFlash ? '#ffffff' : stroke;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      for (let i = 0; i < sides; i++) {
+        const a = (Math.PI * 2 * i) / sides;
+        const px = Math.cos(a) * p.radius;
+        const py = Math.sin(a) * p.radius;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = isFlash ? '#ffffff' : core;
+      ctx.beginPath();
+      ctx.arc(0, 0, Math.max(3, p.radius * 0.3), 0, Math.PI * 2);
+      ctx.fill();
+    };
+
+    this.registerVector('enemy_grunt', drawPolyEnemy(4, '#fb7185', '#ff2a6d'));
+    this.registerVector('enemy_turret', drawPolyEnemy(6, '#f43f5e', '#fb923c'));
+    this.registerVector('enemy_striker', drawPolyEnemy(3, '#f97316', '#fde047'));
+    this.registerVector('enemy_weaver', drawPolyEnemy(8, '#ec4899', '#f472b6'));
+    this.registerVector('enemy_bomber', drawPolyEnemy(5, '#fb923c', '#ef4444'));
+    this.registerVector('enemy_warden', drawPolyEnemy(6, '#e11d48', '#38bdf8'));
+    this.registerVector('enemy_mimic', drawPolyEnemy(4, '#d946ef', '#f0abfc'));
+    this.registerVector('enemy_sniper', drawPolyEnemy(3, '#f43f5e', '#facc15'));
+    this.registerVector('enemy_colossus', drawPolyEnemy(8, '#ef4444', '#fb923c'));
+    this.registerVector('enemy_carrier', drawPolyEnemy(6, '#c026d3', '#fb7185'));
+    this.registerVector('enemy_enforcer', drawPolyEnemy(5, '#f43f5e', '#fda4af'));
+    this.registerVector('enemy_law_elite', drawPolyEnemy(8, '#ff2a6d', '#fde047'));
+
+    // 4 Chapter Bosses
+    const drawBoss = (
+      primary: string,
+      secondary: string,
+      sides: number
+    ): VectorDrawer => (ctx, p) => {
+      ctx.translate(p.x, p.y);
+      const t = p.time ?? 0;
+      const flash = Boolean(p.hitFlash);
+      ctx.shadowColor = flash ? '#ffffff' : primary;
+      ctx.shadowBlur = 22;
+
+      // Outer rotating sigil
+      ctx.save();
+      ctx.rotate(t * 0.9);
+      ctx.strokeStyle = flash ? '#ffffff' : primary;
+      ctx.fillStyle = flash ? '#ffffff' : '#190c22';
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      for (let i = 0; i < sides; i++) {
+        const a = (Math.PI * 2 * i) / sides;
+        const r = i % 2 === 0 ? p.radius : p.radius * 0.72;
+        if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+        else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+
+      // Inner counter-rotating ring
+      ctx.save();
+      ctx.rotate(-t * 1.4);
+      ctx.strokeStyle = secondary;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(-p.radius * 0.42, -p.radius * 0.42, p.radius * 0.84, p.radius * 0.84);
+      ctx.restore();
+
+      // Directional shield arc (Order Arbiter)
+      if (p.shieldAngle !== undefined) {
+        ctx.strokeStyle = p.bulletTimeActive ? '#38bdf8' : '#fb923c';
+        ctx.lineWidth = p.bulletTimeActive ? 2.5 : 5;
+        ctx.setLineDash(p.bulletTimeActive ? [6, 6] : []);
+        ctx.beginPath();
+        ctx.arc(0, 0, p.radius + 11, p.shieldAngle - 0.85, p.shieldAngle + 0.85);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+    };
+
+    this.registerVector('boss_arbiter', drawBoss('#ff2a6d', '#38bdf8', 8));
+    this.registerVector('boss_architect', drawBoss('#f59e0b', '#fb7185', 12));
+    this.registerVector('boss_paradox', drawBoss('#c084fc', '#f43f5e', 6));
+    this.registerVector('boss_fate', drawBoss('#f43f5e', '#facc15', 10));
+
+    // Hazards
+    this.registerVector('hazard_cover', (ctx, p) => {
+      const w = p.w ?? 64;
+      const h = p.h ?? 36;
+      ctx.fillStyle = '#1e293b';
+      ctx.strokeStyle = '#475569';
+      ctx.lineWidth = 2;
+      ctx.fillRect(p.x - w / 2, p.y - h / 2, w, h);
+      ctx.strokeRect(p.x - w / 2, p.y - h / 2, w, h);
+    });
+
+    this.registerVector('hazard_pulse', (ctx, p) => {
+      const prog = p.progress ?? 0;
+      const warn = prog > 0.65;
+      ctx.strokeStyle = warn ? '#fb923c' : '#334155';
+      ctx.fillStyle = warn
+        ? `rgba(251,146,60,${0.12 + (prog - 0.65) * 0.8})`
+        : 'rgba(51,65,85,0.16)';
+      ctx.lineWidth = warn ? 2.5 : 1.5;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    });
+
+    this.registerVector('hazard_conveyor', (ctx, p) => {
+      const w = p.w ?? 480;
+      const h = p.h ?? 64;
+      ctx.fillStyle = 'rgba(245,158,11,0.08)';
+      ctx.strokeStyle = 'rgba(245,158,11,0.35)';
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(p.x - w / 2, p.y - h / 2, w, h);
+      ctx.strokeRect(p.x - w / 2, p.y - h / 2, w, h);
+    });
+
+    this.registerVector('hazard_laser', (ctx, p) => {
+      const w = p.w ?? 20;
+      const h = p.h ?? 500;
+      ctx.shadowColor = '#fb923c';
+      ctx.shadowBlur = 16;
+      ctx.fillStyle = 'rgba(251,146,60,0.45)';
+      ctx.fillRect(p.x - w / 2, p.y - h / 2, w, h);
+      ctx.fillStyle = '#fff7ed';
+      ctx.fillRect(p.x - 3, p.y - h / 2, 6, h);
+    });
+
+    this.registerVector('hazard_barrel', (ctx, p) => {
+      ctx.translate(p.x, p.y);
+      ctx.shadowColor = '#f97316';
+      ctx.shadowBlur = 10;
+      ctx.fillStyle = '#7c2d12';
+      ctx.strokeStyle = '#fb923c';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(0, 0, p.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#fde047';
+      ctx.fillRect(-5, -5, 10, 10);
+    });
+
+    this.registerVector('hazard_portal', (ctx, p) => {
+      ctx.translate(p.x, p.y);
+      ctx.rotate((p.time ?? 0) * 2);
+      ctx.shadowColor = '#a855f7';
+      ctx.shadowBlur = 16;
+      ctx.strokeStyle = '#c084fc';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.arc(0, 0, p.radius, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(168,85,247,0.22)';
+      ctx.fill();
+    });
+
+    this.registerVector('hazard_altar', (ctx, p) => {
+      ctx.translate(p.x, p.y);
+      ctx.strokeStyle = '#f43f5e';
+      ctx.fillStyle = 'rgba(244,63,94,0.18)';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(0, -p.radius);
+      ctx.lineTo(p.radius, 0);
+      ctx.lineTo(0, p.radius);
+      ctx.lineTo(-p.radius, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    });
+
+    this.registerVector('hazard_law_zone', (ctx, p) => {
+      ctx.strokeStyle = 'rgba(244,63,94,0.5)';
+      ctx.fillStyle = 'rgba(244,63,94,0.08)';
+      ctx.setLineDash([8, 6]);
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.setLineDash([]);
+    });
+
+    // Fallback node
+    this.registerVector('fallback_node', (ctx, p) => {
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  }
+}

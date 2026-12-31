@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%230b0e17'/%3E%3Cpolygon points='54,32 16,12 24,32 16,52' fill='%2322d3ee'/%3E%3Ccircle cx='34' cy='32' r='5' fill='%23fde047'/%3E%3C/svg%3E" />
+    <title>胜者即正义 · VICTORY IS LAW</title>
+  </head>
+  <body>
+    <header class="top-bar">
+      <div class="brand">
+        <h1>胜者即正义 <span class="brand-sub">VICTORY IS LAW</span></h1>
+        <span id="hud-mode-badge" class="pill pill-accent">主线 · 第一章</span>
+        <span id="hud-archetype-badge" class="pill">弹幕织网</span>
+      </div>
+      <div class="top-metrics">
+        <div class="metric-group" aria-label="生命与护盾">
+          <span class="metric-label">HP</span>
+          <div class="bar-track" id="hp-bar-track" role="progressbar" aria-label="生命值" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+            <div class="bar-fill hp" id="hp-bar-fill"></div>
+          </div>
+          <span id="hp-text" class="metric-val">110/110</span>
+        </div>
+        <div class="metric-group" aria-label="子弹时间能量">
+          <span class="metric-label">BT</span>
+          <div class="bar-track" id="bt-bar-track" role="progressbar" aria-label="子弹时间能量" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+            <div class="bar-fill bt" id="bt-bar-fill"></div>
+          </div>
+          <span id="bt-text" class="metric-val">100</span>
+        </div>
+        <span id="energy-text" class="pill pill-energy">能量 4/5</span>
+        <span id="gold-text" class="pill pill-gold">金币 30</span>
+        <span id="verdict-badge" class="pill pill-verdict" hidden>裁决 0层</span>
+      </div>
+      <div class="top-actions">
+        <button id="btn-shop" type="button" class="btn btn-accent" hidden>进入商店/熔炉</button>
+        <button id="btn-bt-toggle" type="button" class="btn" aria-pressed="false">慢放 (右键/F)</button>
+        <button id="btn-mute" type="button" class="btn" aria-pressed="false">音效: 开</button>
+        <button id="btn-menu" type="button" class="btn">流派 / 模式</button>
+      </div>
+    </header>
+
+    <main class="stage-shell">
+      <div class="arena-wrap">
+        <canvas
+          id="game-canvas"
+          width="1120"
+          height="660"
+          tabindex="0"
+          role="img"
+          aria-label="胜者即正义实时动作卡牌战场"
+          aria-describedby="canvas-summary"
+        >
+          您的浏览器不支持 HTML5 Canvas 2D。
+        </canvas>
+        <aside class="minimap-panel" aria-label="房间拓扑小地图与状态">
+          <div class="minimap-header">
+            <span id="room-label">起点房</span>
+            <span id="perf-badge" class="perf-tag">弹幕 0</span>
+          </div>
+          <div id="minimap-grid" class="minimap-grid" aria-hidden="true"></div>
+          <div id="relic-strip" class="relic-strip"></div>
+        </aside>
+      </div>
+
+      <section class="card-dock" aria-label="固定牌与手牌区">
+        <div class="dock-group anchored-group">
+          <div class="dock-label">固定牌 [Q / E]</div>
+          <div id="anchored-slots" class="card-row"></div>
+        </div>
+        <div class="dock-group hand-group">
+          <div class="dock-label">
+            手牌 [1–7] · <span id="pile-counts">抽牌 0 / 弃牌 0 / 消耗 0</span>
+          </div>
+          <div id="hand-slots" class="card-row"></div>
+        </div>
+        <div class="controls-hint">
+          <span><strong>WASD</strong> 移动</span>
+          <span><strong>左键</strong> 瞄准射击</span>
+          <span><strong>Space/Shift</strong> 无敌闪避</span>
+          <span><strong>右键/F</strong> 子弹时间</span>
+          <span><strong>Q/E / 1-7</strong> 出牌</span>
+        </div>
+      </section>
+    </main>
+
+    <p id="canvas-summary" class="visually-hidden">实时动作肉鸽卡牌战场。</p>
+    <div id="game-status-live" class="visually-hidden" role="status" aria-live="polite" aria-atomic="true"></div>
+
+    <!-- Main Menu Dialog -->
+    <dialog id="menu-dialog" class="modal-dialog" aria-labelledby="menu-title">
+      <div class="modal-body">
+        <h2 id="menu-title">胜者即正义 · VICTORY IS LAW</h2>
+        <p class="modal-lead">俯视角动作肉鸽 × 实时子弹时间卡牌构筑。选定流派原型，选择主线 4 章节或直入永恒爬塔！</p>
+
+        <div class="mode-switch" role="group" aria-label="选择游戏模式">
+          <button type="button" class="mode-btn active" data-mode="campaign" aria-pressed="true">
+            <strong>模式一：主线闯关（4 章节）</strong>
+            <span>霓虹回廊 → 齿轮工坊 → 虚空镜殿 → 终焉法庭</span>
+          </button>
+          <button type="button" class="mode-btn" data-mode="endless" aria-pressed="false">
+            <strong>模式二：永恒爬塔（无限超限）</strong>
+            <span>动态怪物词条叠加 × 无限超限法则 × 亿级大数与高能聚合弹</span>
+          </button>
+        </div>
+
+        <div id="archetype-grid" class="archetype-grid"></div>
+
+        <div class="modal-footer">
+          <button id="btn-start-run" type="button" class="btn btn-primary" autofocus>开始出征</button>
+          <button id="btn-close-menu" type="button" class="btn">返回当前战局</button>
+        </div>
+      </div>
+    </dialog>
+
+    <!-- 3-Pick Reward Dialog -->
+    <dialog id="reward-dialog" class="modal-dialog" aria-labelledby="reward-title">
+      <div class="modal-body">
+        <h2 id="reward-title">战后构筑奖励（三选一）</h2>
+        <p id="reward-subtitle" class="modal-lead">选择一项卡牌、遗物或超限法则加入你的构筑。</p>
+        <div id="reward-grid" class="reward-grid"></div>
+        <div class="modal-footer">
+          <button id="btn-skip-reward" type="button" class="btn">跳过（+15 金币）</button>
+        </div>
+      </div>
+    </dialog>
+
+    <!-- Shop / Forge Dialog -->
+    <dialog id="shop-dialog" class="modal-dialog" aria-labelledby="shop-title">
+      <div class="modal-body">
+        <h2 id="shop-title">暗网军械库 & 牌库熔炉</h2>
+        <p id="shop-gold" class="modal-lead">当前金币：0</p>
+        <div id="shop-grid" class="reward-grid"></div>
+        <div class="modal-footer">
+          <button id="btn-close-shop" type="button" class="btn btn-primary" autofocus>离开商店</button>
+        </div>
+      </div>
+    </dialog>
+
+    <!-- Victory / GameOver Dialog -->
+    <dialog id="end-dialog" class="modal-dialog" aria-labelledby="end-title">
+      <div class="modal-body">
+        <h2 id="end-title">战局结算</h2>
+        <p id="end-summary" class="modal-lead"></p>
+        <dl id="end-stats" class="stats-grid"></dl>
+        <div class="modal-footer">
+          <button id="btn-end-endless" type="button" class="btn btn-primary" autofocus>挑战永恒爬塔</button>
+          <button id="btn-end-retry" type="button" class="btn">再来一局</button>
+          <button id="btn-end-menu" type="button" class="btn">切换流派</button>
+        </div>
+      </div>
+    </dialog>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

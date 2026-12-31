@@ -1,0 +1,451 @@
+import { CHAPTERS, ENDLESS_AFFIXES } from '../data/index.ts';
+import { safeMul, safePow } from './bignum.ts';
+import type { SeededRng } from './rng.ts';
+import type {
+  ChapterDef,
+  EndlessAffixDef,
+  HazardEntity,
+  HazardType,
+  RoomNode,
+  RoomType
+} from './types.ts';
+
+export const ARENA_W = 1120;
+export const ARENA_H = 660;
+export const WALL_PAD = 44;
+
+const DIRS: Array<{ key: 'N' | 'S' | 'E' | 'W'; dx: number; dy: number; opp: 'N' | 'S' | 'E' | 'W' }> = [
+  { key: 'N', dx: 0, dy: -1, opp: 'S' },
+  { key: 'S', dx: 0, dy: 1, opp: 'N' },
+  { key: 'E', dx: 1, dy: 0, opp: 'W' },
+  { key: 'W', dx: -1, dy: 0, opp: 'E' }
+];
+
+function coordKey(gx: number, gy: number): string {
+  return `${gx},${gy}`;
+}
+
+export function generateHazardsForRoom(
+  roomType: RoomType,
+  hazardPool: HazardType[],
+  rng: SeededRng,
+  roomId: string
+): HazardEntity[] {
+  if (roomType === 'start' || roomType === 'treasure' || roomType === 'shop') {
+    return [];
+  }
+  const hazards: HazardEntity[] = [];
+  const chosen =
+    roomType === 'hazard'
+      ? hazardPool
+      : hazardPool.length > 0
+        ? [rng.pick(hazardPool)]
+        : [];
+
+  let hIdx = 0;
+  for (const hType of chosen) {
+    if (hType === 'destructible_cover') {
+      const positions = [
+        { x: ARENA_W * 0.32, y: ARENA_H * 0.34 },
+        { x: ARENA_W * 0.68, y: ARENA_H * 0.34 },
+        { x: ARENA_W * 0.32, y: ARENA_H * 0.66 },
+        { x: ARENA_W * 0.68, y: ARENA_H * 0.66 }
+      ];
+      for (const pos of positions) {
+        hazards.push({
+          id: `${roomId}_hz_${hIdx++}`,
+          type: 'destructible_cover',
+          x: pos.x,
+          y: pos.y,
+          w: 64,
+          h: 36,
+          radius: 26,
+          hp: 90,
+          maxHp: 90,
+          active: true,
+          timer: 0,
+          dirX: 0,
+          dirY: 0,
+          spriteId: 'hazard_cover'
+        });
+      }
+    } else if (hType === 'pulse_floor') {
+      hazards.push(
+        {
+          id: `${roomId}_hz_${hIdx++}`,
+          type: 'pulse_floor',
+          x: ARENA_W * 0.35,
+          y: ARENA_H * 0.5,
+          w: 150,
+          h: 150,
+          radius: 75,
+          hp: 9999,
+          maxHp: 9999,
+          active: true,
+          timer: 0,
+          dirX: 0,
+          dirY: 0,
+          spriteId: 'hazard_pulse'
+        },
+        {
+          id: `${roomId}_hz_${hIdx++}`,
+          type: 'pulse_floor',
+          x: ARENA_W * 0.65,
+          y: ARENA_H * 0.5,
+          w: 150,
+          h: 150,
+          radius: 75,
+          hp: 9999,
+          maxHp: 9999,
+          active: true,
+          timer: 1.75,
+          dirX: 0,
+          dirY: 0,
+          spriteId: 'hazard_pulse'
+        }
+      );
+    } else if (hType === 'conveyor') {
+      hazards.push(
+        {
+          id: `${roomId}_hz_${hIdx++}`,
+          type: 'conveyor',
+          x: ARENA_W * 0.5,
+          y: ARENA_H * 0.3,
+          w: 480,
+          h: 64,
+          radius: 40,
+          hp: 9999,
+          maxHp: 9999,
+          active: true,
+          timer: 0,
+          dirX: 1,
+          dirY: 0,
+          spriteId: 'hazard_conveyor'
+        },
+        {
+          id: `${roomId}_hz_${hIdx++}`,
+          type: 'conveyor',
+          x: ARENA_W * 0.5,
+          y: ARENA_H * 0.7,
+          w: 480,
+          h: 64,
+          radius: 40,
+          hp: 9999,
+          maxHp: 9999,
+          active: true,
+          timer: 0,
+          dirX: -1,
+          dirY: 0,
+          spriteId: 'hazard_conveyor'
+        }
+      );
+    } else if (hType === 'moving_laser') {
+      hazards.push({
+        id: `${roomId}_hz_${hIdx++}`,
+        type: 'moving_laser',
+        x: ARENA_W * 0.5,
+        y: ARENA_H * 0.5,
+        w: 22,
+        h: ARENA_H - WALL_PAD * 2 - 40,
+        radius: 14,
+        hp: 9999,
+        maxHp: 9999,
+        active: true,
+        timer: rng.range(0, Math.PI * 2),
+        dirX: 1,
+        dirY: 0,
+        spriteId: 'hazard_laser'
+      });
+    } else if (hType === 'explosive_barrel') {
+      const spots = [
+        { x: ARENA_W * 0.38, y: ARENA_H * 0.42 },
+        { x: ARENA_W * 0.62, y: ARENA_H * 0.58 },
+        { x: ARENA_W * 0.5, y: ARENA_H * 0.35 }
+      ];
+      for (const s of spots) {
+        hazards.push({
+          id: `${roomId}_hz_${hIdx++}`,
+          type: 'explosive_barrel',
+          x: s.x,
+          y: s.y,
+          w: 36,
+          h: 36,
+          radius: 18,
+          hp: 30,
+          maxHp: 30,
+          active: true,
+          timer: 0,
+          dirX: 0,
+          dirY: 0,
+          spriteId: 'hazard_barrel'
+        });
+      }
+    } else if (hType === 'refract_portal') {
+      const idA = `${roomId}_hz_${hIdx++}`;
+      const idB = `${roomId}_hz_${hIdx++}`;
+      hazards.push(
+        {
+          id: idA,
+          type: 'refract_portal',
+          x: ARENA_W * 0.27,
+          y: ARENA_H * 0.5,
+          w: 52,
+          h: 52,
+          radius: 26,
+          hp: 9999,
+          maxHp: 9999,
+          active: true,
+          timer: 0,
+          dirX: 0,
+          dirY: 0,
+          pairId: idB,
+          spriteId: 'hazard_portal'
+        },
+        {
+          id: idB,
+          type: 'refract_portal',
+          x: ARENA_W * 0.73,
+          y: ARENA_H * 0.5,
+          w: 52,
+          h: 52,
+          radius: 26,
+          hp: 9999,
+          maxHp: 9999,
+          active: true,
+          timer: 0,
+          dirX: 0,
+          dirY: 0,
+          pairId: idA,
+          spriteId: 'hazard_portal'
+        }
+      );
+    } else if (hType === 'sacrifice_altar' && roomType === 'hazard') {
+      hazards.push({
+        id: `${roomId}_hz_${hIdx++}`,
+        type: 'sacrifice_altar',
+        x: ARENA_W * 0.5,
+        y: ARENA_H * 0.5,
+        w: 58,
+        h: 58,
+        radius: 29,
+        hp: 9999,
+        maxHp: 9999,
+        active: true,
+        timer: 0,
+        dirX: 0,
+        dirY: 0,
+        used: false,
+        spriteId: 'hazard_altar'
+      });
+    } else if (hType === 'law_zone') {
+      hazards.push({
+        id: `${roomId}_hz_${hIdx++}`,
+        type: 'law_zone',
+        x: ARENA_W * 0.5,
+        y: ARENA_H * 0.5,
+        w: 220,
+        h: 220,
+        radius: 110,
+        hp: 9999,
+        maxHp: 9999,
+        active: true,
+        timer: 0,
+        dirX: 0,
+        dirY: 0,
+        spriteId: 'hazard_law_zone'
+      });
+    }
+  }
+  return hazards;
+}
+
+export function generateChapterFloor(
+  chapterIndex: number,
+  rng: SeededRng
+): { chapter: ChapterDef; rooms: Map<string, RoomNode>; startId: string } {
+  const chapter = CHAPTERS[Math.max(0, Math.min(CHAPTERS.length - 1, chapterIndex - 1))];
+  const targetCount = Math.max(7, chapter.roomCount);
+
+  const coords: Array<{ gx: number; gy: number }> = [{ gx: 0, gy: 0 }];
+  const occupied = new Set<string>(['0,0']);
+
+  let guard = 0;
+  while (coords.length < targetCount && guard < 400) {
+    guard++;
+    const base = rng.pick(coords);
+    const d = rng.pick(DIRS);
+    const nx = base.gx + d.dx;
+    const ny = base.gy + d.dy;
+    const key = coordKey(nx, ny);
+    if (occupied.has(key)) continue;
+    // Prefer Isaac-like branching over dense 2x2 blobs
+    let neighborCount = 0;
+    for (const nd of DIRS) {
+      if (occupied.has(coordKey(nx + nd.dx, ny + nd.dy))) neighborCount++;
+    }
+    if (neighborCount > 2 && rng.next() < 0.78) continue;
+    occupied.add(key);
+    coords.push({ gx: nx, gy: ny });
+  }
+
+  // Sort non-start rooms by Manhattan distance from (0,0)
+  const nonStart = coords
+    .slice(1)
+    .sort((a, b) => Math.abs(b.gx) + Math.abs(b.gy) - (Math.abs(a.gx) + Math.abs(a.gy)));
+
+  const bossCoord = nonStart[0];
+  const eliteCoord = nonStart[1] ?? nonStart[0];
+  const treasureCoord = nonStart[nonStart.length - 1];
+  const shopCoord = nonStart[Math.max(0, nonStart.length - 2)];
+  const hazardCoord = nonStart[Math.min(2, nonStart.length - 1)];
+
+  const rooms = new Map<string, RoomNode>();
+
+  for (const c of coords) {
+    const id = coordKey(c.gx, c.gy);
+    let type: RoomType = 'combat';
+    if (c.gx === 0 && c.gy === 0) type = 'start';
+    else if (c === bossCoord) type = 'boss';
+    else if (c === eliteCoord) type = 'elite';
+    else if (c === treasureCoord) type = 'treasure';
+    else if (c === shopCoord) type = 'shop';
+    else if (c === hazardCoord) type = 'hazard';
+
+    const doors: Array<'N' | 'S' | 'E' | 'W'> = [];
+    for (const d of DIRS) {
+      if (occupied.has(coordKey(c.gx + d.dx, c.gy + d.dy))) {
+        doors.push(d.key);
+      }
+    }
+
+    const waveCount =
+      type === 'boss'
+        ? 1
+        : type === 'elite'
+          ? 2 + Math.min(2, chapter.index)
+          : type === 'combat' || type === 'hazard'
+            ? 3 + chapter.index
+            : 0;
+
+    const enemyWaveIds: string[] = [];
+    if (type === 'boss') {
+      enemyWaveIds.push(chapter.bossId);
+    } else if (type === 'elite') {
+      enemyWaveIds.push(chapter.eliteId);
+      for (let i = 1; i < waveCount; i++) {
+        enemyWaveIds.push(rng.pick(chapter.enemyPool));
+      }
+    } else if (type === 'combat' || type === 'hazard') {
+      for (let i = 0; i < waveCount; i++) {
+        enemyWaveIds.push(rng.pick(chapter.enemyPool));
+      }
+    }
+
+    const hazards = generateHazardsForRoom(type, chapter.hazards, rng, id);
+
+    rooms.set(id, {
+      id,
+      gx: c.gx,
+      gy: c.gy,
+      type,
+      cleared: type === 'start' || type === 'treasure' || type === 'shop',
+      visited: type === 'start',
+      doors,
+      hazards,
+      enemyWaveIds,
+      lawLabel: chapter.lawMod?.name
+    });
+  }
+
+  return { chapter, rooms, startId: '0,0' };
+}
+
+export interface EndlessFloorSpec {
+  floor: number;
+  hpScale: number;
+  damageScale: number;
+  speedScale: number;
+  isBossFloor: boolean;
+  affixes: EndlessAffixDef['id'][];
+  chapterVisual: ChapterDef;
+  room: RoomNode;
+}
+
+export function computeEndlessScaling(floor: number): {
+  hpScale: number;
+  damageScale: number;
+  speedScale: number;
+  affixCount: number;
+} {
+  const f = Math.max(1, floor);
+  // Piecewise smooth exponential scaling that stays finite past floor 200
+  const baseExp = f <= 20 ? safePow(1.16, f - 1) : safeMul(safePow(1.16, 19), safePow(1.11, f - 20));
+  const dmgExp = f <= 20 ? safePow(1.07, f - 1) : safeMul(safePow(1.07, 19), safePow(1.045, f - 20));
+  const speedScale = Math.min(1.85, 1 + (f - 1) * 0.014);
+  const affixCount =
+    f < 2 ? 0 : f < 5 ? 1 : f < 10 ? 2 : f < 20 ? 3 : f < 40 ? 4 : 5;
+  return {
+    hpScale: baseExp,
+    damageScale: dmgExp,
+    speedScale,
+    affixCount
+  };
+}
+
+export function generateEndlessFloor(
+  floor: number,
+  rng: SeededRng
+): EndlessFloorSpec {
+  const chapterVisual = CHAPTERS[(floor - 1) % CHAPTERS.length];
+  const scaling = computeEndlessScaling(floor);
+  const isBossFloor = floor % 3 === 0;
+
+  const eligibleAffixes = ENDLESS_AFFIXES.filter((a) => floor >= a.minFloor);
+  const poolCopy = [...eligibleAffixes];
+  rng.shuffle(poolCopy);
+  const affixes = poolCopy.slice(0, scaling.affixCount).map((a) => a.id);
+
+  const enemyWaveIds: string[] = [];
+  if (isBossFloor) {
+    enemyWaveIds.push(chapterVisual.bossId);
+    const escortCount = Math.min(4, 1 + Math.floor(floor / 6));
+    for (let i = 0; i < escortCount; i++) {
+      enemyWaveIds.push(rng.pick(chapterVisual.enemyPool));
+    }
+  } else {
+    const count = Math.min(10, 4 + Math.floor(floor * 0.35));
+    if (floor >= 4) enemyWaveIds.push(chapterVisual.eliteId);
+    while (enemyWaveIds.length < count) {
+      enemyWaveIds.push(rng.pick(chapterVisual.enemyPool));
+    }
+  }
+
+  const roomId = `endless_${floor}`;
+  const roomType: RoomType = isBossFloor ? 'boss' : 'combat';
+  const room: RoomNode = {
+    id: roomId,
+    gx: 0,
+    gy: 0,
+    type: roomType,
+    cleared: false,
+    visited: true,
+    doors: ['N'],
+    hazards: generateHazardsForRoom('combat', chapterVisual.hazards, rng, roomId),
+    enemyWaveIds,
+    lawLabel:
+      affixes.length > 0
+        ? `爬塔第 ${floor} 层词条：${affixes.join(' + ')}`
+        : `爬塔第 ${floor} 层`
+  };
+
+  return {
+    floor,
+    hpScale: scaling.hpScale,
+    damageScale: scaling.damageScale,
+    speedScale: scaling.speedScale,
+    isBossFloor,
+    affixes,
+    chapterVisual,
+    room
+  };
+}

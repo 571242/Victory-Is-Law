@@ -1,0 +1,65 @@
+[
+  {
+    "index": 1,
+    "id": "neon_corridor",
+    "name": "第一章：霓虹回廊",
+    "nameEn": "Chapter 1: Neon Corridor",
+    "subtitle": "基础走位、掩体交互与脉冲地板试炼",
+    "accentColor": "#22d3ee",
+    "gridTint": "#162033",
+    "roomCount": 7,
+    "enemyPool": ["vector_grunt", "prism_turret", "dash_striker", "ring_weaver"],
+    "eliteId": "shield_warden",
+    "bossId": "boss_order_arbiter",
+    "hazards": ["destructible_cover", "pulse_floor"]
+  },
+  {
+    "index": 2,
+    "id": "gear_foundry",
+    "name": "第二章：齿轮工坊",
+    "nameEn": "Chapter 2: Gear Foundry",
+    "subtitle": "传送带加速、移动激光栅栏与连锁炸药桶",
+    "accentColor": "#f59e0b",
+    "gridTint": "#221b18",
+    "roomCount": 8,
+    "enemyPool": ["vector_grunt", "prism_turret", "gear_bomber", "ring_weaver", "dash_striker"],
+    "eliteId": "rail_colossus",
+    "bossId": "boss_clockwork_architect",
+    "hazards": ["conveyor", "moving_laser", "explosive_barrel"]
+  },
+  {
+    "index": 3,
+    "id": "void_mirror",
+    "name": "第三章：虚空镜殿",
+    "nameEn": "Chapter 3: Void Mirror Hall",
+    "subtitle": "弹道折射传送门、镜像拟态与高风险献祭祭坛",
+    "accentColor": "#a855f7",
+    "gridTint": "#1d142c",
+    "roomCount": 8,
+    "enemyPool": ["mirror_mimic", "void_sniper", "ring_weaver", "dash_striker", "prism_turret"],
+    "eliteId": "swarm_carrier",
+    "bossId": "boss_twin_paradox",
+    "hazards": ["refract_portal", "sacrifice_altar", "destructible_cover"]
+  },
+  {
+    "index": 4,
+    "id": "final_court",
+    "name": "第四章：终焉法庭",
+    "nameEn": "Chapter 4: Final Court",
+    "subtitle": "战场法则改写与终极构筑验收",
+    "accentColor": "#f43f5e",
+    "gridTint": "#26121d",
+    "roomCount": 9,
+    "enemyPool": ["court_enforcer", "void_sniper", "mirror_mimic", "gear_bomber", "ring_weaver"],
+    "eliteId": "law_arbiter_elite",
+    "bossId": "boss_destined_fate",
+    "hazards": ["law_zone", "moving_laser", "explosive_barrel"],
+    "lawMod": {
+      "name": "法庭超律：双倍造牌 × 高速弹幕",
+      "description": "每次衍生造牌额外 +1 张，但全场弹速 ×1.25。",
+      "cardGenBonus": 1,
+      "projectileSpeedMul": 1.25,
+      "critBonus": 0.1
+    }
+  }
+]

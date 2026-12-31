@@ -1,0 +1,1005 @@
+[
+  {
+    "id": "arc_pulse_bolt",
+    "name": "棱镜脉冲",
+    "nameEn": "Prism Pulse",
+    "lifecycle": "ANCHORED",
+    "category": "ATTACK_MOD",
+    "archetype": "barrage",
+    "rarity": "common",
+    "cost": 0,
+    "cooldownSec": 1.1,
+    "spriteId": "card_arc_pulse",
+    "description": "【固定·无限次】发射 3 发高速穿透光弹，3.5 秒内攻击额外 +1 弹道。",
+    "tags": ["barrage", "projectile", "pierce"],
+    "overlimitScalable": true,
+    "effects": {
+      "fireProjectile": { "count": 3, "damageMul": 1.05, "speed": 690, "spreadDeg": 14, "radius": 5, "pierce": 1, "spriteId": "proj_player_bolt" },
+      "addAttackMod": { "durationSec": 3.5, "bonusProjectiles": 1, "pierceAdd": 1 }
+    }
+  },
+  {
+    "id": "prism_refract_array",
+    "name": "折光弹幕阵",
+    "nameEn": "Prism Refract Array",
+    "lifecycle": "ANCHORED",
+    "category": "ATTACK_MOD",
+    "archetype": "barrage",
+    "rarity": "rare",
+    "cost": 1,
+    "cooldownSec": 3.2,
+    "spriteId": "card_prism_refract",
+    "description": "【固定·无限次】5 秒内赋予所有弹幕 +2 墙壁弹射与 +1 命中分裂。",
+    "tags": ["barrage", "bounce", "split"],
+    "overlimitScalable": true,
+    "effects": {
+      "addAttackMod": { "durationSec": 5.0, "bounceAdd": 2, "splitAdd": 1, "bonusProjectiles": 1, "spreadDeg": 18 }
+    }
+  },
+  {
+    "id": "spark_flick",
+    "name": "星火快闪",
+    "nameEn": "Spark Flick",
+    "lifecycle": "ANCHORED",
+    "category": "GENERATOR",
+    "archetype": "cascade",
+    "rarity": "common",
+    "cost": 0,
+    "cooldownSec": 1.25,
+    "spriteId": "card_spark_flick",
+    "description": "【固定·无限次】速射 2 发追踪光刃并生成 1 张 0 费【衍生光刃】。",
+    "tags": ["cascade", "generator", "ephemeral"],
+    "overlimitScalable": true,
+    "effects": {
+      "fireProjectile": { "count": 2, "damageMul": 0.9, "speed": 640, "spreadDeg": 18, "radius": 5, "homing": 4.2, "spriteId": "proj_shard" },
+      "generateCard": { "cardId": "temp_shard_bolt", "count": 1, "toHand": true }
+    }
+  },
+  {
+    "id": "echo_fabricator",
+    "name": "回响造牌器",
+    "nameEn": "Echo Fabricator",
+    "lifecycle": "ANCHORED",
+    "category": "GENERATOR",
+    "archetype": "cascade",
+    "rarity": "rare",
+    "cost": 1,
+    "cooldownSec": 3.0,
+    "spriteId": "card_echo_fab",
+    "description": "【固定·无限次】生成 2 张【衍生充能核】并抽 1 张牌，回 12 点子弹时间。",
+    "tags": ["cascade", "generator", "draw"],
+    "overlimitScalable": true,
+    "effects": {
+      "generateCard": { "cardId": "temp_flux_charge", "count": 2, "toHand": true },
+      "drawCards": 1,
+      "gainBulletTime": 12
+    }
+  },
+  {
+    "id": "mini_turret_beacon",
+    "name": "微炮台信标",
+    "nameEn": "Turret Beacon",
+    "lifecycle": "ANCHORED",
+    "category": "SUMMON",
+    "archetype": "swarm",
+    "rarity": "common",
+    "cost": 1,
+    "cooldownSec": 2.4,
+    "spriteId": "card_turret_beacon",
+    "description": "【固定·无限次】在瞄准点部署 1 座自动索敌炮台，继承当前攻击词条。",
+    "tags": ["swarm", "summon", "turret"],
+    "overlimitScalable": true,
+    "effects": {
+      "spawnSummon": { "summonType": "turret", "count": 1, "hp": 65, "damageMul": 0.85, "fireInterval": 0.55, "durationSec": 14, "inheritMods": true, "spriteId": "summon_turret" }
+    }
+  },
+  {
+    "id": "hive_command_pulse",
+    "name": "蜂群指挥波",
+    "nameEn": "Hive Command Pulse",
+    "lifecycle": "ANCHORED",
+    "category": "BUFF_LAW",
+    "archetype": "swarm",
+    "rarity": "rare",
+    "cost": 1,
+    "cooldownSec": 3.4,
+    "spriteId": "card_hive_cmd",
+    "description": "【固定·无限次】召唤 1 架护卫无人机，5 秒内所有召唤物共享双弹道与 +35% 伤。",
+    "tags": ["swarm", "buff", "inherit"],
+    "overlimitScalable": true,
+    "effects": {
+      "spawnSummon": { "summonType": "drone", "count": 1, "hp": 55, "damageMul": 0.8, "fireInterval": 0.5, "durationSec": 13, "inheritMods": true, "spriteId": "summon_drone" },
+      "addAttackMod": { "durationSec": 5, "bonusProjectiles": 1, "damageMul": 1.35, "inheritToSummons": true }
+    }
+  },
+  {
+    "id": "verdict_blade_mark",
+    "name": "裁决印记刃",
+    "nameEn": "Verdict Mark",
+    "lifecycle": "ANCHORED",
+    "category": "BUFF_LAW",
+    "archetype": "verdict",
+    "rarity": "common",
+    "cost": 0,
+    "cooldownSec": 1.4,
+    "spriteId": "card_verdict_mark",
+    "description": "【固定·无限次】叠 2 层【裁决蓄力】并回 18 点子弹时间，射出 1 发穿透刃。",
+    "tags": ["verdict", "charge", "bullettime"],
+    "overlimitScalable": true,
+    "effects": {
+      "verdictCharge": { "stacks": 2, "multPerStack": 0.65 },
+      "gainBulletTime": 18,
+      "fireProjectile": { "count": 1, "damageMul": 1.25, "speed": 760, "spreadDeg": 0, "radius": 6, "pierce": 2, "spriteId": "proj_verdict" }
+    }
+  },
+  {
+    "id": "chrono_sheath",
+    "name": "时滞拔刀鞘",
+    "nameEn": "Chrono Sheath",
+    "lifecycle": "ANCHORED",
+    "category": "TACTICAL",
+    "archetype": "verdict",
+    "rarity": "rare",
+    "cost": 1,
+    "cooldownSec": 3.5,
+    "spriteId": "card_chrono_sheath",
+    "description": "【固定·无限次】引爆全部【裁决蓄力】，向前方斩出贯通全屏的超倍暴击波。",
+    "tags": ["verdict", "burst", "execute"],
+    "overlimitScalable": true,
+    "effects": {
+      "tactical": { "kind": "discharge_verdict", "radius": 340, "power": 2.6 }
+    }
+  },
+
+  {
+    "id": "fan_scatter",
+    "name": "扇形散射协议",
+    "nameEn": "Fan Scatter",
+    "lifecycle": "STANDARD",
+    "category": "ATTACK_MOD",
+    "archetype": "barrage",
+    "rarity": "common",
+    "cost": 1,
+    "maxUses": 10,
+    "spriteId": "card_fan_scatter",
+    "description": "【普通·10次】扇形齐射 5 发高能弹，4.5 秒内普攻额外 +2 弹道。",
+    "tags": ["barrage", "multishot"],
+    "overlimitScalable": true,
+    "effects": {
+      "fireProjectile": { "count": 5, "damageMul": 0.88, "speed": 640, "spreadDeg": 42, "radius": 5, "spriteId": "proj_player_bolt" },
+      "addAttackMod": { "durationSec": 4.5, "bonusProjectiles": 2, "spreadDeg": 24 }
+    }
+  },
+  {
+    "id": "ricochet_prism",
+    "name": "棱镜弹射矩阵",
+    "nameEn": "Ricochet Prism",
+    "lifecycle": "STANDARD",
+    "category": "ATTACK_MOD",
+    "archetype": "barrage",
+    "rarity": "common",
+    "cost": 1,
+    "maxUses": 8,
+    "spriteId": "card_ricochet",
+    "description": "【普通·8次】射出 3 发 3 次反弹光弹，6 秒内全局弹幕 +2 反弹且伤 ×1.2。",
+    "tags": ["barrage", "bounce"],
+    "overlimitScalable": true,
+    "effects": {
+      "fireProjectile": { "count": 3, "damageMul": 1.1, "speed": 660, "spreadDeg": 26, "radius": 6, "bounces": 3, "spriteId": "proj_prism" },
+      "addAttackMod": { "durationSec": 6.0, "bounceAdd": 2, "damageMul": 1.2 }
+    }
+  },
+  {
+    "id": "pierce_railbeam",
+    "name": "贯通磁轨炮",
+    "nameEn": "Pierce Railbeam",
+    "lifecycle": "STANDARD",
+    "category": "ATTACK_MOD",
+    "archetype": "barrage",
+    "rarity": "rare",
+    "cost": 2,
+    "maxUses": 6,
+    "spriteId": "card_railbeam",
+    "description": "【普通·6次】发射贯通磁轨激光（穿 8 目标），4 秒内普攻 +3 穿透 +20% 暴击。",
+    "tags": ["barrage", "laser", "pierce"],
+    "overlimitScalable": true,
+    "effects": {
+      "fireProjectile": { "count": 1, "damageMul": 2.4, "speed": 1050, "spreadDeg": 0, "radius": 9, "pierce": 8, "isLaser": true, "spriteId": "proj_laser" },
+      "addAttackMod": { "durationSec": 4.0, "pierceAdd": 3, "critChanceAdd": 0.2 }
+    }
+  },
+  {
+    "id": "orbit_blade_ring",
+    "name": "环绕剑阵",
+    "nameEn": "Orbit Blade Ring",
+    "lifecycle": "STANDARD",
+    "category": "ATTACK_MOD",
+    "archetype": "barrage",
+    "rarity": "rare",
+    "cost": 1,
+    "maxUses": 7,
+    "spriteId": "card_orbit_ring",
+    "description": "【普通·7次】生成 4 把围绕自身高速旋转的霓虹光刃，持续 6 秒。",
+    "tags": ["barrage", "orbit", "defense"],
+    "overlimitScalable": true,
+    "effects": {
+      "fireProjectile": { "count": 4, "damageMul": 1.15, "speed": 0, "spreadDeg": 360, "radius": 9, "pierce": 12, "orbitSec": 6.0, "spriteId": "proj_orbit" }
+    }
+  },
+  {
+    "id": "split_nova_mod",
+    "name": "分裂核心",
+    "nameEn": "Split Nova Core",
+    "lifecycle": "STANDARD",
+    "category": "ATTACK_MOD",
+    "archetype": "barrage",
+    "rarity": "epic",
+    "cost": 2,
+    "maxUses": 5,
+    "spriteId": "card_split_nova",
+    "description": "【普通·5次】发射 2 发分裂爆裂弹（命中裂 3 发），5 秒内全部弹幕 +2 分裂。",
+    "tags": ["barrage", "split", "aoe"],
+    "overlimitScalable": true,
+    "effects": {
+      "fireProjectile": { "count": 2, "damageMul": 1.35, "speed": 580, "spreadDeg": 16, "radius": 8, "splitCount": 3, "delayDetonateSec": 0.9, "spriteId": "proj_nova" },
+      "addAttackMod": { "durationSec": 5.0, "splitAdd": 2, "damageMul": 1.25 }
+    }
+  },
+  {
+    "id": "overclock_trigger",
+    "name": "超频连发器",
+    "nameEn": "Overclock Trigger",
+    "lifecycle": "STANDARD",
+    "category": "BUFF_LAW",
+    "archetype": "barrage",
+    "rarity": "rare",
+    "cost": 1,
+    "maxUses": 8,
+    "spriteId": "card_overclock",
+    "description": "【普通·8次】6 秒内攻速 ×1.65、移速 ×1.15，并额外抽 1 张牌。",
+    "tags": ["barrage", "firerate", "buff"],
+    "overlimitScalable": true,
+    "effects": {
+      "addBuffLaw": { "durationSec": 6.0, "fireRateMul": 1.65, "moveSpeedMul": 1.15, "critChanceAdd": 0.12 },
+      "drawCards": 1
+    }
+  },
+
+  {
+    "id": "chain_catalyst",
+    "name": "连锁催化剂",
+    "nameEn": "Chain Catalyst",
+    "lifecycle": "STANDARD",
+    "category": "GENERATOR",
+    "archetype": "cascade",
+    "rarity": "common",
+    "cost": 1,
+    "maxUses": 10,
+    "spriteId": "card_catalyst",
+    "description": "【普通·10次】生成 2 张 0 费【衍生光刃】，开启自动倾泻与消耗电弧。",
+    "tags": ["cascade", "generator", "chain"],
+    "overlimitScalable": true,
+    "effects": {
+      "generateCard": { "cardId": "temp_shard_bolt", "count": 2, "toHand": true },
+      "addBuffLaw": { "durationSec": 4.0, "autoChainNext": true, "exhaustToDamage": 18 }
+    }
+  },
+  {
+    "id": "twin_blueprint",
+    "name": "双重蓝图",
+    "nameEn": "Twin Blueprint",
+    "lifecycle": "STANDARD",
+    "category": "GENERATOR",
+    "archetype": "cascade",
+    "rarity": "rare",
+    "cost": 1,
+    "maxUses": 7,
+    "spriteId": "card_blueprint",
+    "description": "【普通·7次】抽 2 张牌并生成 2 张【连锁炽焰】，回复 1 点能量。",
+    "tags": ["cascade", "draw", "generator"],
+    "overlimitScalable": true,
+    "effects": {
+      "drawCards": 2,
+      "generateCard": { "cardId": "temp_chain_flare", "count": 2, "toHand": true },
+      "gainEnergy": 1
+    }
+  },
+  {
+    "id": "zero_flux_vent",
+    "name": "零费倾泻阀",
+    "nameEn": "Zero Flux Vent",
+    "lifecycle": "STANDARD",
+    "category": "BUFF_LAW",
+    "archetype": "cascade",
+    "rarity": "epic",
+    "cost": 0,
+    "maxUses": 5,
+    "spriteId": "card_flux_vent",
+    "description": "【普通·5次】回 2 能量抽 2 牌，5 秒内每消耗 1 张临时牌发射追踪电弧。",
+    "tags": ["cascade", "energy", "exhaust"],
+    "overlimitScalable": true,
+    "effects": {
+      "gainEnergy": 2,
+      "drawCards": 2,
+      "addBuffLaw": { "durationSec": 5.0, "exhaustToDamage": 34, "autoChainNext": true }
+    }
+  },
+  {
+    "id": "exhaust_furnace",
+    "name": "焚牌熔炉",
+    "nameEn": "Exhaust Furnace",
+    "lifecycle": "STANDARD",
+    "category": "BUFF_LAW",
+    "archetype": "cascade",
+    "rarity": "rare",
+    "cost": 1,
+    "maxUses": 7,
+    "spriteId": "card_furnace",
+    "description": "【普通·7次】6 秒内伤害 ×1.45、暴击 +20%，并生成 2 张【衍生超载波】。",
+    "tags": ["cascade", "buff", "generator"],
+    "overlimitScalable": true,
+    "effects": {
+      "addBuffLaw": { "durationSec": 6.0, "damageMul": 1.45, "critChanceAdd": 0.2, "exhaustToDamage": 28 },
+      "generateCard": { "cardId": "temp_overdrive_surge", "count": 2, "toHand": true }
+    }
+  },
+  {
+    "id": "card_alchemy",
+    "name": "牌库炼金",
+    "nameEn": "Deck Alchemy",
+    "lifecycle": "STANDARD",
+    "category": "GENERATOR",
+    "archetype": "cascade",
+    "rarity": "common",
+    "cost": 1,
+    "maxUses": 9,
+    "spriteId": "card_alchemy",
+    "description": "【普通·9次】生成 3 张【衍生弹射星】并获 15 护盾，为牌库普通牌 +1 耐久。",
+    "tags": ["cascade", "generator", "recharge"],
+    "overlimitScalable": true,
+    "effects": {
+      "generateCard": { "cardId": "temp_ricochet_spark", "count": 3, "toHand": true },
+      "addBuffLaw": { "durationSec": 5.0, "shield": 15 },
+      "rechargeStandardUses": 1
+    }
+  },
+  {
+    "id": "momentum_draw",
+    "name": "动量快抽",
+    "nameEn": "Momentum Draw",
+    "lifecycle": "STANDARD",
+    "category": "GENERATOR",
+    "archetype": "cascade",
+    "rarity": "common",
+    "cost": 0,
+    "maxUses": 10,
+    "spriteId": "card_momentum",
+    "description": "【普通·10次】抽 2 张牌、回 16 点子弹时间并提速 25% 持续 3 秒。",
+    "tags": ["cascade", "draw", "speed"],
+    "overlimitScalable": true,
+    "effects": {
+      "drawCards": 2,
+      "gainBulletTime": 16,
+      "addBuffLaw": { "durationSec": 3.0, "moveSpeedMul": 1.25 }
+    }
+  },
+
+  {
+    "id": "seeker_beetle_pod",
+    "name": "自爆虫巢",
+    "nameEn": "Seeker Beetle Pod",
+    "lifecycle": "STANDARD",
+    "category": "SUMMON",
+    "archetype": "swarm",
+    "rarity": "common",
+    "cost": 1,
+    "maxUses": 10,
+    "spriteId": "card_beetle_pod",
+    "description": "【普通·10次】投放 3 只高速寻敌自爆机械虫，冲撞引爆高额范围伤。",
+    "tags": ["swarm", "summon", "kamikaze"],
+    "overlimitScalable": true,
+    "effects": {
+      "spawnSummon": { "summonType": "kamikaze", "count": 3, "hp": 30, "damageMul": 2.1, "fireInterval": 9, "durationSec": 10, "inheritMods": true, "spriteId": "summon_beetle" }
+    }
+  },
+  {
+    "id": "aegis_drone_wing",
+    "name": "护卫无人机编队",
+    "nameEn": "Aegis Drone Wing",
+    "lifecycle": "STANDARD",
+    "category": "SUMMON",
+    "archetype": "swarm",
+    "rarity": "common",
+    "cost": 1,
+    "maxUses": 8,
+    "spriteId": "card_drone_wing",
+    "description": "【普通·8次】部署 2 架绕身护卫无人机自动点射，附加 18 点护盾。",
+    "tags": ["swarm", "summon", "shield"],
+    "overlimitScalable": true,
+    "effects": {
+      "spawnSummon": { "summonType": "drone", "count": 2, "hp": 60, "damageMul": 0.9, "fireInterval": 0.48, "durationSec": 14, "inheritMods": true, "spriteId": "summon_drone" },
+      "addBuffLaw": { "durationSec": 5.0, "shield": 18 }
+    }
+  },
+  {
+    "id": "mirror_phantom",
+    "name": "镜像分身",
+    "nameEn": "Mirror Phantom",
+    "lifecycle": "STANDARD",
+    "category": "SUMMON",
+    "archetype": "swarm",
+    "rarity": "epic",
+    "cost": 2,
+    "maxUses": 5,
+    "spriteId": "card_mirror_phantom",
+    "description": "【普通·5次】投影 1 具全息镜像分身，完全继承玩家弹幕词条与分裂反弹。",
+    "tags": ["swarm", "summon", "mirror"],
+    "overlimitScalable": true,
+    "effects": {
+      "spawnSummon": { "summonType": "mirror_clone", "count": 1, "hp": 110, "damageMul": 1.25, "fireInterval": 0.36, "durationSec": 15, "inheritMods": true, "spriteId": "summon_mirror" }
+    }
+  },
+  {
+    "id": "swarm_overdrive",
+    "name": "词条同步协议",
+    "nameEn": "Swarm Overdrive",
+    "lifecycle": "STANDARD",
+    "category": "BUFF_LAW",
+    "archetype": "swarm",
+    "rarity": "rare",
+    "cost": 1,
+    "maxUses": 7,
+    "spriteId": "card_swarm_sync",
+    "description": "【普通·7次】6 秒内全召唤物与本体共享 +2 弹道、+1 反弹、+1 穿透与伤 ×1.4。",
+    "tags": ["swarm", "buff", "sync"],
+    "overlimitScalable": true,
+    "effects": {
+      "addAttackMod": { "durationSec": 6.0, "bonusProjectiles": 2, "bounceAdd": 1, "pierceAdd": 1, "damageMul": 1.4, "inheritToSummons": true }
+    }
+  },
+  {
+    "id": "fortress_pylon",
+    "name": "重装光束塔",
+    "nameEn": "Fortress Pylon",
+    "lifecycle": "STANDARD",
+    "category": "SUMMON",
+    "archetype": "swarm",
+    "rarity": "rare",
+    "cost": 2,
+    "maxUses": 6,
+    "spriteId": "card_pylon",
+    "description": "【普通·6次】部署 2 座高血量高伤光束炮台，并生成 1 张【衍生微型机】。",
+    "tags": ["swarm", "summon", "turret"],
+    "overlimitScalable": true,
+    "effects": {
+      "spawnSummon": { "summonType": "turret", "count": 2, "hp": 95, "damageMul": 1.15, "fireInterval": 0.45, "durationSec": 16, "inheritMods": true, "spriteId": "summon_turret" },
+      "generateCard": { "cardId": "temp_micro_drone", "count": 1, "toHand": true }
+    }
+  },
+  {
+    "id": "harvest_protocol",
+    "name": "蜂群回收令",
+    "nameEn": "Harvest Protocol",
+    "lifecycle": "STANDARD",
+    "category": "STAT_SURVIVE",
+    "archetype": "swarm",
+    "rarity": "common",
+    "cost": 1,
+    "maxUses": 8,
+    "spriteId": "card_harvest",
+    "description": "【普通·8次】回复 14 生命、获 20 护盾并生成 2 张 0 费【衍生微型机】。",
+    "tags": ["swarm", "heal", "generator"],
+    "overlimitScalable": true,
+    "effects": {
+      "statSurvive": { "heal": 14, "shield": 20 },
+      "addBuffLaw": { "durationSec": 4.0, "lifesteal": 0.08 },
+      "generateCard": { "cardId": "temp_micro_drone", "count": 2, "toHand": true }
+    }
+  },
+
+  {
+    "id": "chrono_overcharge",
+    "name": "时停蓄能",
+    "nameEn": "Chrono Overcharge",
+    "lifecycle": "STANDARD",
+    "category": "BUFF_LAW",
+    "archetype": "verdict",
+    "rarity": "common",
+    "cost": 1,
+    "maxUses": 9,
+    "spriteId": "card_chrono_charge",
+    "description": "【普通·9次】叠 3 层【裁决蓄力】，回 45 子弹时间且 5 秒内慢放耗能减半。",
+    "tags": ["verdict", "bullettime", "charge"],
+    "overlimitScalable": true,
+    "effects": {
+      "verdictCharge": { "stacks": 3, "multPerStack": 0.75 },
+      "gainBulletTime": 45,
+      "addBuffLaw": { "durationSec": 5.0, "btDrainMul": 0.5, "critChanceAdd": 0.25 }
+    }
+  },
+  {
+    "id": "law_of_execution",
+    "name": "处决法则",
+    "nameEn": "Law of Execution",
+    "lifecycle": "STANDARD",
+    "category": "BUFF_LAW",
+    "archetype": "verdict",
+    "rarity": "epic",
+    "cost": 2,
+    "maxUses": 5,
+    "spriteId": "card_execution_law",
+    "description": "【普通·5次】叠 4 层超高倍【裁决蓄力】，6 秒内暴伤 +1.6x 且全伤 ×1.6。",
+    "tags": ["verdict", "law", "multiplier"],
+    "overlimitScalable": true,
+    "effects": {
+      "verdictCharge": { "stacks": 4, "multPerStack": 1.1 },
+      "addBuffLaw": { "durationSec": 6.0, "critChanceAdd": 0.4, "critMulAdd": 1.6, "damageMul": 1.6 },
+      "generateCard": { "cardId": "temp_verdict_seal", "count": 1, "toHand": true }
+    }
+  },
+  {
+    "id": "absolute_crit_eye",
+    "name": "绝对暴击之眼",
+    "nameEn": "Absolute Crit Eye",
+    "lifecycle": "STANDARD",
+    "category": "BUFF_LAW",
+    "archetype": "verdict",
+    "rarity": "rare",
+    "cost": 1,
+    "maxUses": 7,
+    "spriteId": "card_crit_eye",
+    "description": "【普通·7次】5 秒内暴击 +75%、暴伤 +1.1x，射出 1 发狙击贯通弹。",
+    "tags": ["verdict", "crit", "sniper"],
+    "overlimitScalable": true,
+    "effects": {
+      "addBuffLaw": { "durationSec": 5.0, "critChanceAdd": 0.75, "critMulAdd": 1.1 },
+      "fireProjectile": { "count": 1, "damageMul": 2.2, "speed": 960, "spreadDeg": 0, "radius": 7, "pierce": 4, "spriteId": "proj_verdict" }
+    }
+  },
+  {
+    "id": "singularity_pull",
+    "name": "黑洞聚怪",
+    "nameEn": "Singularity Pull",
+    "lifecycle": "STANDARD",
+    "category": "TACTICAL",
+    "archetype": "universal",
+    "rarity": "rare",
+    "cost": 1,
+    "maxUses": 7,
+    "spriteId": "card_black_hole",
+    "description": "【普通·7次】展开引力奇点牵引大范围敌人并造成重压爆发。",
+    "tags": ["tactical", "cc", "aoe"],
+    "overlimitScalable": true,
+    "effects": {
+      "tactical": { "kind": "black_hole", "radius": 260, "power": 2.1, "durationSec": 1.6 },
+      "verdictCharge": { "stacks": 1, "multPerStack": 0.55 }
+    }
+  },
+  {
+    "id": "phase_blink_slash",
+    "name": "瞬移裁决斩",
+    "nameEn": "Phase Blink Slash",
+    "lifecycle": "STANDARD",
+    "category": "TACTICAL",
+    "archetype": "universal",
+    "rarity": "common",
+    "cost": 1,
+    "maxUses": 9,
+    "spriteId": "card_blink_slash",
+    "description": "【普通·9次】向瞄准方向瞬移斩裂沿途敌人，附带短暂无敌与 1 层裁决印。",
+    "tags": ["tactical", "mobility", "slash"],
+    "overlimitScalable": true,
+    "effects": {
+      "tactical": { "kind": "blink_slash", "radius": 180, "power": 2.3 },
+      "verdictCharge": { "stacks": 1, "multPerStack": 0.55 }
+    }
+  },
+  {
+    "id": "bullet_purge_wave",
+    "name": "弹幕肃清波",
+    "nameEn": "Bullet Purge Wave",
+    "lifecycle": "STANDARD",
+    "category": "TACTICAL",
+    "archetype": "universal",
+    "rarity": "common",
+    "cost": 1,
+    "maxUses": 9,
+    "spriteId": "card_purge_wave",
+    "description": "【普通·9次】震散周围敌方弹幕，转化为 24 护盾并回复 25 点子弹时间。",
+    "tags": ["tactical", "defense", "clear"],
+    "overlimitScalable": true,
+    "effects": {
+      "tactical": { "kind": "clear_bullets", "radius": 320, "power": 1.4 },
+      "statSurvive": { "shield": 24 },
+      "gainBulletTime": 25
+    }
+  },
+  {
+    "id": "arc_chain_lightning",
+    "name": "天罚链式雷霆",
+    "nameEn": "Arc Chain Lightning",
+    "lifecycle": "STANDARD",
+    "category": "DIRECT_STRIKE",
+    "archetype": "universal",
+    "rarity": "rare",
+    "cost": 1,
+    "maxUses": 7,
+    "spriteId": "card_chain_lightning",
+    "description": "【普通·7次】直接引雷弹跳 5 名敌人造成高额必中伤害，附加 4 秒易伤。",
+    "tags": ["direct_strike", "lightning", "aoe"],
+    "overlimitScalable": true,
+    "effects": {
+      "directStrike": { "kind": "chain_lightning", "damageMul": 2.4, "radius": 380, "targets": 5 },
+      "debuffEnemies": { "radius": 320, "vulnerableMul": 1.3, "durationSec": 4.0 }
+    }
+  },
+  {
+    "id": "orbital_meteor_drop",
+    "name": "轨道棱镜轰炸",
+    "nameEn": "Orbital Prism Drop",
+    "lifecycle": "STANDARD",
+    "category": "DIRECT_STRIKE",
+    "archetype": "universal",
+    "rarity": "epic",
+    "cost": 2,
+    "maxUses": 4,
+    "spriteId": "card_meteor",
+    "description": "【普通·4次】在瞄准区域召唤轨道轰炸，造成巨额范围直伤并引燃敌人。",
+    "tags": ["direct_strike", "aoe", "burn"],
+    "overlimitScalable": true,
+    "effects": {
+      "directStrike": { "kind": "meteor_aoe", "damageMul": 4.2, "radius": 240 },
+      "debuffEnemies": { "radius": 240, "burnDps": 28, "durationSec": 5.0 }
+    }
+  },
+  {
+    "id": "nano_vital_inject",
+    "name": "纳米强心针",
+    "nameEn": "Nano Vital Inject",
+    "lifecycle": "STANDARD",
+    "category": "STAT_SURVIVE",
+    "archetype": "universal",
+    "rarity": "common",
+    "cost": 1,
+    "maxUses": 5,
+    "spriteId": "card_vital_inject",
+    "description": "【普通·5次】立刻回复 24 生命、获 18 护盾，并永久 +1.5 基础攻击与 +4 最大生命。",
+    "tags": ["stat", "heal", "permanent"],
+    "overlimitScalable": false,
+    "effects": {
+      "statSurvive": { "heal": 24, "shield": 18, "baseDamageAdd": 1.5, "maxHpAdd": 4 }
+    }
+  },
+  {
+    "id": "entropy_hex_field",
+    "name": "熵减破甲力场",
+    "nameEn": "Entropy Hex Field",
+    "lifecycle": "STANDARD",
+    "category": "CURSE_DEBUFF",
+    "archetype": "universal",
+    "rarity": "common",
+    "cost": 1,
+    "maxUses": 8,
+    "spriteId": "card_entropy_hex",
+    "description": "【普通·8次】令大范围敌人 6 秒内易伤 +45%、移速降低 40% 并持续灼烧。",
+    "tags": ["debuff", "vulnerable", "slow", "burn"],
+    "overlimitScalable": true,
+    "effects": {
+      "debuffEnemies": { "radius": 340, "vulnerableMul": 1.45, "slowMul": 0.6, "burnDps": 22, "durationSec": 6.0 }
+    }
+  },
+
+  {
+    "id": "temp_shard_bolt",
+    "name": "衍生光刃",
+    "nameEn": "Ephemeral Shard",
+    "lifecycle": "EPHEMERAL",
+    "category": "ATTACK_MOD",
+    "archetype": "cascade",
+    "rarity": "common",
+    "cost": 0,
+    "expireInPlays": 3,
+    "spriteId": "card_temp_shard",
+    "description": "【临时·3次出牌内必用】0 费连发 2 枚追踪光刃，回复 5 点子弹时间。",
+    "tags": ["ephemeral", "zero_cost", "homing"],
+    "overlimitScalable": true,
+    "effects": {
+      "fireProjectile": { "count": 2, "damageMul": 1.15, "speed": 720, "spreadDeg": 16, "radius": 5, "homing": 5.5, "spriteId": "proj_shard" },
+      "gainBulletTime": 5
+    }
+  },
+  {
+    "id": "temp_ricochet_spark",
+    "name": "衍生弹射星",
+    "nameEn": "Ephemeral Spark",
+    "lifecycle": "EPHEMERAL",
+    "category": "ATTACK_MOD",
+    "archetype": "barrage",
+    "rarity": "common",
+    "cost": 0,
+    "expireInPlays": 3,
+    "spriteId": "card_temp_spark",
+    "description": "【临时·3次出牌内必用】0 费射出 3 发 2 次反弹火花弹并短时提速。",
+    "tags": ["ephemeral", "bounce"],
+    "overlimitScalable": true,
+    "effects": {
+      "fireProjectile": { "count": 3, "damageMul": 0.95, "speed": 670, "spreadDeg": 30, "radius": 5, "bounces": 2, "spriteId": "proj_prism" },
+      "addBuffLaw": { "durationSec": 2.5, "fireRateMul": 1.2 }
+    }
+  },
+  {
+    "id": "temp_flux_charge",
+    "name": "衍生充能核",
+    "nameEn": "Ephemeral Flux",
+    "lifecycle": "EPHEMERAL",
+    "category": "GENERATOR",
+    "archetype": "cascade",
+    "rarity": "common",
+    "cost": 0,
+    "expireInPlays": 2,
+    "spriteId": "card_temp_flux",
+    "description": "【临时·2次出牌内必用】回 1 能量、抽 1 牌并射出 1 发追踪光弹。",
+    "tags": ["ephemeral", "energy", "draw"],
+    "overlimitScalable": true,
+    "effects": {
+      "gainEnergy": 1,
+      "drawCards": 1,
+      "fireProjectile": { "count": 1, "damageMul": 1.0, "speed": 700, "spreadDeg": 0, "radius": 5, "homing": 4.0, "spriteId": "proj_shard" }
+    }
+  },
+  {
+    "id": "temp_micro_drone",
+    "name": "衍生微型机",
+    "nameEn": "Ephemeral Micro-Drone",
+    "lifecycle": "EPHEMERAL",
+    "category": "SUMMON",
+    "archetype": "swarm",
+    "rarity": "common",
+    "cost": 0,
+    "expireInPlays": 3,
+    "spriteId": "card_temp_drone",
+    "description": "【临时·3次出牌内必用】0 费释放 1 架自爆追击机继承当前增伤。",
+    "tags": ["ephemeral", "summon"],
+    "overlimitScalable": true,
+    "effects": {
+      "spawnSummon": { "summonType": "kamikaze", "count": 1, "hp": 25, "damageMul": 1.9, "fireInterval": 9, "durationSec": 7, "inheritMods": true, "spriteId": "summon_beetle" }
+    }
+  },
+  {
+    "id": "temp_verdict_seal",
+    "name": "衍生裁决印",
+    "nameEn": "Ephemeral Verdict Seal",
+    "lifecycle": "EPHEMERAL",
+    "category": "BUFF_LAW",
+    "archetype": "verdict",
+    "rarity": "rare",
+    "cost": 0,
+    "expireInPlays": 2,
+    "spriteId": "card_temp_verdict",
+    "description": "【临时·2次出牌内必用】0 费叠 2 层高倍【裁决蓄力】并回 12 点子弹时间。",
+    "tags": ["ephemeral", "verdict", "charge"],
+    "overlimitScalable": true,
+    "effects": {
+      "verdictCharge": { "stacks": 2, "multPerStack": 0.85 },
+      "gainBulletTime": 12
+    }
+  },
+  {
+    "id": "temp_overdrive_surge",
+    "name": "衍生超载波",
+    "nameEn": "Ephemeral Surge",
+    "lifecycle": "EPHEMERAL",
+    "category": "BUFF_LAW",
+    "archetype": "cascade",
+    "rarity": "rare",
+    "cost": 0,
+    "expireInPlays": 3,
+    "spriteId": "card_temp_surge",
+    "description": "【临时·3次出牌内必用】0 费射出 4 发穿透散弹并获 3 秒 +25% 伤害乘区。",
+    "tags": ["ephemeral", "burst"],
+    "overlimitScalable": true,
+    "effects": {
+      "fireProjectile": { "count": 4, "damageMul": 1.1, "speed": 730, "spreadDeg": 32, "radius": 6, "pierce": 2, "spriteId": "proj_nova" },
+      "addBuffLaw": { "durationSec": 3.0, "damageMul": 1.25 }
+    }
+  },
+  {
+    "id": "temp_chain_flare",
+    "name": "连锁炽焰",
+    "nameEn": "Chain Flare",
+    "lifecycle": "EPHEMERAL",
+    "category": "GENERATOR",
+    "archetype": "cascade",
+    "rarity": "rare",
+    "cost": 0,
+    "expireInPlays": 2,
+    "spriteId": "card_temp_flare",
+    "description": "【临时·2次出牌内必用】发射 2 发分裂火焰弹并再衍生 1 张【衍生光刃】。",
+    "tags": ["ephemeral", "chain", "split"],
+    "overlimitScalable": true,
+    "effects": {
+      "fireProjectile": { "count": 2, "damageMul": 1.05, "speed": 680, "spreadDeg": 18, "radius": 6, "splitCount": 2, "spriteId": "proj_nova" },
+      "generateCard": { "cardId": "temp_shard_bolt", "count": 1, "toHand": true }
+    }
+  },
+  {
+    "id": "temp_void_static",
+    "name": "虚空干扰杂讯",
+    "nameEn": "Void Static",
+    "lifecycle": "EPHEMERAL",
+    "category": "CURSE_DEBUFF",
+    "archetype": "universal",
+    "rarity": "curse",
+    "cost": 1,
+    "expireInPlays": 4,
+    "spriteId": "card_void_static",
+    "description": "【干扰临时牌·4次出牌后消散】双生悖论注入的杂讯；打出耗 1 费并扣 3 血。",
+    "tags": ["ephemeral", "curse", "interference"],
+    "overlimitScalable": false,
+    "effects": {
+      "tactical": { "kind": "clear_bullets", "radius": 110, "power": 0.4 },
+      "selfDamage": 3
+    }
+  },
+
+  {
+    "id": "spec_auto_surge",
+    "name": "星渊自燃协议",
+    "nameEn": "Auto-Ignite Protocol",
+    "lifecycle": "SPECIAL",
+    "specialRule": "AUTO_ON_DRAW",
+    "category": "DIRECT_STRIKE",
+    "archetype": "universal",
+    "rarity": "epic",
+    "cost": 0,
+    "spriteId": "card_spec_auto",
+    "description": "【特殊·抽到即自动触发】上手瞬间免耗释放 4 目标链式雷霆并抽 1 张补牌！",
+    "tags": ["special", "auto_draw", "lightning"],
+    "overlimitScalable": true,
+    "effects": {
+      "directStrike": { "kind": "chain_lightning", "damageMul": 2.1, "radius": 420, "targets": 4 },
+      "drawCards": 1
+    }
+  },
+  {
+    "id": "spec_crown_aura",
+    "name": "王权在握（手持光环）",
+    "nameEn": "Crown in Hand",
+    "lifecycle": "SPECIAL",
+    "specialRule": "PASSIVE_IN_HAND",
+    "category": "BUFF_LAW",
+    "archetype": "universal",
+    "rarity": "epic",
+    "cost": 1,
+    "passiveAura": { "damageMul": 1.28, "critChanceAdd": 0.16, "moveSpeedMul": 1.12 },
+    "spriteId": "card_spec_aura",
+    "description": "【特殊·手持生效】留在手牌即常驻伤害 ×1.28、暴击 +16%、移速 +12%；主动打出释放轨道轰炸。",
+    "tags": ["special", "passive_aura", "buff"],
+    "overlimitScalable": true,
+    "effects": {
+      "directStrike": { "kind": "meteor_aoe", "damageMul": 3.5, "radius": 240 },
+      "statSurvive": { "shield": 22 }
+    }
+  },
+  {
+    "id": "spec_blood_pact",
+    "name": "绯红血契",
+    "nameEn": "Crimson Blood Pact",
+    "lifecycle": "SPECIAL",
+    "specialRule": "BLOOD_PACT",
+    "bloodCost": 10,
+    "category": "STAT_SURVIVE",
+    "archetype": "universal",
+    "rarity": "epic",
+    "cost": 0,
+    "spriteId": "card_spec_blood",
+    "description": "【特殊·血契免能】不耗能量、不限次数，消耗 10 生命永久 +3 基础攻击、回 3 能量并抽 2 牌！",
+    "tags": ["special", "blood_pact", "permanent"],
+    "overlimitScalable": true,
+    "effects": {
+      "statSurvive": { "baseDamageAdd": 3 },
+      "gainEnergy": 3,
+      "drawCards": 2
+    }
+  },
+  {
+    "id": "spec_double_echo",
+    "name": "时空双生回响",
+    "nameEn": "Chrono Double Echo",
+    "lifecycle": "SPECIAL",
+    "specialRule": "ECHO_REPEAT",
+    "category": "ATTACK_MOD",
+    "archetype": "barrage",
+    "rarity": "epic",
+    "cost": 2,
+    "maxUses": 6,
+    "spriteId": "card_spec_echo",
+    "description": "【特殊·双重回响】打出时效果连续触发 2 次：发射 4 发穿透分裂弹并加 2 弹道！",
+    "tags": ["special", "echo", "barrage"],
+    "overlimitScalable": true,
+    "effects": {
+      "fireProjectile": { "count": 4, "damageMul": 1.15, "speed": 720, "spreadDeg": 26, "radius": 6, "pierce": 2, "splitCount": 1, "spriteId": "proj_prism" },
+      "addAttackMod": { "durationSec": 4.0, "bonusProjectiles": 2 }
+    }
+  },
+  {
+    "id": "spec_bullettime_decree",
+    "name": "绝对时停敕令",
+    "nameEn": "Bullet-Time Decree",
+    "lifecycle": "SPECIAL",
+    "specialRule": "ONLY_IN_BULLET_TIME",
+    "category": "BUFF_LAW",
+    "archetype": "verdict",
+    "rarity": "law",
+    "cost": 0,
+    "spriteId": "card_spec_bt",
+    "description": "【特殊·仅限子弹时间内打出】0 费叠 5 层裁决印、全场易伤 +50% 并立即回复 30 子弹时间！",
+    "tags": ["special", "bullettime_only", "verdict"],
+    "overlimitScalable": true,
+    "effects": {
+      "verdictCharge": { "stacks": 5, "multPerStack": 1.0 },
+      "debuffEnemies": { "radius": 450, "vulnerableMul": 1.5, "slowMul": 0.5, "durationSec": 5.0 },
+      "gainBulletTime": 30
+    }
+  },
+  {
+    "id": "spec_soul_reaper",
+    "name": "弑律收割核",
+    "nameEn": "Law Reaper Core",
+    "lifecycle": "SPECIAL",
+    "specialRule": "CHARGE_ON_KILL",
+    "killChargeRequired": 4,
+    "category": "DIRECT_STRIKE",
+    "archetype": "universal",
+    "rarity": "law",
+    "cost": 0,
+    "spriteId": "card_spec_reaper",
+    "description": "【特殊·击杀4敌充满免费释放】不耗能量，斩出全屏处决光束并回 18 血 + 修复普通牌 2 次耐久！",
+    "tags": ["special", "kill_charge", "execute", "recharge"],
+    "overlimitScalable": true,
+    "effects": {
+      "directStrike": { "kind": "execute_beam", "damageMul": 5.2, "radius": 520 },
+      "statSurvive": { "heal": 18, "shield": 18 },
+      "rechargeStandardUses": 2
+    }
+  },
+  {
+    "id": "spec_swarm_hive_echo",
+    "name": "母巢倍增指令",
+    "nameEn": "Hive Multiplication",
+    "lifecycle": "SPECIAL",
+    "specialRule": "ECHO_REPEAT",
+    "category": "SUMMON",
+    "archetype": "swarm",
+    "rarity": "epic",
+    "cost": 2,
+    "maxUses": 5,
+    "spriteId": "card_spec_hive",
+    "description": "【特殊·双重回响】连续触发 2 次：共部署 2 座炮台与 2 只自爆虫，全员继承词条！",
+    "tags": ["special", "echo", "swarm"],
+    "overlimitScalable": true,
+    "effects": {
+      "spawnSummon": { "summonType": "turret", "count": 1, "hp": 80, "damageMul": 1.0, "fireInterval": 0.45, "durationSec": 14, "inheritMods": true, "spriteId": "summon_turret" },
+      "generateCard": { "cardId": "temp_micro_drone", "count": 1, "toHand": true }
+    }
+  },
+  {
+    "id": "spec_cascade_recharger",
+    "name": "无限工坊锻锤",
+    "nameEn": "Endless Forge Hammer",
+    "lifecycle": "SPECIAL",
+    "specialRule": "AUTO_ON_DRAW",
+    "category": "GENERATOR",
+    "archetype": "cascade",
+    "rarity": "epic",
+    "cost": 0,
+    "spriteId": "card_spec_forge",
+    "description": "【特殊·抽到即自动触发】为全牌库普通牌回复 2 次使用耐久，并衍生 2 张【衍生充能核】！",
+    "tags": ["special", "auto_draw", "recharge", "cascade"],
+    "overlimitScalable": true,
+    "effects": {
+      "rechargeStandardUses": 2,
+      "generateCard": { "cardId": "temp_flux_charge", "count": 2, "toHand": true }
+    }
+  }
+]

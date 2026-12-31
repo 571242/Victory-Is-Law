@@ -1,0 +1,630 @@
+export type ArchetypeId = 'barrage' | 'cascade' | 'swarm' | 'verdict';
+
+export type PlayMode =
+  | 'RAPID_WEAVE'
+  | 'INSTANT_CHAIN'
+  | 'DEPLOY_COMMAND'
+  | 'CHARGE_VERDICT';
+
+export type CardLifecycle = 'ANCHORED' | 'STANDARD' | 'EPHEMERAL' | 'SPECIAL';
+
+export type CardCategory =
+  | 'ATTACK_MOD'
+  | 'DIRECT_STRIKE'
+  | 'STAT_SURVIVE'
+  | 'BUFF_LAW'
+  | 'SUMMON'
+  | 'GENERATOR'
+  | 'TACTICAL'
+  | 'CURSE_DEBUFF';
+
+export type SpecialCardRule =
+  | 'AUTO_ON_DRAW'
+  | 'PASSIVE_IN_HAND'
+  | 'BLOOD_PACT'
+  | 'ECHO_REPEAT'
+  | 'ONLY_IN_BULLET_TIME'
+  | 'CHARGE_ON_KILL';
+
+export type CardRarity = 'common' | 'rare' | 'epic' | 'law' | 'curse';
+
+export type GameMode = 'campaign' | 'endless';
+
+export type GameEventName =
+  | 'onAttack'
+  | 'onProjectileHit'
+  | 'onKill'
+  | 'onCardPlay'
+  | 'onCardGenerated'
+  | 'onCardExhausted'
+  | 'onCardExpired'
+  | 'onCardDepleted'
+  | 'onSummonSpawn'
+  | 'onDodge'
+  | 'onBulletTimeEnter'
+  | 'onRoomClear';
+
+export interface Vec2 {
+  x: number;
+  y: number;
+}
+
+export interface ProjectileEffectSpec {
+  count: number;
+  damageMul: number;
+  speed: number;
+  spreadDeg: number;
+  radius: number;
+  pierce?: number;
+  bounces?: number;
+  splitCount?: number;
+  homing?: number;
+  orbitSec?: number;
+  delayDetonateSec?: number;
+  isLaser?: boolean;
+  spriteId: string;
+}
+
+export interface AttackModEffectSpec {
+  durationSec: number;
+  bonusProjectiles?: number;
+  spreadDeg?: number;
+  bounceAdd?: number;
+  pierceAdd?: number;
+  splitAdd?: number;
+  critChanceAdd?: number;
+  critMulAdd?: number;
+  damageMul?: number;
+  inheritToSummons?: boolean;
+}
+
+export interface DirectStrikeEffectSpec {
+  kind: 'chain_lightning' | 'meteor_aoe' | 'execute_beam';
+  damageMul: number;
+  radius: number;
+  targets?: number;
+}
+
+export interface StatSurviveEffectSpec {
+  baseDamageAdd?: number;
+  maxHpAdd?: number;
+  heal?: number;
+  shield?: number;
+}
+
+export interface DebuffEnemiesEffectSpec {
+  radius: number;
+  vulnerableMul?: number;
+  slowMul?: number;
+  burnDps?: number;
+  durationSec: number;
+}
+
+export interface BuffLawEffectSpec {
+  durationSec: number;
+  shield?: number;
+  heal?: number;
+  fireRateMul?: number;
+  moveSpeedMul?: number;
+  critChanceAdd?: number;
+  critMulAdd?: number;
+  damageMul?: number;
+  btDrainMul?: number;
+  btGainMul?: number;
+  lifesteal?: number;
+  exhaustToDamage?: number;
+  autoChainNext?: boolean;
+}
+
+export interface SummonEffectSpec {
+  summonType: 'turret' | 'kamikaze' | 'drone' | 'mirror_clone';
+  count: number;
+  hp: number;
+  damageMul: number;
+  fireInterval: number;
+  durationSec: number;
+  inheritMods: boolean;
+  spriteId: string;
+}
+
+export interface GenerateCardEffectSpec {
+  cardId: string;
+  count: number;
+  toHand?: boolean;
+  upgradeBonus?: number;
+}
+
+export interface TacticalEffectSpec {
+  kind:
+    | 'blink_slash'
+    | 'black_hole'
+    | 'time_shield'
+    | 'clear_bullets'
+    | 'discharge_verdict';
+  radius: number;
+  power: number;
+  durationSec?: number;
+}
+
+export interface VerdictChargeEffectSpec {
+  stacks: number;
+  multPerStack: number;
+}
+
+export interface PassiveHandAuraSpec {
+  damageMul?: number;
+  critChanceAdd?: number;
+  moveSpeedMul?: number;
+  btGainMul?: number;
+}
+
+export interface CardEffectBundle {
+  fireProjectile?: ProjectileEffectSpec;
+  addAttackMod?: AttackModEffectSpec;
+  directStrike?: DirectStrikeEffectSpec;
+  statSurvive?: StatSurviveEffectSpec;
+  debuffEnemies?: DebuffEnemiesEffectSpec;
+  addBuffLaw?: BuffLawEffectSpec;
+  spawnSummon?: SummonEffectSpec;
+  generateCard?: GenerateCardEffectSpec;
+  drawCards?: number;
+  gainEnergy?: number;
+  gainBulletTime?: number;
+  rechargeStandardUses?: number;
+  tactical?: TacticalEffectSpec;
+  verdictCharge?: VerdictChargeEffectSpec;
+  selfDamage?: number;
+}
+
+export interface CardDef {
+  id: string;
+  name: string;
+  nameEn: string;
+  lifecycle: CardLifecycle;
+  category: CardCategory;
+  archetype: ArchetypeId | 'universal';
+  rarity: CardRarity;
+  cost: number;
+  cooldownSec?: number;
+  /** Standard cards carry finite uses; null/omitted on Anchored (unlimited). */
+  maxUses?: number;
+  /** Ephemeral cards expire after N subsequent card plays if unused. */
+  expireInPlays?: number;
+  /** Special cards carry unique usage/trigger rules. */
+  specialRule?: SpecialCardRule;
+  bloodCost?: number;
+  killChargeRequired?: number;
+  passiveAura?: PassiveHandAuraSpec;
+  spriteId: string;
+  description: string;
+  tags: string[];
+  effects: CardEffectBundle;
+  overlimitScalable?: boolean;
+}
+
+export interface CardInstance {
+  uid: string;
+  defId: string;
+  upgradeLevel: number;
+  overlimitStacks: number;
+  cooldownRemaining: number;
+  remainingUses: number | null;
+  maxUses: number | null;
+  playsUntilExpire: number | null;
+  killCharge: number;
+  isInterference?: boolean;
+}
+
+export interface EnemyDef {
+  id: string;
+  name: string;
+  nameEn: string;
+  role: 'grunt' | 'ranged' | 'rusher' | 'elite' | 'boss';
+  hp: number;
+  speed: number;
+  radius: number;
+  contactDamage: number;
+  fireInterval: number;
+  projectileSpeed: number;
+  projectileDamage: number;
+  pattern:
+    | 'single'
+    | 'fan3'
+    | 'ring8'
+    | 'burst'
+    | 'laser_sweep'
+    | 'bomber'
+    | 'sniper'
+    | 'summoner'
+    | 'boss_arbiter'
+    | 'boss_architect'
+    | 'boss_paradox'
+    | 'boss_fate';
+  spriteId: string;
+  scoreValue: number;
+  goldValue: number;
+  chapterMin: number;
+}
+
+export interface EndlessAffixDef {
+  id:
+    | 'split'
+    | 'berserk'
+    | 'reflect'
+    | 'death_nova'
+    | 'shield_regen'
+    | 'reinforce'
+    | 'time_resist'
+    | 'void_link';
+  name: string;
+  description: string;
+  hpMul: number;
+  damageMul: number;
+  minFloor: number;
+  color: string;
+}
+
+export type HazardType =
+  | 'destructible_cover'
+  | 'pulse_floor'
+  | 'conveyor'
+  | 'moving_laser'
+  | 'explosive_barrel'
+  | 'refract_portal'
+  | 'sacrifice_altar'
+  | 'law_zone';
+
+export interface ChapterDef {
+  index: number;
+  id: string;
+  name: string;
+  nameEn: string;
+  subtitle: string;
+  accentColor: string;
+  gridTint: string;
+  roomCount: number;
+  enemyPool: string[];
+  eliteId: string;
+  bossId: string;
+  hazards: HazardType[];
+  lawMod?: {
+    name: string;
+    description: string;
+    cardGenBonus?: number;
+    projectileSpeedMul?: number;
+    critBonus?: number;
+  };
+}
+
+export interface RelicDef {
+  id: string;
+  name: string;
+  nameEn: string;
+  spriteId: string;
+  archetype: ArchetypeId | 'universal';
+  overlimit: boolean;
+  description: string;
+  stats: {
+    damageMul?: number;
+    critChanceAdd?: number;
+    critMulAdd?: number;
+    maxHpAdd?: number;
+    bonusProjectiles?: number;
+    bounceAdd?: number;
+    pierceAdd?: number;
+    splitAdd?: number;
+    summonCapAdd?: number;
+    btMaxAdd?: number;
+    btDrainMul?: number;
+    btCritAdd?: number;
+    genCardBonus?: number;
+    chainTriggerBonus?: number;
+    verdictMultBonus?: number;
+    energyRegenMul?: number;
+  };
+}
+
+export type RoomType =
+  | 'start'
+  | 'combat'
+  | 'hazard'
+  | 'treasure'
+  | 'shop'
+  | 'elite'
+  | 'boss';
+
+export interface HazardEntity {
+  id: string;
+  type: HazardType;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  radius: number;
+  hp: number;
+  maxHp: number;
+  active: boolean;
+  timer: number;
+  dirX: number;
+  dirY: number;
+  pairId?: string;
+  used?: boolean;
+  spriteId: string;
+}
+
+export interface RoomNode {
+  id: string;
+  gx: number;
+  gy: number;
+  type: RoomType;
+  cleared: boolean;
+  visited: boolean;
+  doors: Array<'N' | 'S' | 'E' | 'W'>;
+  hazards: HazardEntity[];
+  enemyWaveIds: string[];
+  lawLabel?: string;
+  treasureOpened?: boolean;
+}
+
+export interface Projectile {
+  active: boolean;
+  id: number;
+  friendly: boolean;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  radius: number;
+  damage: number;
+  isCrit: boolean;
+  pierceLeft: number;
+  bouncesLeft: number;
+  splitCount: number;
+  homing: number;
+  age: number;
+  maxAge: number;
+  orbitAngle?: number;
+  orbitRadius?: number;
+  delayDetonateSec?: number;
+  isLaser?: boolean;
+  condensedCount: number;
+  spriteId: string;
+  hitIds: Set<string>;
+}
+
+export interface SummonEntity {
+  id: string;
+  summonType: 'turret' | 'kamikaze' | 'drone' | 'mirror_clone';
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  radius: number;
+  hp: number;
+  maxHp: number;
+  damageMul: number;
+  fireInterval: number;
+  fireCooldown: number;
+  ttl: number;
+  maxTtl: number;
+  inheritMods: boolean;
+  spriteId: string;
+  orbitAngle: number;
+}
+
+export interface EnemyEntity {
+  id: string;
+  defId: string;
+  name: string;
+  role: EnemyDef['role'];
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  radius: number;
+  hp: number;
+  maxHp: number;
+  shield: number;
+  maxShield: number;
+  speed: number;
+  contactDamage: number;
+  fireInterval: number;
+  fireCooldown: number;
+  projectileSpeed: number;
+  projectileDamage: number;
+  pattern: EnemyDef['pattern'];
+  spriteId: string;
+  goldValue: number;
+  hitFlashSec: number;
+  phase: number;
+  phaseTimer: number;
+  telegraphSec: number;
+  telegraphAngle: number;
+  shieldAngle?: number;
+  invulnSec: number;
+  vulnerableSec: number;
+  vulnerableMul: number;
+  slowSec: number;
+  slowMul: number;
+  burnSec: number;
+  burnDps: number;
+  affixes: EndlessAffixDef['id'][];
+  splitGeneration: number;
+}
+
+export interface Particle {
+  active: boolean;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  radius: number;
+  color: string;
+  alpha: number;
+  age: number;
+  maxAge: number;
+}
+
+export interface DamageNumber {
+  active: boolean;
+  x: number;
+  y: number;
+  vy: number;
+  value: number;
+  text: string;
+  tier: 'normal' | 'crit' | 'overlimit';
+  age: number;
+  maxAge: number;
+}
+
+export interface RewardOption {
+  id: string;
+  kind: 'card' | 'relic' | 'overlimit' | 'upgrade' | 'heal' | 'recharge';
+  title: string;
+  subtitle: string;
+  description: string;
+  rarity: CardRarity;
+  refId: string;
+  costGold?: number;
+}
+
+export interface PlayerState {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  aimX: number;
+  aimY: number;
+  radius: number;
+  hp: number;
+  maxHp: number;
+  shield: number;
+  energy: number;
+  maxEnergy: number;
+  energyRegen: number;
+  bulletTime: number;
+  maxBulletTime: number;
+  bulletTimeActive: boolean;
+  dodgeCooldown: number;
+  dodgeTimer: number;
+  dodgeDirX: number;
+  dodgeDirY: number;
+  invulnTimer: number;
+  hitFlashSec: number;
+  baseDamage: number;
+  fireCooldown: number;
+  fireInterval: number;
+  moveSpeed: number;
+  gold: number;
+  comboCount: number;
+  comboTimer: number;
+  verdictStacks: number;
+  verdictMult: number;
+  archetype: ArchetypeId;
+  playMode: PlayMode;
+  activeMods: Array<{ spec: AttackModEffectSpec; remaining: number }>;
+  activeBuffs: Array<{ spec: BuffLawEffectSpec; remaining: number }>;
+  relics: Array<{ id: string; stacks: number }>;
+  afterimages: Array<{ x: number; y: number; alpha: number }>;
+}
+
+export interface DeckState {
+  anchored: CardInstance[];
+  drawPile: CardInstance[];
+  hand: CardInstance[];
+  discardPile: CardInstance[];
+  exhaustCount: number;
+  expiredCount: number;
+  depletedCount: number;
+  generatedCount: number;
+  playedCount: number;
+  maxHandSize: number;
+}
+
+export interface RunStats {
+  elapsedSec: number;
+  kills: number;
+  roomsCleared: number;
+  cardsPlayed: number;
+  ephemeralGenerated: number;
+  ephemeralExpired: number;
+  standardDepleted: number;
+  maxSingleHit: number;
+  peakProjectiles: number;
+  condensedMerges: number;
+  chaptersCleared: number;
+  endlessFloor: number;
+}
+
+export type GamePhase =
+  | 'menu'
+  | 'playing'
+  | 'reward'
+  | 'shop'
+  | 'victory'
+  | 'gameover';
+
+export interface AudioEvent {
+  type:
+    | 'shoot'
+    | 'hit'
+    | 'crit'
+    | 'kill'
+    | 'card_play'
+    | 'card_gen'
+    | 'bt_enter'
+    | 'bt_exit'
+    | 'dodge'
+    | 'verdict_boom'
+    | 'boss_warn'
+    | 'room_clear'
+    | 'hurt';
+  intensity?: number;
+  combo?: number;
+}
+
+export interface InputState {
+  up: boolean;
+  down: boolean;
+  left: boolean;
+  right: boolean;
+  aimX: number;
+  aimY: number;
+  fireHeld: boolean;
+  bulletTimeHeld: boolean;
+}
+
+export interface EngineSnapshot {
+  phase: GamePhase;
+  mode: GameMode;
+  archetype: ArchetypeId;
+  chapterIndex: number;
+  chapterName: string;
+  endlessFloor: number;
+  roomId: string;
+  roomType: RoomType;
+  roomCleared: boolean;
+  doorsOpen: boolean;
+  hp: number;
+  maxHp: number;
+  shield: number;
+  energy: number;
+  maxEnergy: number;
+  bulletTime: number;
+  maxBulletTime: number;
+  bulletTimeActive: boolean;
+  timeScale: number;
+  gold: number;
+  enemyCount: number;
+  projectileCount: number;
+  condensedProjectiles: number;
+  summonCount: number;
+  handSize: number;
+  anchoredCount: number;
+  ephemeralInHand: number;
+  specialInHand: number;
+  verdictStacks: number;
+  relicCount: number;
+  rewardCount: number;
+  stats: RunStats;
+}

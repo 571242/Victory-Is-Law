@@ -1,0 +1,183 @@
+[
+  {
+    "id": "relic_prism_lens",
+    "name": "折射棱镜",
+    "nameEn": "Refraction Lens",
+    "spriteId": "relic_prism",
+    "archetype": "barrage",
+    "overlimit": false,
+    "description": "所有攻击与弹幕牌永久 +1 弹道、+1 反弹。",
+    "stats": { "bonusProjectiles": 1, "bounceAdd": 1 }
+  },
+  {
+    "id": "relic_splitter_core",
+    "name": "裂变电容",
+    "nameEn": "Fission Capacitor",
+    "spriteId": "relic_splitter",
+    "archetype": "barrage",
+    "overlimit": false,
+    "description": "弹幕命中分裂 +1，穿透 +1，伤害 ×1.15。",
+    "stats": { "splitAdd": 1, "pierceAdd": 1, "damageMul": 1.15 }
+  },
+  {
+    "id": "relic_perpetual_printer",
+    "name": "永动印牌机",
+    "nameEn": "Perpetual Printer",
+    "spriteId": "relic_printer",
+    "archetype": "cascade",
+    "overlimit": false,
+    "description": "每次造牌额外多生成 1 张临时牌，能量恢复 ×1.2。",
+    "stats": { "genCardBonus": 1, "energyRegenMul": 1.2 }
+  },
+  {
+    "id": "relic_chain_reactor",
+    "name": "连携共振环",
+    "nameEn": "Chain Reactor",
+    "spriteId": "relic_reactor",
+    "archetype": "cascade",
+    "overlimit": false,
+    "description": "连携触发次数 +1，暴击率 +12%。",
+    "stats": { "chainTriggerBonus": 1, "critChanceAdd": 0.12 }
+  },
+  {
+    "id": "relic_hive_crown",
+    "name": "蜂巢指挥冠",
+    "nameEn": "Hive Crown",
+    "spriteId": "relic_crown",
+    "archetype": "swarm",
+    "overlimit": false,
+    "description": "召唤上限 +4，全召唤物伤害 ×1.25。",
+    "stats": { "summonCapAdd": 4, "damageMul": 1.25 }
+  },
+  {
+    "id": "relic_sync_link",
+    "name": "神经同步模块",
+    "nameEn": "Neural Sync Link",
+    "spriteId": "relic_sync",
+    "archetype": "swarm",
+    "overlimit": false,
+    "description": "召唤上限 +2，弹道 +1，暴击率 +10%。",
+    "stats": { "summonCapAdd": 2, "bonusProjectiles": 1, "critChanceAdd": 0.1 }
+  },
+  {
+    "id": "relic_chrono_heart",
+    "name": "时滞心脏",
+    "nameEn": "Chrono Heart",
+    "spriteId": "relic_chrono",
+    "archetype": "verdict",
+    "overlimit": false,
+    "description": "子弹时间上限 +45，慢放消耗 ×0.75，慢放期暴击率 +30%。",
+    "stats": { "btMaxAdd": 45, "btDrainMul": 0.75, "btCritAdd": 0.3 }
+  },
+  {
+    "id": "relic_execution_gavel",
+    "name": "裁决法槌",
+    "nameEn": "Execution Gavel",
+    "spriteId": "relic_gavel",
+    "archetype": "verdict",
+    "overlimit": false,
+    "description": "每层裁决蓄力倍率额外 +0.45，暴击倍率 +0.5x。",
+    "stats": { "verdictMultBonus": 0.45, "critMulAdd": 0.5 }
+  },
+  {
+    "id": "relic_aegis_frame",
+    "name": "霓虹装甲架",
+    "nameEn": "Neon Aegis Frame",
+    "spriteId": "relic_aegis",
+    "archetype": "universal",
+    "overlimit": false,
+    "description": "最大生命 +35，并立刻回复 35 点生命。",
+    "stats": { "maxHpAdd": 35 }
+  },
+  {
+    "id": "relic_kinetic_capacitor",
+    "name": "动能电容",
+    "nameEn": "Kinetic Capacitor",
+    "spriteId": "relic_kinetic",
+    "archetype": "universal",
+    "overlimit": false,
+    "description": "能量恢复 ×1.35，全伤害 ×1.18。",
+    "stats": { "energyRegenMul": 1.35, "damageMul": 1.18 }
+  },
+  {
+    "id": "relic_crit_prism",
+    "name": "超频暴击镜",
+    "nameEn": "Crit Prism",
+    "spriteId": "relic_crit",
+    "archetype": "universal",
+    "overlimit": false,
+    "description": "暴击率 +18%，暴击倍率 +0.6x。",
+    "stats": { "critChanceAdd": 0.18, "critMulAdd": 0.6 }
+  },
+  {
+    "id": "relic_void_battery",
+    "name": "虚空时能池",
+    "nameEn": "Void Battery",
+    "spriteId": "relic_battery",
+    "archetype": "universal",
+    "overlimit": false,
+    "description": "子弹时间上限 +30，全伤害 ×1.15，暴击 +10%。",
+    "stats": { "btMaxAdd": 30, "damageMul": 1.15, "critChanceAdd": 0.1 }
+  },
+
+  {
+    "id": "overlimit_multishot",
+    "name": "超限法则·万弹归宗",
+    "nameEn": "Overlimit: Infinite Barrage",
+    "spriteId": "relic_ol_barrage",
+    "archetype": "barrage",
+    "overlimit": true,
+    "description": "【无限叠加】弹道 +2、反弹 +1、分裂 +1、伤害 ×1.35。",
+    "stats": { "bonusProjectiles": 2, "bounceAdd": 1, "splitAdd": 1, "damageMul": 1.35 }
+  },
+  {
+    "id": "overlimit_ephemeral_storm",
+    "name": "超限法则·无限衍潮",
+    "nameEn": "Overlimit: Ephemeral Storm",
+    "spriteId": "relic_ol_cascade",
+    "archetype": "cascade",
+    "overlimit": true,
+    "description": "【无限叠加】每次造牌 +1 张、连携 +1 次、能量恢复 ×1.25、伤害 ×1.35。",
+    "stats": { "genCardBonus": 1, "chainTriggerBonus": 1, "energyRegenMul": 1.25, "damageMul": 1.35 }
+  },
+  {
+    "id": "overlimit_swarm_cap",
+    "name": "超限法则·机械天灾",
+    "nameEn": "Overlimit: Mech Apocalypse",
+    "spriteId": "relic_ol_swarm",
+    "archetype": "swarm",
+    "overlimit": true,
+    "description": "【无限叠加】召唤上限 +5、弹道 +1、伤害 ×1.42。",
+    "stats": { "summonCapAdd": 5, "bonusProjectiles": 1, "damageMul": 1.42 }
+  },
+  {
+    "id": "overlimit_verdict_mult",
+    "name": "超限法则·亿倍裁决",
+    "nameEn": "Overlimit: Absolute Verdict",
+    "spriteId": "relic_ol_verdict",
+    "archetype": "verdict",
+    "overlimit": true,
+    "description": "【无限叠加】裁决每层倍率 +0.9、暴击倍率 +1.0x、伤害 ×1.45。",
+    "stats": { "verdictMultBonus": 0.9, "critMulAdd": 1.0, "damageMul": 1.45 }
+  },
+  {
+    "id": "overlimit_exponential_law",
+    "name": "超限法则·指数律令",
+    "nameEn": "Overlimit: Exponential Law",
+    "spriteId": "relic_ol_exp",
+    "archetype": "universal",
+    "overlimit": true,
+    "description": "【无限叠加】独立乘区全伤害 ×1.65，最大生命 +25。",
+    "stats": { "damageMul": 1.65, "maxHpAdd": 25 }
+  },
+  {
+    "id": "overlimit_chain_fork",
+    "name": "超限法则·量子分叉",
+    "nameEn": "Overlimit: Quantum Fork",
+    "spriteId": "relic_ol_fork",
+    "archetype": "universal",
+    "overlimit": true,
+    "description": "【无限叠加】穿透 +2、分裂 +1、暴击 +15%、伤害 ×1.38。",
+    "stats": { "pierceAdd": 2, "splitAdd": 1, "critChanceAdd": 0.15, "damageMul": 1.38 }
+  }
+]
