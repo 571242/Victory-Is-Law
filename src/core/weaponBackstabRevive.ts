@@ -75,6 +75,72 @@ export function resolvePrimaryVolleyFromStance(
 }
 
 /**
+ * Composes a chambered ballistic card's projectile volley with an active weapon
+ * stance's volley geometry, preserving stance projectile count, spread (including
+ * progressive spread), pierce, bounces, spriteId, and bounded damage scaling via
+ * bignum.ts.
+ */
+export function composeChamberVolleyWithStance(
+  cardSpec: ProjectileEffectSpec,
+  stanceResolution: StanceVolleyResolution,
+  effectiveScale: number,
+  cardBonusProjectiles = 0,
+  pierceAdd = 0,
+  bounceAdd = 0,
+  splitAdd = 0,
+  seqPierceAdd = 0,
+  seqBounceAdd = 0,
+  seqSplitAdd = 0
+): ProjectileEffectSpec {
+  const sp = stanceResolution.projectileSpec;
+  const cardTotalCount = Math.max(1, cardSpec.count + cardBonusProjectiles);
+  const count = Math.min(40, Math.max(sp.count, cardTotalCount));
+
+  // Bound card damage weight so multi-pellet stances and heavy finishers stay balanced and finite
+  const cardWeight = Math.max(0.65, Math.min(1.6, safeNum(cardSpec.damageMul, 1)));
+  const composedDamageMul = Math.max(
+    0.1,
+    safeMul(safeMul(safeNum(sp.damageMul, 1), cardWeight), safeNum(effectiveScale, 1))
+  );
+
+  const spreadDeg = Math.min(
+    95,
+    sp.spreadDeg > 0
+      ? sp.spreadDeg
+      : count > 1
+        ? Math.max(sp.spreadDeg, cardSpec.spreadDeg || 0)
+        : 0
+  );
+
+  const pierce =
+    Math.max(sp.pierce ?? 0, (cardSpec.pierce ?? 0) + pierceAdd) + seqPierceAdd;
+  const bounces =
+    Math.max(sp.bounces ?? 0, (cardSpec.bounces ?? 0) + bounceAdd) + seqBounceAdd;
+  const splitCount =
+    Math.max(sp.splitCount ?? 0, (cardSpec.splitCount ?? 0) + splitAdd) + seqSplitAdd;
+
+  const aoeRadius = Math.max(sp.aoeRadius ?? 0, cardSpec.aoeRadius ?? 0);
+
+  return {
+    ...cardSpec,
+    count,
+    damageMul: composedDamageMul,
+    speed: sp.speed,
+    spreadDeg,
+    radius: Math.max(sp.radius, cardSpec.radius),
+    pierce,
+    bounces,
+    splitCount,
+    homing: Math.max(sp.homing ?? 0, cardSpec.homing ?? 0),
+    maxAge: sp.maxAge ?? cardSpec.maxAge,
+    delayDetonateSec: sp.delayDetonateSec ?? cardSpec.delayDetonateSec,
+    aoeRadius: aoeRadius > 0 ? aoeRadius : undefined,
+    isLaser: Boolean(sp.isLaser || cardSpec.isLaser) || undefined,
+    spriteId: sp.spriteId
+  };
+}
+
+/**
  * Computes recoil displacement opposite the aim direction.
  */
 export function computeRecoilOffset(
