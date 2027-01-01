@@ -39,6 +39,10 @@ const hud = new GameHud({
     audio.unlock();
     engine.playHandCard(index);
   },
+  onReorderHand: (fromIndex, toIndex) => {
+    audio.unlock();
+    engine.reorderHand(fromIndex, toIndex);
+  },
   onPickReward: (index) => {
     engine.pickReward(index);
     canvas.focus();
@@ -116,6 +120,12 @@ window.addEventListener('keydown', (e) => {
     engine.playAnchoredCard(0);
   } else if (e.code === 'KeyE') {
     engine.playAnchoredCard(1);
+  } else if (e.code === 'KeyZ') {
+    engine.swapHand(0, 1);
+  } else if (e.code === 'KeyX' || e.code === 'BracketRight') {
+    engine.rotateMagazine(1);
+  } else if (e.code === 'BracketLeft') {
+    engine.rotateMagazine(-1);
   } else if (e.code.startsWith('Digit')) {
     const num = Number(e.code.replace('Digit', ''));
     if (num >= 1 && num <= 7) {
@@ -172,6 +182,9 @@ export interface VictoryLawDebugApi {
   setBulletTime: (active: boolean) => void;
   playAnchored: (index: number) => boolean;
   playHand: (index: number) => boolean;
+  reorderHand: (fromIndex: number, toIndex: number) => boolean;
+  swapHand: (idxA: number, idxB: number) => boolean;
+  rotateMagazine: (direction?: 1 | -1) => boolean;
   pickReward: (index: number) => boolean;
   jumpToEndlessFloor: (floor: number) => EngineSnapshot;
   spawnStressProjectiles: (count: number) => EngineSnapshot;
@@ -210,6 +223,21 @@ window.__VICTORY_LAW__ = {
   },
   playAnchored: (index) => engine.playAnchoredCard(index),
   playHand: (index) => engine.playHandCard(index),
+  reorderHand: (fromIndex, toIndex) => {
+    const ok = engine.reorderHand(fromIndex, toIndex);
+    hud.sync(engine);
+    return ok;
+  },
+  swapHand: (idxA, idxB) => {
+    const ok = engine.swapHand(idxA, idxB);
+    hud.sync(engine);
+    return ok;
+  },
+  rotateMagazine: (direction = 1) => {
+    const ok = engine.rotateMagazine(direction);
+    hud.sync(engine);
+    return ok;
+  },
   pickReward: (index) => engine.pickReward(index),
   jumpToEndlessFloor: (floor) => {
     engine.mode = 'endless';

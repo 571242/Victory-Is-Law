@@ -1,5 +1,9 @@
 import { formatBigNumber } from '../core/bignum.ts';
 import type { GameEngine } from '../core/engine.ts';
+import {
+  getQualitativeBallisticsCues,
+  resolveBallisticsForCard
+} from '../core/magazine.ts';
 import type { ArchetypeId, CardCategory, CardInstance, GameMode } from '../core/types.ts';
 import { ARCHETYPES, ARCHETYPE_LIST, RELIC_MAP, getCardDef } from '../data/index.ts';
 
@@ -37,6 +41,7 @@ export interface HudCallbacks {
   onStartRun: (mode: GameMode, archetype: ArchetypeId) => void;
   onPlayAnchored: (index: number) => void;
   onPlayHand: (index: number) => void;
+  onReorderHand: (fromIndex: number, toIndex: number) => void;
   onPickReward: (index: number) => void;
   onSkipReward: () => void;
   onOpenShop: () => void;
@@ -55,6 +60,7 @@ export class GameHud {
   private lastPhase = '';
   private activeTooltipUid: string | null = null;
   private isRebuildingCards = false;
+  private dragSourceIdx: number | null = null;
   private cardDock = document.querySelector<HTMLElement>('.card-dock')!;
   private elArchetypeStrip!: HTMLElement;
   private elTooltip!: HTMLElement;
@@ -358,16 +364,32 @@ export class GameHud {
     const verdictPreview =
       p.archetype === 'verdict' ? Math.round(engine.estimateVerdictSlashDamage()) : 0;
 
-    const sig = `${p.archetype}|${p.comboCount}|${p.activeMods.length}|${st.bonusProjectiles}|${st.bounceAdd}|${ephCount}|${engine.stats.ephemeralGenerated}|${engine.summons.length}|${st.summonCap}|${p.verdictStacks}|${verdictPreview}`;
+    const mag = p.magazine;
+    const heatPct = Math.max(
+      0,
+      Math.min(100, Math.round((mag.barrelHeat / Math.max(1, mag.maxHeat)) * 100))
+    );
+    const sig = `${p.archetype}|${p.comboCount}|${p.activeMods.length}|${st.bonusProjectiles}|${st.bounceAdd}|${heatPct}|${mag.comboTier}|${ephCount}|${engine.stats.ephemeralGenerated}|${engine.summons.length}|${st.summonCap}|${p.verdictStacks}|${verdictPreview}`;
     if (sig === this.lastStatusSig) return;
     this.lastStatusSig = sig;
 
     if (p.archetype === 'barrage') {
+      const heatStatus =
+        heatPct >= 75 ? '过热软限' : heatPct >= 40 ? '枪管升温' : '枪管凉爽';
+      const comboLabel =
+        mag.comboTier >= 2
+          ? '引信+加速 就绪'
+          : mag.comboTier === 1
+            ? '引信已点燃'
+            : '待起手';
       this.elArchetypeStrip.innerHTML = `
-        <span class="strip-title" style="color:${arch.accentColor}">${arch.name} · ${arch.playModeLabel}</span>
-        <span class="strip-metric">连击 <strong>${p.comboCount}</strong></span>
-        <span class="strip-metric">活跃改装 <strong>${p.activeMods.length}</strong></span>
-        <span class="strip-metric">额外弹道 <strong>+${st.bonusProjectiles}</strong> / 弹射 <strong>+${st.bounceAdd}</strong></span>
+        <span class="strip-title" style="color:${arch.accentColor}">${arch.name} · 弹夹膛位顺序</span>
+        <span class="strip-metric strip-bar-wrap">
+          枪管热量 <strong>${heatStatus}</strong>
+          <span class="strip-bar-track" aria-hidden="true"><span class="strip-bar-fill heat-bar-fill${heatPct >= 75 ? ' is-hot' : ''}" style="width:${heatPct}%"></span></span>
+        </span>
+        <span class="strip-metric${mag.comboTier >= 2 ? ' strip-highlight' : ''}">弹夹连段 <strong>${comboLabel}</strong></span>
+        <span class="strip-metric">拖拽手牌或按 <strong>Z / X</strong> 调序</span>
       `;
     } else if (p.archetype === 'cascade') {
       this.elArchetypeStrip.innerHTML = `
@@ -433,6 +455,48 @@ export class GameHud {
     }
 
     const ready = engine.canPlayCard(card, fromAnchored);
+    const ballistics =
+      !fromAnchored && (def.ballistics || engine.player.archetype === 'barrage')
+        ? resolveBallisticsForCard(def)
+        : null;
+    const ballisticRow = ballistics
+      ? (() => {
+          const cues = getQualitativeBallisticsCues(ballistics);
+          return `
+            <div class="tooltip-ballistics">
+              <span class="ballistic-cue role">${cues.roleLabel}</span>
+              <span class="ballistic-cue">${cues.caliberLabel}</span>
+              <span class="ballistic-cue">${cues.recoilLabel}</span>
+              <span class="ballistic-cue">${cues.heatLabel}</span>
+              <span class="ballistic-cue">${cues.cadenceLabel}</span>
+            </div>
+          `;
+        })()
+      : '';
+    const displayDesc =
+      ballistics && !def.ballistics
+        ? (() => {
+            const cues = getQualitativeBallisticsCues(ballistics);
+            const traitMap: Record<string, string> = {
+              multishot: '扇形多弹道齐射',
+              bounce: '墙壁折射弹跳',
+              pierce: '贯穿穿甲',
+              laser: '高速磁轨光束',
+              orbit: '环绕护体光刃',
+              split: '命中分裂扩散',
+              aoe: '范围爆裂冲击',
+              homing: '自动追踪制导',
+              firerate: '高射速压制'
+            };
+            const traits = def.tags
+              .map((t) => traitMap[t])
+              .filter((v): v is string => Boolean(v));
+            const traitPhrase =
+              traits.length > 0 ? `并附带${traits.slice(0, 2).join('与')}特性` : '并融入弹夹连段节奏';
+            return `以${cues.caliberLabel}规格击发，${cues.recoilLabel}、${cues.heatLabel}，${traitPhrase}。`;
+          })()
+        : def.description;
+
     this.elTooltip.innerHTML = `
       <div class="tooltip-head">
         <strong class="tooltip-title">${def.name}${card.upgradeLevel > 0 ? ` +${card.upgradeLevel}` : ''}</strong>
@@ -443,7 +507,8 @@ export class GameHud {
         <span>${statusLine}</span>
         <span class="${ready ? 'tooltip-ready' : 'tooltip-blocked'}">${ready ? '可打出' : '条件未满'}</span>
       </div>
-      <p class="tooltip-desc">${def.description}</p>
+      ${ballisticRow}
+      <p class="tooltip-desc">${displayDesc}</p>
     `;
     this.elTooltip.hidden = false;
     this.activeTooltipUid = card.uid;
@@ -528,6 +593,8 @@ export class GameHud {
     const eQuarter = Math.floor(engine.player.energy * 4);
     const sig = [
       eQuarter,
+      engine.player.archetype,
+      engine.player.magazine.comboTier,
       engine.player.bulletTimeActive ? 1 : 0,
       engine.deck.drawPile.length,
       engine.deck.discardPile.length,
@@ -624,22 +691,30 @@ export class GameHud {
     });
 
     this.elHand.innerHTML = '';
+    const isBarrageMag = engine.player.archetype === 'barrage';
     engine.deck.hand.forEach((card, idx) => {
       const def = getCardDef(card.defId);
       const playable = engine.canPlayCard(card, false);
       const catLabel = CARD_CATEGORY_LABELS[def.category] ?? def.category;
+      const isChamberFront = isBarrageMag && idx === 0;
       const lowWarn =
         (def.lifecycle === 'STANDARD' && card.remainingUses === 1) ||
         (def.lifecycle === 'EPHEMERAL' && card.playsUntilExpire === 1);
 
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = `card-btn lifecycle-${def.lifecycle} rarity-${def.rarity}${lowWarn ? ' card-warn-low' : ''}`;
+      btn.draggable = true;
+      btn.dataset.handIndex = String(idx);
+      btn.className = `card-btn lifecycle-${def.lifecycle} rarity-${def.rarity}${lowWarn ? ' card-warn-low' : ''}${isChamberFront ? ' is-chamber-front' : ''}`;
       if (!playable) btn.setAttribute('aria-disabled', 'true');
 
       let tag = '普通';
       let badge = '';
-      if (def.lifecycle === 'STANDARD') {
+      if (def.ballistics) {
+        const cues = getQualitativeBallisticsCues(def.ballistics);
+        tag = cues.roleLabel.split(' · ')[0];
+        badge = `${cues.caliberLabel}`;
+      } else if (def.lifecycle === 'STANDARD') {
         tag = `普通`;
         badge = `次 ${card.remainingUses ?? 0}/${card.maxUses ?? 6}`;
       } else if (def.lifecycle === 'EPHEMERAL') {
@@ -657,7 +732,9 @@ export class GameHud {
       const costText =
         def.lifecycle === 'SPECIAL' && def.specialRule === 'BLOOD_PACT'
           ? `-${def.bloodCost ?? 10}HP`
-          : `${def.cost}费`;
+          : isChamberFront
+            ? '膛位'
+            : `${def.cost}费`;
 
       let progressPct = 100;
       if (def.lifecycle === 'SPECIAL' && def.specialRule === 'CHARGE_ON_KILL') {
@@ -670,13 +747,44 @@ export class GameHud {
       }
 
       btn.innerHTML = `
-        <div class="card-head"><span class="card-key">[${idx + 1}] ${tag}</span><span class="card-cost">${costText}</span></div>
+        <div class="card-head"><span class="card-key">${isChamberFront ? `★[${idx + 1}]` : `[${idx + 1}]`} ${tag}</span><span class="card-cost">${costText}</span></div>
         <div class="card-name">${def.name}${card.upgradeLevel > 0 ? `+${card.upgradeLevel}` : ''}</div>
         <div class="card-meta">${badge} · ${catLabel}</div>
         <div class="card-progress-track" aria-hidden="true"><div class="card-progress-fill${playable ? ' ready' : ''}" style="width:${progressPct}%"></div></div>
       `;
       btn.addEventListener('click', () => {
         if (playable) this.callbacks.onPlayHand(idx);
+      });
+      btn.addEventListener('dragstart', (ev) => {
+        this.dragSourceIdx = idx;
+        btn.classList.add('is-dragging');
+        if (ev.dataTransfer) {
+          ev.dataTransfer.effectAllowed = 'move';
+          ev.dataTransfer.setData('text/plain', String(idx));
+        }
+      });
+      btn.addEventListener('dragover', (ev) => {
+        if (this.dragSourceIdx === null || this.dragSourceIdx === idx) return;
+        ev.preventDefault();
+        btn.classList.add('is-drop-target');
+      });
+      btn.addEventListener('dragleave', () => {
+        btn.classList.remove('is-drop-target');
+      });
+      btn.addEventListener('drop', (ev) => {
+        ev.preventDefault();
+        btn.classList.remove('is-drop-target');
+        const fromIdx =
+          this.dragSourceIdx ??
+          Number.parseInt(ev.dataTransfer?.getData('text/plain') ?? '', 10);
+        this.dragSourceIdx = null;
+        if (Number.isInteger(fromIdx) && fromIdx !== idx) {
+          this.callbacks.onReorderHand(fromIdx, idx);
+        }
+      });
+      btn.addEventListener('dragend', () => {
+        this.dragSourceIdx = null;
+        btn.classList.remove('is-dragging', 'is-drop-target');
       });
       attachCardInteractions(btn, card, false);
       this.elHand.appendChild(btn);

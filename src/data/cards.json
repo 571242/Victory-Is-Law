@@ -1718,5 +1718,443 @@
         "spriteId": "proj_hex_shard"
       }
     }
+  },
+  {
+    "id": "mag_tracer_primer",
+    "name": "曳光引信弹",
+    "nameEn": "Tracer Primer",
+    "lifecycle": "STANDARD",
+    "category": "ATTACK_MOD",
+    "archetype": "barrage",
+    "rarity": "common",
+    "cost": 0,
+    "maxUses": 12,
+    "spriteId": "card_mag_tracer_primer",
+    "description": "【引信弹·轻口径】极速射出曳光标定弹，后座微弱且几乎不积热，为后续弹夹连段点燃起手引信。",
+    "tags": ["barrage", "magazine", "primer", "projectile"],
+    "overlimitScalable": true,
+    "ballistics": {
+      "bulletRole": "primer",
+      "caliberWeight": 0.65,
+      "recoilKick": 22,
+      "heatLoad": 5,
+      "bloomDeg": 1.2,
+      "recoveryDelaySec": 0.09,
+      "nextSpeedMul": 1.08,
+      "nextRecoveryScale": 0.92
+    },
+    "effects": {
+      "fireProjectile": {
+        "count": 2,
+        "damageMul": 0.92,
+        "speed": 760,
+        "spreadDeg": 8,
+        "radius": 4.5,
+        "pierce": 1,
+        "spriteId": "proj_mag_tracer"
+      }
+    }
+  },
+  {
+    "id": "mag_hollow_primer",
+    "name": "破甲空尖弹",
+    "nameEn": "Hollow-Point Primer",
+    "lifecycle": "STANDARD",
+    "category": "CURSE_DEBUFF",
+    "archetype": "barrage",
+    "rarity": "common",
+    "cost": 0,
+    "maxUses": 10,
+    "spriteId": "card_mag_hollow_primer",
+    "description": "【引信弹·轻口径】射出撕裂护甲的空尖弹头，在目标周边制造易伤破口并开启弹夹连击。",
+    "tags": ["barrage", "magazine", "primer", "debuff"],
+    "overlimitScalable": true,
+    "ballistics": {
+      "bulletRole": "primer",
+      "caliberWeight": 0.72,
+      "recoilKick": 28,
+      "heatLoad": 7,
+      "bloomDeg": 1.8,
+      "recoveryDelaySec": 0.1,
+      "nextSpeedMul": 1.04
+    },
+    "effects": {
+      "fireProjectile": {
+        "count": 2,
+        "damageMul": 0.88,
+        "speed": 720,
+        "spreadDeg": 12,
+        "radius": 5,
+        "spriteId": "proj_mag_hollow"
+      },
+      "debuffEnemies": {
+        "radius": 220,
+        "vulnerableMul": 1.22,
+        "durationSec": 3.5
+      }
+    }
+  },
+  {
+    "id": "mag_magnetic_primer",
+    "name": "磁导引信弹",
+    "nameEn": "Magnetic Primer",
+    "lifecycle": "STANDARD",
+    "category": "ATTACK_MOD",
+    "archetype": "barrage",
+    "rarity": "rare",
+    "cost": 0,
+    "maxUses": 10,
+    "spriteId": "card_mag_magnetic_primer",
+    "description": "【引信弹·轻口径】轻盈磁导弹自动追踪目标，并为下一发入膛子弹附加磁力制导与引信增幅。",
+    "tags": ["barrage", "magazine", "primer", "homing"],
+    "overlimitScalable": true,
+    "ballistics": {
+      "bulletRole": "primer",
+      "caliberWeight": 0.68,
+      "recoilKick": 24,
+      "heatLoad": 6,
+      "bloomDeg": 1.4,
+      "recoveryDelaySec": 0.1,
+      "nextHomingBonus": 5.5
+    },
+    "effects": {
+      "fireProjectile": {
+        "count": 2,
+        "damageMul": 0.86,
+        "speed": 690,
+        "spreadDeg": 16,
+        "radius": 5,
+        "homing": 5.0,
+        "spriteId": "proj_mag_magnetic"
+      }
+    }
+  },
+  {
+    "id": "mag_overdrive_accel",
+    "name": "超压加速弹",
+    "nameEn": "Overdrive Accelerator",
+    "lifecycle": "STANDARD",
+    "category": "ATTACK_MOD",
+    "archetype": "barrage",
+    "rarity": "common",
+    "cost": 0,
+    "maxUses": 10,
+    "spriteId": "card_mag_overdrive_accel",
+    "description": "【加速弹·中口径】高速穿射并大幅压缩下一发回膛节拍与提升出膛速度，衔接引信后威力骤升。",
+    "tags": ["barrage", "magazine", "accelerator", "speed"],
+    "overlimitScalable": true,
+    "ballistics": {
+      "bulletRole": "accelerator",
+      "caliberWeight": 1.0,
+      "recoilKick": 48,
+      "heatLoad": 11,
+      "bloomDeg": 2.6,
+      "recoveryDelaySec": 0.12,
+      "nextSpeedMul": 1.32,
+      "nextRecoveryScale": 0.65
+    },
+    "effects": {
+      "fireProjectile": {
+        "count": 2,
+        "damageMul": 1.08,
+        "speed": 790,
+        "spreadDeg": 10,
+        "radius": 5.5,
+        "pierce": 1,
+        "spriteId": "proj_mag_overdrive"
+      }
+    }
+  },
+  {
+    "id": "mag_twin_feeder",
+    "name": "双联供弹芯",
+    "nameEn": "Twin Feeder",
+    "lifecycle": "STANDARD",
+    "category": "ATTACK_MOD",
+    "archetype": "barrage",
+    "rarity": "rare",
+    "cost": 0,
+    "maxUses": 10,
+    "spriteId": "card_mag_twin_feeder",
+    "description": "【加速弹·中口径】双联疾射并顺滑承接引信状态，加快后续弹夹供弹节拍，适合连绵不绝的弹流。",
+    "tags": ["barrage", "magazine", "accelerator", "multishot"],
+    "overlimitScalable": true,
+    "ballistics": {
+      "bulletRole": "accelerator",
+      "caliberWeight": 0.96,
+      "recoilKick": 42,
+      "heatLoad": 10,
+      "bloomDeg": 2.8,
+      "recoveryDelaySec": 0.11,
+      "nextSpeedMul": 1.18,
+      "nextRecoveryScale": 0.72
+    },
+    "effects": {
+      "fireProjectile": {
+        "count": 3,
+        "damageMul": 0.85,
+        "speed": 740,
+        "spreadDeg": 18,
+        "radius": 5,
+        "spriteId": "proj_mag_twin"
+      },
+      "drawCards": 1
+    }
+  },
+  {
+    "id": "mag_ricochet_accel",
+    "name": "折跃蓄能弹",
+    "nameEn": "Ricochet Accelerator",
+    "lifecycle": "STANDARD",
+    "category": "ATTACK_MOD",
+    "archetype": "barrage",
+    "rarity": "rare",
+    "cost": 1,
+    "maxUses": 8,
+    "spriteId": "card_mag_ricochet_accel",
+    "description": "【加速弹·中口径】射出多次折跃的棱镜弹，将弹壁折射势能蓄积给下一发终结弹。",
+    "tags": ["barrage", "magazine", "accelerator", "bounce"],
+    "overlimitScalable": true,
+    "ballistics": {
+      "bulletRole": "accelerator",
+      "caliberWeight": 1.08,
+      "recoilKick": 56,
+      "heatLoad": 13,
+      "bloomDeg": 3.2,
+      "recoveryDelaySec": 0.14,
+      "nextSpeedMul": 1.24,
+      "nextRecoveryScale": 0.76,
+      "reboundStackBonus": 2
+    },
+    "effects": {
+      "fireProjectile": {
+        "count": 2,
+        "damageMul": 1.12,
+        "speed": 720,
+        "spreadDeg": 20,
+        "radius": 5.8,
+        "bounces": 3,
+        "spriteId": "proj_mag_ricochet"
+      }
+    }
+  },
+  {
+    "id": "mag_rail_finisher",
+    "name": "重轨穿甲弹",
+    "nameEn": "Rail Finisher",
+    "lifecycle": "STANDARD",
+    "category": "DIRECT_STRIKE",
+    "archetype": "barrage",
+    "rarity": "rare",
+    "cost": 1,
+    "maxUses": 8,
+    "spriteId": "card_mag_rail_finisher",
+    "description": "【终结弹·重口径】轰出贯通战场的重型电磁轨弹，后座猛烈且回膛沉重，在引信加速链尾释放可瞬间融化强敌。",
+    "tags": ["barrage", "magazine", "finisher", "pierce"],
+    "overlimitScalable": true,
+    "ballistics": {
+      "bulletRole": "finisher",
+      "caliberWeight": 1.85,
+      "recoilKick": 165,
+      "heatLoad": 26,
+      "bloomDeg": 6.5,
+      "recoveryDelaySec": 0.28
+    },
+    "effects": {
+      "fireProjectile": {
+        "count": 1,
+        "damageMul": 2.35,
+        "speed": 1080,
+        "spreadDeg": 0,
+        "radius": 8.5,
+        "pierce": 6,
+        "isLaser": true,
+        "spriteId": "proj_mag_rail"
+      }
+    }
+  },
+  {
+    "id": "mag_shrapnel_finisher",
+    "name": "破片榴霰弹",
+    "nameEn": "Shrapnel Finisher",
+    "lifecycle": "STANDARD",
+    "category": "ATTACK_MOD",
+    "archetype": "barrage",
+    "rarity": "rare",
+    "cost": 1,
+    "maxUses": 8,
+    "spriteId": "card_mag_shrapnel_finisher",
+    "description": "【终结弹·重口径】近中程爆裂散射重型破片群，伴随高热与宽幅散布扩散，衔接连段时横扫整片弹幕区。",
+    "tags": ["barrage", "magazine", "finisher", "aoe"],
+    "overlimitScalable": true,
+    "ballistics": {
+      "bulletRole": "finisher",
+      "caliberWeight": 1.7,
+      "recoilKick": 150,
+      "heatLoad": 28,
+      "bloomDeg": 9.5,
+      "recoveryDelaySec": 0.26
+    },
+    "effects": {
+      "fireProjectile": {
+        "count": 6,
+        "damageMul": 0.88,
+        "speed": 650,
+        "spreadDeg": 44,
+        "radius": 6,
+        "splitCount": 1,
+        "spriteId": "proj_mag_shrapnel"
+      }
+    }
+  },
+  {
+    "id": "mag_nova_finisher",
+    "name": "延迟新星弹",
+    "nameEn": "Nova Finisher",
+    "lifecycle": "STANDARD",
+    "category": "DIRECT_STRIKE",
+    "archetype": "barrage",
+    "rarity": "epic",
+    "cost": 1,
+    "maxUses": 7,
+    "spriteId": "card_mag_nova_finisher",
+    "description": "【终结弹·重口径】射出高能延迟爆裂弹芯，后座力极强且循环较慢，引爆瞬间释放毁灭性连段冲击。",
+    "tags": ["barrage", "magazine", "finisher", "nova"],
+    "overlimitScalable": true,
+    "ballistics": {
+      "bulletRole": "finisher",
+      "caliberWeight": 1.95,
+      "recoilKick": 180,
+      "heatLoad": 30,
+      "bloomDeg": 7.5,
+      "recoveryDelaySec": 0.32
+    },
+    "effects": {
+      "fireProjectile": {
+        "count": 2,
+        "damageMul": 1.65,
+        "speed": 590,
+        "spreadDeg": 14,
+        "radius": 8.5,
+        "splitCount": 2,
+        "delayDetonateSec": 0.85,
+        "spriteId": "proj_mag_nova"
+      }
+    }
+  },
+  {
+    "id": "mag_cryo_vent",
+    "name": "液氮泄压弹",
+    "nameEn": "Cryo Vent",
+    "lifecycle": "STANDARD",
+    "category": "TACTICAL",
+    "archetype": "barrage",
+    "rarity": "common",
+    "cost": 0,
+    "maxUses": 10,
+    "spriteId": "card_mag_cryo_vent",
+    "description": "【稳压弹·轻口径】射出低温寒流弹，强力泄除枪管积热并收束准星散布，同时完整保留当前连段势能。",
+    "tags": ["barrage", "magazine", "stabilizer", "cooling"],
+    "overlimitScalable": true,
+    "ballistics": {
+      "bulletRole": "stabilizer",
+      "caliberWeight": 0.62,
+      "recoilKick": 12,
+      "heatLoad": 0,
+      "bloomDeg": 0,
+      "recoveryDelaySec": 0.09,
+      "heatVent": 48,
+      "bloomTightenDeg": 12
+    },
+    "effects": {
+      "fireProjectile": {
+        "count": 2,
+        "damageMul": 0.82,
+        "speed": 720,
+        "spreadDeg": 8,
+        "radius": 5,
+        "spriteId": "proj_mag_cryo"
+      },
+      "debuffEnemies": {
+        "radius": 200,
+        "slowMul": 0.72,
+        "durationSec": 3.0
+      }
+    }
+  },
+  {
+    "id": "mag_gyro_dampener",
+    "name": "陀螺抑震弹",
+    "nameEn": "Gyro Dampener",
+    "lifecycle": "STANDARD",
+    "category": "BUFF_LAW",
+    "archetype": "barrage",
+    "rarity": "rare",
+    "cost": 0,
+    "maxUses": 10,
+    "spriteId": "card_mag_gyro_dampener",
+    "description": "【稳压弹·轻口径】稳定枪身并收紧准星，彻底抵消下一发重型终结弹的后座击退，同时延续弹夹连击链。",
+    "tags": ["barrage", "magazine", "stabilizer", "recoil"],
+    "overlimitScalable": true,
+    "ballistics": {
+      "bulletRole": "stabilizer",
+      "caliberWeight": 0.7,
+      "recoilKick": 8,
+      "heatLoad": 0,
+      "bloomDeg": 0,
+      "recoveryDelaySec": 0.09,
+      "heatVent": 22,
+      "bloomTightenDeg": 9,
+      "cancelNextRecoil": true
+    },
+    "effects": {
+      "fireProjectile": {
+        "count": 1,
+        "damageMul": 0.9,
+        "speed": 780,
+        "spreadDeg": 0,
+        "radius": 5,
+        "pierce": 1,
+        "spriteId": "proj_mag_gyro"
+      },
+      "statSurvive": {
+        "shield": 6
+      }
+    }
+  },
+  {
+    "id": "mag_quick_rechamber",
+    "name": "旋膛快换弹",
+    "nameEn": "Quick Rechamber",
+    "lifecycle": "STANDARD",
+    "category": "TACTICAL",
+    "archetype": "barrage",
+    "rarity": "common",
+    "cost": 0,
+    "maxUses": 12,
+    "spriteId": "card_mag_quick_rechamber",
+    "description": "【换膛弹·轻口径】速射一轮轻弹后立刻将弹夹末位子弹旋入第一膛位，丝滑衔接口径连段并加速抽膛。",
+    "tags": ["barrage", "magazine", "reorder", "tactical"],
+    "overlimitScalable": true,
+    "ballistics": {
+      "bulletRole": "reorder",
+      "caliberWeight": 0.66,
+      "recoilKick": 18,
+      "heatLoad": 4,
+      "bloomDeg": 1.0,
+      "recoveryDelaySec": 0.08,
+      "nextRecoveryScale": 0.78,
+      "rotateBackToFront": true
+    },
+    "effects": {
+      "fireProjectile": {
+        "count": 2,
+        "damageMul": 0.86,
+        "speed": 750,
+        "spreadDeg": 10,
+        "radius": 4.8,
+        "spriteId": "proj_mag_rechamber"
+      }
+    }
   }
 ]

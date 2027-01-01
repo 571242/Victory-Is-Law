@@ -34,6 +34,63 @@ export type SpecialCardRule =
 
 export type CardRarity = 'common' | 'rare' | 'epic' | 'law' | 'curse';
 
+export type BulletRole =
+  | 'primer'
+  | 'accelerator'
+  | 'finisher'
+  | 'stabilizer'
+  | 'reorder';
+
+export interface CardBallistics {
+  bulletRole: BulletRole;
+  /** Relative caliber mass (0.5 light .. 2.0 heavy) driving audio weight and impact feel. */
+  caliberWeight: number;
+  /** Recoil kickback velocity impulse applied opposite to aim direction. */
+  recoilKick: number;
+  /** Barrel heat added when firing this round (0..45). */
+  heatLoad: number;
+  /** Additional spread bloom degrees added by firing this round. */
+  bloomDeg: number;
+  /** Soft chamber recovery beat (seconds) added after firing this round. */
+  recoveryDelaySec: number;
+  /** Optional heat vented by stabilizer rounds. */
+  heatVent?: number;
+  /** Optional spread bloom tightened by stabilizer rounds. */
+  bloomTightenDeg?: number;
+  /** If true, cancels recoil kickback on the next heavy round. */
+  cancelNextRecoil?: boolean;
+  /** If true, rotates the back card of hand into chamber slot 1 after firing. */
+  rotateBackToFront?: boolean;
+  /** Optional projectile speed multiplier granted to the next round. */
+  nextSpeedMul?: number;
+  /** Optional recovery delay scale (<1 speeds up cycling) granted to the next round. */
+  nextRecoveryScale?: number;
+  /** Optional homing bonus granted to the next round. */
+  nextHomingBonus?: number;
+  /** Optional rebound punch stacks added for the next finisher. */
+  reboundStackBonus?: number;
+}
+
+export interface MagazineState {
+  barrelHeat: number;
+  maxHeat: number;
+  spreadBloomDeg: number;
+  recoilImpulse: number;
+  recoilVelX: number;
+  recoilVelY: number;
+  chamberDelayRemaining: number;
+  lastBulletRole: BulletRole | null;
+  comboTier: number;
+  comboTimer: number;
+  comboDamageMul: number;
+  nextRoundSpeedMul: number;
+  nextRoundDamageMul: number;
+  nextRoundHomingBonus: number;
+  nextRoundRecoveryScale: number;
+  nextRoundRecoilCancel: boolean;
+  reboundStack: number;
+}
+
 export type GameMode = 'campaign' | 'endless';
 
 export type GameEventName =
@@ -215,6 +272,8 @@ export interface CardDef {
   onDepleteEffects?: CardEffectBundle;
   /** Optional fallback effect bundle fired when TRIGGER_ON_EXPIRE card expires via play countdown. */
   onExpireEffects?: CardEffectBundle;
+  /** Optional shooter ballistics metadata for magazine chambering, recoil, heat, and bloom. */
+  ballistics?: CardBallistics;
   overlimitScalable?: boolean;
 }
 
@@ -663,6 +722,7 @@ export interface PlayerState {
   perfectBulletTimeCooldown: number;
   archetype: ArchetypeId;
   playMode: PlayMode;
+  magazine: MagazineState;
   activeMods: Array<{ spec: AttackModEffectSpec; remaining: number }>;
   activeBuffs: Array<{ spec: BuffLawEffectSpec; remaining: number }>;
   relics: Array<{ id: string; stacks: number }>;
@@ -722,11 +782,16 @@ export interface AudioEvent {
     | 'boss_phase'
     | 'danger_detonate'
     | 'room_clear'
+    | 'chamber_click'
     | 'hurt';
   intensity?: number;
   combo?: number;
   archetype?: ArchetypeId;
   phase?: number;
+  caliberWeight?: number;
+  heatRatio?: number;
+  comboTier?: number;
+  bulletRole?: BulletRole;
 }
 
 export interface InputState {
@@ -781,5 +846,10 @@ export interface EngineSnapshot {
   rewardCount: number;
   playerInLawZone: boolean;
   activeLawModName: string | null;
+  barrelHeat: number;
+  spreadBloomDeg: number;
+  recoilImpulse: number;
+  magazineComboTier: number;
+  chamberCardId: string | null;
   stats: RunStats;
 }

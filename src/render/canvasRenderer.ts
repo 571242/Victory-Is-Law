@@ -803,20 +803,54 @@ export class CanvasRenderer {
     if (engine.phase !== 'playing') return;
     const x = engine.player.aimX;
     const y = engine.player.aimY;
+    const mag = engine.player.magazine;
+    const heatRatio = Math.max(
+      0,
+      Math.min(1, mag.barrelHeat / Math.max(1, mag.maxHeat))
+    );
+    const bloomRadius = Math.min(18, mag.spreadBloomDeg * 0.65);
+    const kickOffset = this.reducedMotion ? 0 : mag.recoilImpulse * 8;
+    const r = 10 + bloomRadius + kickOffset;
+    const inner = Math.max(4, r - 4);
+    const outer = r + 6;
+
+    let strokeColor = '#22d3ee';
+    if (engine.player.bulletTimeActive) {
+      strokeColor = '#fde047';
+    } else if (heatRatio >= 0.72) {
+      strokeColor = '#fb7185';
+    } else if (heatRatio >= 0.4) {
+      strokeColor = '#f59e0b';
+    }
+
     ctx.save();
-    ctx.strokeStyle = engine.player.bulletTimeActive ? '#fde047' : '#22d3ee';
-    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = strokeColor;
+    ctx.lineWidth = heatRatio >= 0.72 ? 2.1 : 1.6;
     ctx.beginPath();
-    ctx.arc(x, y, 10, 0, Math.PI * 2);
-    ctx.moveTo(x - 15, y);
-    ctx.lineTo(x - 6, y);
-    ctx.moveTo(x + 6, y);
-    ctx.lineTo(x + 15, y);
-    ctx.moveTo(x, y - 15);
-    ctx.lineTo(x, y - 6);
-    ctx.moveTo(x, y + 6);
-    ctx.lineTo(x, y + 15);
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.moveTo(x - outer, y);
+    ctx.lineTo(x - inner, y);
+    ctx.moveTo(x + inner, y);
+    ctx.lineTo(x + outer, y);
+    ctx.moveTo(x, y - outer);
+    ctx.lineTo(x, y - inner);
+    ctx.moveTo(x, y + inner);
+    ctx.lineTo(x, y + outer);
     ctx.stroke();
+
+    if (heatRatio > 0.05) {
+      ctx.strokeStyle = heatRatio >= 0.72 ? '#f43f5e' : '#fb923c';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.arc(
+        x,
+        y,
+        r + 3.5,
+        -Math.PI * 0.5,
+        -Math.PI * 0.5 + Math.PI * 2 * heatRatio
+      );
+      ctx.stroke();
+    }
     ctx.restore();
   }
 

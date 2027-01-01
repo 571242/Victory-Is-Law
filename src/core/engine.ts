@@ -58,6 +58,18 @@ import {
   generateChapterFloor,
   generateEndlessFloor
 } from './levelGen.ts';
+import {
+  applyShotBallistics,
+  computeHeatSoftPenalties,
+  createInitialMagazineState,
+  reorderHandCard,
+  resolveBallisticsForCard,
+  rotateBackToChamberFront,
+  rotateChamberFrontToBack,
+  swapHandCards,
+  tickMagazineState,
+  type ShotBallisticsOutcome
+} from './magazine.ts';
 import { DamageNumberPool, DangerZonePool, ParticlePool, ProjectilePool } from './pool.ts';
 import { SeededRng } from './rng.ts';
 import {
@@ -297,6 +309,7 @@ export class GameEngine {
       perfectBulletTimeCooldown: 0,
       archetype,
       playMode: starter.playMode,
+      magazine: createInitialMagazineState(),
       activeMods: [],
       activeBuffs: [],
       relics: [{ id: starter.starterRelicId, stacks: 1 }],
@@ -832,6 +845,45 @@ export class GameEngine {
     return this.executeCard(card, false);
   }
 
+  public reorderHand(fromIndex: number, toIndex: number): boolean {
+    if (this.phase !== 'playing') return false;
+    const ok = reorderHandCard(this.deck.hand, fromIndex, toIndex);
+    if (ok) {
+      this.pushAudio({
+        type: 'chamber_click',
+        comboTier: this.player.magazine.comboTier
+      });
+    }
+    return ok;
+  }
+
+  public swapHand(idxA: number, idxB: number): boolean {
+    if (this.phase !== 'playing') return false;
+    const ok = swapHandCards(this.deck.hand, idxA, idxB);
+    if (ok) {
+      this.pushAudio({
+        type: 'chamber_click',
+        comboTier: this.player.magazine.comboTier
+      });
+    }
+    return ok;
+  }
+
+  public rotateMagazine(direction: 1 | -1 = 1): boolean {
+    if (this.phase !== 'playing') return false;
+    const ok =
+      direction >= 0
+        ? rotateBackToChamberFront(this.deck.hand)
+        : rotateChamberFrontToBack(this.deck.hand);
+    if (ok) {
+      this.pushAudio({
+        type: 'chamber_click',
+        comboTier: this.player.magazine.comboTier
+      });
+    }
+    return ok;
+  }
+
   public canPlayCard(card: CardInstance, fromAnchored = false): boolean {
     if (this.phase !== 'playing') return false;
     const def = getCardDef(card.defId);
@@ -894,8 +946,39 @@ export class GameEngine {
     const repeatCount =
       def.lifecycle === 'SPECIAL' && def.specialRule === 'ECHO_REPEAT' ? 2 : 1;
 
+    const cardBallistics =
+      !fromAnchored && (this.player.archetype === 'barrage' || Boolean(def.ballistics))
+        ? resolveBallisticsForCard(def)
+        : null;
+    const shotBallistics = cardBallistics
+      ? applyShotBallistics(
+          this.player.magazine,
+          cardBallistics,
+          Math.atan2(this.player.aimY - this.player.y, this.player.aimX - this.player.x)
+        )
+      : null;
+
+    if (shotBallistics) {
+      if (shotBallistics.caliberWeight >= 1.4 && !shotBallistics.recoilCancelled) {
+        this.addShake(Math.min(5.5, shotBallistics.caliberWeight * 2.4));
+      }
+      const scaledRecovery = Math.max(
+        0.06,
+        shotBallistics.recoveryDelaySec / Math.max(0.75, st.fireRateMul)
+      );
+      this.player.fireCooldown = Math.max(this.player.fireCooldown, scaledRecovery);
+    }
+
     for (let rep = 0; rep < repeatCount; rep++) {
-      this.applyCardEffectBundle(card, def, fx, st, levelScale, false);
+      this.applyCardEffectBundle(
+        card,
+        def,
+        fx,
+        st,
+        levelScale,
+        false,
+        rep === 0 ? shotBallistics : null
+      );
     }
 
     if (
@@ -904,7 +987,7 @@ export class GameEngine {
       this.lastPlayedCardDefId
     ) {
       const copiedDef = getCardDef(this.lastPlayedCardDefId);
-      this.applyCardEffectBundle(card, copiedDef, copiedDef.effects, st, levelScale, true);
+      this.applyCardEffectBundle(card, copiedDef, copiedDef.effects, st, levelScale, true, null);
     }
 
     if (def.specialRule !== 'COPY_LAST_PLAYED') {
@@ -912,8 +995,19 @@ export class GameEngine {
     }
 
     resolveCardPostPlay(this.deck, card, fromAnchored, this.bus);
+    if (shotBallistics?.shouldRotateBackToFront && this.deck.hand.length >= 2) {
+      rotateBackToChamberFront(this.deck.hand);
+      this.pushAudio({
+        type: 'chamber_click',
+        comboTier: this.player.magazine.comboTier
+      });
+    }
     this.stats.cardsPlayed += 1;
-    this.pushAudio({ type: 'card_play', combo: this.player.comboCount });
+    this.pushAudio({
+      type: 'card_play',
+      combo: this.player.comboCount,
+      comboTier: shotBallistics?.comboTier
+    });
 
     // Cascade archetype: INSTANT_CHAIN auto-dumps 0-cost ephemeral cards when chain buff active
     if (
@@ -946,7 +1040,8 @@ export class GameEngine {
     fx: CardEffectBundle,
     st: ReturnType<GameEngine['getStats']>,
     levelScale: number,
-    skipSelfDamage: boolean
+    skipSelfDamage: boolean,
+    shotBallistics: ShotBallisticsOutcome | null = null
   ): void {
       if (fx.fireProjectile) {
         const bonus = def.overlimitScalable ? st.bonusProjectiles : 0;
@@ -967,7 +1062,8 @@ export class GameEngine {
             bounces: (fx.fireProjectile.bounces ?? 0) + st.bounceAdd,
             splitCount: (fx.fireProjectile.splitCount ?? 0) + st.splitAdd
           },
-          'player'
+          'player',
+          shotBallistics
         );
       }
 
@@ -1397,21 +1493,39 @@ export class GameEngine {
     tx: number,
     ty: number,
     spec: NonNullable<ReturnType<typeof getCardDef>['effects']['fireProjectile']>,
-    source: 'player' | 'summon'
+    source: 'player' | 'summon',
+    ballistics: ShotBallisticsOutcome | null = null
   ): void {
     const st = this.getStats();
     const lawSpeedMul = this.getEffectiveLawProjectileSpeedMul(true);
     const baseAngle = Math.atan2(ty - oy, tx - ox);
     const count = Math.max(1, spec.count);
     const spreadRad = ((spec.spreadDeg || 0) * Math.PI) / 180;
+    const bloomDeg =
+      source === 'player'
+        ? ballistics
+          ? ballistics.bloomDeg
+          : this.player.archetype === 'barrage'
+            ? this.player.magazine.spreadBloomDeg
+            : 0
+        : 0;
+    const bloomRad = (bloomDeg * Math.PI) / 180;
+    const comboDamageMul = ballistics ? ballistics.damageMul : 1;
+    const speedScale = ballistics ? ballistics.speedMul : 1;
+    const homingBonus = ballistics ? ballistics.homingBonus : 0;
 
     for (let i = 0; i < count; i++) {
       const t = count === 1 ? 0 : i / (count - 1) - 0.5;
-      const angle = baseAngle + t * spreadRad;
+      const bloomJitter =
+        bloomRad > 0 ? this.rng.range(-bloomRad * 0.5, bloomRad * 0.5) : 0;
+      const angle = baseAngle + t * spreadRad + bloomJitter;
       const isCrit = this.rng.next() < st.critChance;
-      let dmg = safeMul(this.player.baseDamage * spec.damageMul, st.damageMul);
+      let dmg = safeMul(
+        safeMul(this.player.baseDamage * spec.damageMul, st.damageMul),
+        comboDamageMul
+      );
       if (isCrit) dmg = safeMul(dmg, st.critMul);
-      const speed = spec.speed * lawSpeedMul;
+      const speed = spec.speed * lawSpeedMul * speedScale;
 
       this.projectiles.spawn({
         friendly: true,
@@ -1425,7 +1539,7 @@ export class GameEngine {
         pierceLeft: spec.pierce ?? 0,
         bouncesLeft: spec.bounces ?? 0,
         splitCount: spec.splitCount ?? 0,
-        homing: spec.homing ?? 0,
+        homing: (spec.homing ?? 0) + homingBonus,
         age: 0,
         maxAge: spec.orbitSec ?? (spec.delayDetonateSec ?? 2.2),
         orbitAngle: spec.orbitSec ? (Math.PI * 2 * i) / count : undefined,
@@ -1443,10 +1557,23 @@ export class GameEngine {
     this.stats.condensedMerges = this.projectiles.condensedMerges;
 
     if (source === 'player') {
-      this.pushAudio({ type: 'shoot', archetype: this.player.archetype });
+      const heatRatio =
+        ballistics?.heatRatio ??
+        computeHeatSoftPenalties(this.player.magazine).heatRatio;
+      this.pushAudio({
+        type: 'shoot',
+        archetype: this.player.archetype,
+        caliberWeight: ballistics?.caliberWeight ?? 0.75,
+        heatRatio,
+        comboTier: ballistics?.comboTier ?? this.player.magazine.comboTier,
+        bulletRole: ballistics?.bulletRole
+      });
     }
     this.bus.emit('onAttack', {
-      damage: safeMul(this.player.baseDamage * spec.damageMul, st.damageMul),
+      damage: safeMul(
+        safeMul(this.player.baseDamage * spec.damageMul, st.damageMul),
+        comboDamageMul
+      ),
       projectileCount: count,
       source
     });
@@ -1583,12 +1710,13 @@ export class GameEngine {
     const playerDt = dt * (wantsBt ? 0.62 : 1.0);
     this.stats.elapsedSec += dt;
 
-    // Energy & cooldowns & buffs
+    // Energy & cooldowns & buffs & magazine decay
     this.player.energy = Math.min(
       this.player.maxEnergy,
       this.player.energy + this.player.energyRegen * st.energyRegenMul * dt
     );
     tickAnchoredCooldowns(this.deck, dt);
+    tickMagazineState(this.player.magazine, dt);
 
     if (this.player.comboTimer > 0) {
       this.player.comboTimer = Math.max(0, this.player.comboTimer - dt);
@@ -1687,8 +1815,8 @@ export class GameEngine {
         my /= len;
       }
       const speed = this.player.moveSpeed * moveSpeedMul;
-      this.player.vx = mx * speed;
-      this.player.vy = my * speed;
+      this.player.vx = mx * speed + this.player.magazine.recoilVelX;
+      this.player.vy = my * speed + this.player.magazine.recoilVelY;
     }
 
     const next = clampToArena(
@@ -1716,33 +1844,54 @@ export class GameEngine {
     }
 
     if (this.input.fireHeld && this.player.fireCooldown <= 0) {
-      const interval = Math.max(0.06, this.player.fireInterval / st.fireRateMul);
-      this.player.fireCooldown = interval;
-      this.firePlayerVolley(
-        this.player.x,
-        this.player.y,
-        this.player.aimX,
-        this.player.aimY,
-        {
-          count: 1 + st.bonusProjectiles,
-          damageMul: 1.0,
-          speed: 680,
-          spreadDeg: st.bonusProjectiles > 0 ? Math.min(48, 8 + st.bonusProjectiles * 5) : 0,
-          radius: 5,
-          pierce: st.pierceAdd,
-          bounces: st.bounceAdd,
-          splitCount: st.splitAdd,
-          spriteId: 'proj_player_bolt'
-        },
-        'player'
-      );
+      let firedChamberRound = false;
+      if (this.player.archetype === 'barrage' && this.deck.hand.length > 0) {
+        const chamberCard = this.deck.hand[0];
+        const chamberDef = getCardDef(chamberCard.defId);
+        if (
+          resolveBallisticsForCard(chamberDef) !== null &&
+          this.canPlayCard(chamberCard, false)
+        ) {
+          firedChamberRound = this.executeCard(chamberCard, false);
+        }
+      }
 
-      // Barrage archetype: RAPID_WEAVE automatically weaves ready 0-cost/anchored attack mod cards!
+      if (!firedChamberRound) {
+        const heatPen =
+          this.player.archetype === 'barrage'
+            ? computeHeatSoftPenalties(this.player.magazine)
+            : null;
+        const interval = Math.max(
+          0.06,
+          (this.player.fireInterval / st.fireRateMul) * (heatPen ? heatPen.cadenceScale : 1)
+        );
+        this.player.fireCooldown = interval;
+        this.firePlayerVolley(
+          this.player.x,
+          this.player.y,
+          this.player.aimX,
+          this.player.aimY,
+          {
+            count: 1 + st.bonusProjectiles,
+            damageMul: 1.0,
+            speed: 680,
+            spreadDeg: st.bonusProjectiles > 0 ? Math.min(48, 8 + st.bonusProjectiles * 5) : 0,
+            radius: 5,
+            pierce: st.pierceAdd,
+            bounces: st.bounceAdd,
+            splitCount: st.splitAdd,
+            spriteId: 'proj_player_bolt'
+          },
+          'player'
+        );
+      }
+
+      // Barrage archetype: RAPID_WEAVE automatically weaves ready anchored attack mod cards!
       if (this.player.playMode === 'RAPID_WEAVE' && this.autoWeaveTimer <= 0) {
         this.autoWeaveTimer = 0.55;
         if (this.deck.anchored[0] && this.deck.anchored[0].cooldownRemaining <= 0) {
           this.playAnchoredCard(0);
-        } else {
+        } else if (!firedChamberRound) {
           const modIdx = this.deck.hand.findIndex((c) => {
             const d = getCardDef(c.defId);
             return d.category === 'ATTACK_MOD' && d.cost <= this.player.energy && d.cost <= 1;
@@ -3545,6 +3694,11 @@ export class GameEngine {
       rewardCount: this.rewards.length,
       playerInLawZone: this.playerInLawZone,
       activeLawModName: this.activeLawMod?.name ?? null,
+      barrelHeat: Number(this.player.magazine.barrelHeat.toFixed(1)),
+      spreadBloomDeg: Number(this.player.magazine.spreadBloomDeg.toFixed(2)),
+      recoilImpulse: Number(this.player.magazine.recoilImpulse.toFixed(3)),
+      magazineComboTier: this.player.magazine.comboTier,
+      chamberCardId: this.deck.hand[0]?.defId ?? null,
       stats: { ...this.stats }
     };
   }
