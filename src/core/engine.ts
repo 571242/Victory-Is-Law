@@ -1,6 +1,7 @@
 import {
   ARCHETYPES,
   CARDS,
+  CARD_MAP,
   CHAPTERS,
   RELICS,
   RELIC_MAP,
@@ -31,6 +32,7 @@ import {
 import {
   addCardToDeck,
   chargeKillSpecialCards,
+  createCardInstance,
   createInitialDeck,
   drawCards,
   findShieldBreakAutoCards,
@@ -66,6 +68,7 @@ import {
   buildHazardAltarOptions,
   buildLawSwitchOptions
 } from './roomEvents.ts';
+import { RelicTriggerDispatcher } from './triggers.ts';
 import type {
   ArchetypeId,
   AudioEvent,
@@ -77,14 +80,12 @@ import type {
   DeckState,
   EnemyEntity,
   EngineSnapshot,
-  GameEventName,
   GameMode,
   GamePhase,
   HazardEntity,
   InputState,
   PlayerState,
   RelicTriggerEffect,
-  RelicTriggerFilter,
   RewardOption,
   RoomNode,
   RunStats,
@@ -159,12 +160,13 @@ export class GameEngine {
   private currentSpeedScale = 1;
   private currentAffixes: EnemyEntity['affixes'] = [];
   private bulletTimeWasActive = false;
-  private relicTriggerCooldowns = new Map<string, number>();
-  private relicTriggerDepth = 0;
-  private readonly maxRelicTriggerDepth = 4;
-  public relicTriggersFired = 0;
+  public readonly relicTriggerDispatcher = new RelicTriggerDispatcher(4);
+  public get relicTriggersFired(): number {
+    return this.relicTriggerDispatcher.totalFired;
+  }
   public lastPlayedCardDefId: string | null = null;
   private resolvingShieldBreakAuto = false;
+  private resolvingLifecycleEffect = false;
   public activeBattlefieldLaw: BattlefieldLawSpec | null = null;
   public activeLawMod: BattlefieldLawSpec | null = null;
   public playerInLawZone = false;
@@ -244,11 +246,10 @@ export class GameEngine {
     this.shakeIntensity = 0;
     this.timeScale = 1;
     this.bulletTimeWasActive = false;
-    this.relicTriggerCooldowns.clear();
-    this.relicTriggerDepth = 0;
-    this.relicTriggersFired = 0;
+    this.relicTriggerDispatcher.reset();
     this.lastPlayedCardDefId = null;
     this.resolvingShieldBreakAuto = false;
+    this.resolvingLifecycleEffect = false;
     this.activeBattlefieldLaw = null;
     this.btHeartbeatTimer = 0;
     this.mode = mode;
@@ -393,12 +394,59 @@ export class GameEngine {
       this.spawnExplosionParticles(x, y, isBoss ? 34 : 14, isBoss ? '#facc15' : '#f43f5e');
     });
 
-    this.bus.on('onCardExpired', () => {
+    this.bus.on('onCardExpired', ({ cardId }) => {
       this.stats.ephemeralExpired += 1;
+      const def = CARD_MAP.get(cardId);
+      if (
+        def &&
+        def.specialRule === 'TRIGGER_ON_EXPIRE' &&
+        !this.resolvingLifecycleEffect
+      ) {
+        this.resolvingLifecycleEffect = true;
+        try {
+          const st = this.getStats();
+          const synthetic = createCardInstance(cardId);
+          this.applyCardEffectBundle(
+            synthetic,
+            def,
+            def.onExpireEffects ?? def.effects,
+            st,
+            1,
+            true
+          );
+          this.spawnExplosionParticles(this.player.x, this.player.y, 12, '#34d399');
+        } finally {
+          this.resolvingLifecycleEffect = false;
+        }
+      }
     });
 
-    this.bus.on('onCardDepleted', () => {
+    this.bus.on('onCardDepleted', ({ cardId }) => {
       this.stats.standardDepleted += 1;
+      const def = CARD_MAP.get(cardId);
+      if (
+        def &&
+        def.specialRule === 'SHATTER_ON_DEPLETE' &&
+        !this.resolvingLifecycleEffect
+      ) {
+        this.resolvingLifecycleEffect = true;
+        try {
+          const st = this.getStats();
+          const synthetic = createCardInstance(cardId);
+          this.applyCardEffectBundle(
+            synthetic,
+            def,
+            def.onDepleteEffects ?? def.effects,
+            st,
+            1,
+            true
+          );
+          this.spawnExplosionParticles(this.player.x, this.player.y, 20, '#f472b6');
+          this.addShake(6);
+        } finally {
+          this.resolvingLifecycleEffect = false;
+        }
+      }
     });
 
     this.bus.on('onBulletTimeEnter', () => {
@@ -408,76 +456,13 @@ export class GameEngine {
       }
     });
 
-    this.registerRelicTriggerDispatcher();
-  }
-
-  private registerRelicTriggerDispatcher(): void {
-    const events: GameEventName[] = [
-      'onAttack',
-      'onProjectileHit',
-      'onKill',
-      'onCardPlay',
-      'onCardGenerated',
-      'onCardExhausted',
-      'onCardExpired',
-      'onCardDepleted',
-      'onSummonSpawn',
-      'onDodge',
-      'onBulletTimeEnter',
-      'onRoomClear'
-    ];
-    for (const ev of events) {
-      this.bus.on(ev, (payload) => {
-        this.dispatchRelicTriggers(ev, payload as Record<string, unknown>);
-      });
-    }
-  }
-
-  private matchesRelicFilter(
-    filter: RelicTriggerFilter | undefined,
-    payload: Record<string, unknown>
-  ): boolean {
-    if (!filter) return true;
-    if (filter.source !== undefined && payload.source !== filter.source) return false;
-    if (filter.lifecycle !== undefined && payload.lifecycle !== filter.lifecycle) return false;
-    if (filter.category !== undefined && payload.category !== filter.category) return false;
-    if (filter.isCrit !== undefined && payload.isCrit !== filter.isCrit) return false;
-    if (filter.isBoss !== undefined && payload.isBoss !== filter.isBoss) return false;
-    if (filter.roomType !== undefined && payload.roomType !== filter.roomType) return false;
-    return true;
-  }
-
-  private dispatchRelicTriggers<K extends GameEventName>(
-    event: K,
-    payload: Record<string, unknown>
-  ): void {
-    if (this.relicTriggerDepth >= this.maxRelicTriggerDepth) return;
-    if (!this.player || this.player.relics.length === 0) return;
-
-    this.relicTriggerDepth += 1;
-    try {
-      for (const owned of this.player.relics) {
-        const def = RELIC_MAP.get(owned.id);
-        if (!def?.triggers || def.triggers.length === 0) continue;
-        for (const trig of def.triggers) {
-          if (trig.event !== event) continue;
-          const cdKey = `${def.id}:${trig.id}`;
-          if ((this.relicTriggerCooldowns.get(cdKey) ?? 0) > 0) continue;
-          if (!this.matchesRelicFilter(trig.filter, payload)) continue;
-          if (trig.chance !== undefined) {
-            const effectiveChance = Math.min(1, trig.chance + (owned.stacks - 1) * 0.1);
-            if (this.rng.next() >= effectiveChance) continue;
-          }
-          if (trig.cooldownSec && trig.cooldownSec > 0) {
-            this.relicTriggerCooldowns.set(cdKey, trig.cooldownSec);
-          }
-          this.relicTriggersFired += 1;
-          this.applyRelicTriggerEffect(def.id, trig.effect, owned.stacks);
-        }
+    this.relicTriggerDispatcher.registerOnBus(this.bus, {
+      getOwnedRelics: () => (this.player ? this.player.relics : []),
+      getRng: () => this.rng,
+      applyEffect: (relicId, effect, stacks) => {
+        this.applyRelicTriggerEffect(relicId, effect, stacks);
       }
-    } finally {
-      this.relicTriggerDepth -= 1;
-    }
+    });
   }
 
   private applyRelicTriggerEffect(
@@ -701,6 +686,7 @@ export class GameEngine {
     this.player.swarmFocusActive = false;
     this.playerInLawZone = false;
     this.bursts = [];
+    this.relicTriggerDispatcher.resetRoomCaps();
     purgeEphemeralOnRoomExit(this.deck, this.rng, this.bus);
 
     // Position player cleanly inside room away from doors
@@ -1568,13 +1554,7 @@ export class GameEngine {
     if (this.verdictSlashCooldown > 0) {
       this.verdictSlashCooldown = Math.max(0, this.verdictSlashCooldown - dt);
     }
-    if (this.relicTriggerCooldowns.size > 0) {
-      for (const [key, rem] of this.relicTriggerCooldowns) {
-        const next = rem - dt;
-        if (next <= 0) this.relicTriggerCooldowns.delete(key);
-        else this.relicTriggerCooldowns.set(key, next);
-      }
-    }
+    this.relicTriggerDispatcher.tickCooldowns(dt);
 
     if (wantsBt) {
       this.timeScale = 0.2;
@@ -3073,7 +3053,9 @@ export class GameEngine {
       const candidates = RELICS.filter(
         (r) =>
           !r.overlimit &&
-          (r.archetype === this.player.archetype || r.archetype === 'universal')
+          (r.archetype === this.player.archetype ||
+            r.archetype === 'universal' ||
+            (r.hybridArchetypes?.includes(this.player.archetype) ?? false))
       );
       const copy = [...candidates];
       this.rng.shuffle(copy);
@@ -3082,7 +3064,12 @@ export class GameEngine {
           id: `rw_${r.id}`,
           kind: 'relic',
           title: r.name,
-          subtitle: r.triggers && r.triggers.length > 0 ? '跨流派杂交遗物' : '核心遗物',
+          subtitle:
+            r.hybridArchetypes && r.hybridArchetypes.length >= 2
+              ? `跨流派杂交遗物 · ${r.hybridArchetypes.join(' × ')}`
+              : r.triggers && r.triggers.length > 0
+                ? '跨流派杂交遗物'
+                : '核心遗物',
           description: r.description,
           rarity: 'epic',
           refId: r.id
@@ -3092,7 +3079,9 @@ export class GameEngine {
       const relicCandidates = RELICS.filter(
         (r) =>
           !r.overlimit &&
-          (r.archetype === this.player.archetype || r.archetype === 'universal')
+          (r.archetype === this.player.archetype ||
+            r.archetype === 'universal' ||
+            (r.hybridArchetypes?.includes(this.player.archetype) ?? false))
       );
       const copy = [...relicCandidates];
       this.rng.shuffle(copy);

@@ -20,9 +20,14 @@ export function createCardInstance(
     remainingUses = maxUses;
   } else if (def.lifecycle === 'EPHEMERAL') {
     playsUntilExpire = def.expireInPlays ?? 3;
-  } else if (def.lifecycle === 'SPECIAL' && def.maxUses !== undefined) {
-    maxUses = def.maxUses;
-    remainingUses = def.maxUses;
+  } else if (def.lifecycle === 'SPECIAL') {
+    if (def.maxUses !== undefined) {
+      maxUses = def.maxUses;
+      remainingUses = def.maxUses;
+    }
+    if (def.expireInPlays !== undefined) {
+      playsUntilExpire = def.expireInPlays;
+    }
   }
 
   return {
@@ -139,6 +144,11 @@ export function tickEphemeralPlayCountdowns(
     c.playsUntilExpire -= 1;
     if (c.playsUntilExpire <= 0) {
       deck.hand.splice(i, 1);
+      const expiredDef = getCardDef(c.defId);
+      if (expiredDef.lifecycle === 'SPECIAL' && expiredDef.specialRule === 'TRIGGER_ON_EXPIRE') {
+        c.playsUntilExpire = expiredDef.expireInPlays ?? 2;
+        deck.discardPile.push(c);
+      }
       deck.expiredCount += 1;
       expired += 1;
       bus.emit('onCardExpired', { cardId: c.defId, count: deck.expiredCount });
@@ -239,7 +249,10 @@ export function chargeKillSpecialCards(deck: DeckState, amount = 1): void {
 export function findShieldBreakAutoCards(deck: DeckState): CardInstance[] {
   return deck.hand.filter((c) => {
     const def = getCardDef(c.defId);
-    return def.lifecycle === 'SPECIAL' && def.specialRule === 'SHIELD_BREAK_AUTO';
+    return (
+      def.lifecycle === 'SPECIAL' &&
+      (def.specialRule === 'SHIELD_BREAK_AUTO' || def.specialRule === 'AUTO_ON_SHIELD_BREAK')
+    );
   });
 }
 
