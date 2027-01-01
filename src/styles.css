@@ -300,14 +300,139 @@ body {
 }
 
 .card-dock {
+  position: relative;
   width: min(1120px, 100%);
   display: grid;
   grid-template-columns: 270px 1fr;
   gap: 10px;
-  background: rgba(15, 23, 42, 0.9);
+  background: rgba(15, 23, 42, 0.92);
   border: 1px solid var(--border-subtle);
   border-radius: 10px;
   padding: 10px 12px;
+}
+
+.archetype-status-strip {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 5px 10px;
+  border-radius: 7px;
+  background: rgba(11, 14, 23, 0.85);
+  border: 1px solid #334155;
+  font-size: 0.76rem;
+  color: #e2e8f0;
+}
+
+.strip-title {
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.strip-metric {
+  color: #cbd5e1;
+  font-variant-numeric: tabular-nums;
+}
+
+.strip-metric strong {
+  color: var(--text-main);
+}
+
+.strip-highlight {
+  color: #fde047;
+}
+
+.strip-highlight strong {
+  color: #fef08a;
+}
+
+.strip-bar-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.strip-bar-track {
+  display: inline-block;
+  width: 68px;
+  height: 7px;
+  border-radius: 999px;
+  background: #1e293b;
+  border: 1px solid #475569;
+  overflow: hidden;
+  vertical-align: middle;
+}
+
+.strip-bar-fill {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #f59e0b, #fde047);
+}
+
+.card-tooltip {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 12px;
+  width: min(340px, calc(100% - 16px));
+  z-index: 30;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(11, 17, 32, 0.97);
+  border: 1.5px solid var(--cyan);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.72);
+  color: var(--text-main);
+  pointer-events: none;
+}
+
+.tooltip-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 5px;
+}
+
+.tooltip-title {
+  font-size: 0.88rem;
+  color: #f8fafc;
+}
+
+.tooltip-pill {
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #1e293b;
+  border: 1px solid #475569;
+  color: #bae6fd;
+  white-space: nowrap;
+}
+
+.tooltip-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 0.73rem;
+  color: #cbd5e1;
+  margin-bottom: 6px;
+}
+
+.tooltip-ready {
+  color: #34d399;
+  font-weight: 700;
+}
+
+.tooltip-blocked {
+  color: #fb923c;
+  font-weight: 700;
+}
+
+.tooltip-desc {
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.42;
+  color: #e2e8f0;
 }
 
 .dock-label {
@@ -324,10 +449,12 @@ body {
 }
 
 .card-btn {
-  min-block-size: 74px;
-  width: 124px;
+  position: relative;
+  overflow: hidden;
+  min-block-size: 78px;
+  width: 128px;
   text-align: left;
-  padding: 7px 8px;
+  padding: 7px 8px 9px;
   border-radius: 8px;
   border: 1.5px solid #475569;
   background: var(--bg-card);
@@ -337,6 +464,55 @@ body {
   flex-direction: column;
   justify-content: space-between;
   transition: transform 90ms ease, border-color 90ms ease;
+}
+
+.card-cd-overlay {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(2, 6, 23, 0.56);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.card-btn > :not(.card-cd-overlay) {
+  position: relative;
+  z-index: 1;
+}
+
+.card-progress-track {
+  width: 100%;
+  height: 4px;
+  margin-top: 4px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.9);
+  overflow: hidden;
+}
+
+.card-progress-fill {
+  height: 100%;
+  background: #fb923c;
+  transition: width 90ms linear;
+}
+
+.card-progress-fill.ready {
+  background: linear-gradient(90deg, #22d3ee, #34d399);
+}
+
+@keyframes cardWarnPulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 1px rgba(251, 146, 60, 0.55);
+  }
+  50% {
+    box-shadow: 0 0 12px rgba(251, 146, 60, 0.85);
+  }
+}
+
+.card-btn.card-warn-low {
+  border-color: #fb923c;
+  animation: cardWarnPulse 1.1s ease-in-out infinite;
 }
 
 .card-btn:hover {
@@ -393,8 +569,8 @@ body {
 }
 
 .card-meta {
-  font-size: 0.66rem;
-  color: var(--text-dim);
+  font-size: 0.68rem;
+  color: #cbd5e1;
   line-height: 1.2;
 }
 
@@ -587,8 +763,14 @@ dialog::backdrop {
 
 @media (prefers-reduced-motion: reduce) {
   .bar-fill,
-  .card-btn {
+  .card-btn,
+  .card-progress-fill {
     transition: none;
+  }
+
+  .card-btn.card-warn-low {
+    animation: none;
+    box-shadow: 0 0 0 2px #fb923c;
   }
 }
 

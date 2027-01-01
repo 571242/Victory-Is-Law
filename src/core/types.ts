@@ -477,6 +477,27 @@ export interface DamageNumber {
   maxAge: number;
 }
 
+export type DangerZoneShape = 'line' | 'circle' | 'cone';
+
+export interface DangerZone {
+  active: boolean;
+  id: number;
+  shape: DangerZoneShape;
+  x: number;
+  y: number;
+  angle: number;
+  length: number;
+  width: number;
+  radius: number;
+  arcAngle: number;
+  age: number;
+  warnDuration: number;
+  activeDuration: number;
+  damage: number;
+  triggered: boolean;
+  color: string;
+}
+
 export interface RewardOption {
   id: string;
   kind: 'card' | 'relic' | 'overlimit' | 'upgrade' | 'heal' | 'recharge';
@@ -574,13 +595,18 @@ export interface AudioEvent {
     | 'card_gen'
     | 'bt_enter'
     | 'bt_exit'
+    | 'bt_heartbeat'
     | 'dodge'
     | 'verdict_boom'
     | 'boss_warn'
+    | 'boss_phase'
+    | 'danger_detonate'
     | 'room_clear'
     | 'hurt';
   intensity?: number;
   combo?: number;
+  archetype?: ArchetypeId;
+  phase?: number;
 }
 
 export interface InputState {

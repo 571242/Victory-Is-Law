@@ -65,65 +65,117 @@ export class ProceduralAudio {
     if (!this.ctx || !this.filter) return;
     const now = this.ctx.currentTime;
     const comboStep = Math.min(12, ev.combo ?? 0);
+    // Pentatonic semitone steps for musical combo escalation
+    const pentatonic = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26, 28];
+    const semi = pentatonic[comboStep] ?? 0;
+    const pitchMul = Math.pow(2, semi / 12);
 
     const tone = (
       type: OscillatorType,
       fStart: number,
       fEnd: number,
       dur: number,
-      vol: number
+      vol: number,
+      delay = 0
     ) => {
       if (!this.ctx || !this.filter) return;
+      const start = now + delay;
       const osc = this.ctx.createOscillator();
       const g = this.ctx.createGain();
       osc.type = type;
-      osc.frequency.setValueAtTime(fStart, now);
-      osc.frequency.exponentialRampToValueAtTime(Math.max(40, fEnd), now + dur);
-      g.gain.setValueAtTime(vol, now);
-      g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      osc.frequency.setValueAtTime(Math.max(28, fStart), start);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(28, fEnd), start + dur);
+      g.gain.setValueAtTime(Math.max(0.001, vol), start);
+      g.gain.exponentialRampToValueAtTime(0.001, start + dur);
       osc.connect(g);
       g.connect(this.filter);
-      osc.start(now);
-      osc.stop(now + dur);
+      osc.start(start);
+      osc.stop(start + dur);
     };
 
     switch (ev.type) {
-      case 'shoot':
-        tone('triangle', 580, 220, 0.06, 0.14);
+      case 'shoot': {
+        switch (ev.archetype) {
+          case 'cascade':
+            tone('sine', 760, 420, 0.055, 0.12);
+            tone('triangle', 1140, 880, 0.04, 0.07);
+            break;
+          case 'swarm':
+            tone('square', 320, 145, 0.045, 0.09);
+            tone('triangle', 520, 260, 0.05, 0.08);
+            break;
+          case 'verdict':
+            tone('sawtooth', 480, 190, 0.08, 0.13);
+            tone('sine', 720, 540, 0.07, 0.08);
+            break;
+          case 'barrage':
+          default:
+            tone('triangle', 600, 230, 0.055, 0.13);
+            tone('sine', 900, 440, 0.035, 0.06);
+            break;
+        }
         break;
+      }
       case 'hit':
         tone('square', 240, 120, 0.04, 0.1);
         break;
       case 'crit':
-        tone('sawtooth', 880, 1320, 0.09, 0.18);
+        tone('sawtooth', 880, 1320, 0.09, 0.17);
+        tone('triangle', 1320, 1760, 0.08, 0.1, 0.02);
         break;
-      case 'kill':
-        tone('sawtooth', 190 + comboStep * 18, 65, 0.16, 0.24);
+      case 'kill': {
+        const root = 196 * pitchMul;
+        tone('sawtooth', root, Math.max(55, root * 0.45), 0.16, 0.2);
+        tone('triangle', root * 1.5, root * 2.0, 0.14, 0.13, 0.03);
         break;
-      case 'card_play':
-        tone('sine', 420 + comboStep * 28, 760 + comboStep * 32, 0.09, 0.2);
+      }
+      case 'card_play': {
+        const root = 330 * pitchMul;
+        tone('sine', root, root * 1.25, 0.09, 0.18);
+        tone('triangle', root * 1.5, root * 2.0, 0.1, 0.12, 0.025);
         break;
+      }
       case 'card_gen':
-        tone('triangle', 520 + comboStep * 45, 980 + comboStep * 50, 0.11, 0.18);
+        tone('triangle', 520 + comboStep * 42, 980 + comboStep * 46, 0.11, 0.17);
         break;
       case 'bt_enter':
-        tone('sine', 340, 92, 0.26, 0.28);
+        tone('sine', 340, 88, 0.26, 0.26);
+        tone('triangle', 170, 54, 0.28, 0.14);
         break;
       case 'bt_exit':
         tone('sine', 120, 440, 0.16, 0.2);
+        break;
+      case 'bt_heartbeat':
+        // Subtle low-frequency double-thump heartbeat during bullet time
+        tone('sine', 62, 38, 0.11, 0.13, 0);
+        tone('sine', 54, 34, 0.12, 0.1, 0.14);
         break;
       case 'dodge':
         tone('triangle', 320, 660, 0.1, 0.18);
         break;
       case 'verdict_boom':
-        tone('sawtooth', 160, 42, 0.34, 0.35);
-        tone('triangle', 960, 420, 0.24, 0.24);
+        tone('sawtooth', 160, 42, 0.34, 0.34);
+        tone('triangle', 960, 420, 0.24, 0.22);
+        tone('sine', 85, 32, 0.38, 0.24);
         break;
       case 'boss_warn':
-        tone('sawtooth', 220, 180, 0.32, 0.26);
+        tone('sawtooth', 220, 165, 0.32, 0.22);
+        tone('sine', 110, 68, 0.34, 0.2);
+        break;
+      case 'boss_phase': {
+        const phaseBoost = Math.min(2, (ev.phase ?? 2) * 0.5);
+        tone('sine', 98, 32, 0.45, 0.32);
+        tone('sawtooth', 148 * phaseBoost, 58, 0.38, 0.22);
+        tone('triangle', 640, 290, 0.26, 0.16, 0.04);
+        break;
+      }
+      case 'danger_detonate':
+        tone('sawtooth', 290, 82, 0.16, 0.2);
+        tone('square', 460, 140, 0.1, 0.11);
         break;
       case 'room_clear':
-        tone('triangle', 523, 784, 0.24, 0.22);
+        tone('triangle', 523, 659, 0.18, 0.2);
+        tone('sine', 659, 784, 0.24, 0.18, 0.08);
         break;
       case 'hurt':
         tone('sawtooth', 145, 58, 0.18, 0.28);

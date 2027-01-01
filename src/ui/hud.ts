@@ -1,7 +1,34 @@
 import { formatBigNumber } from '../core/bignum.ts';
 import type { GameEngine } from '../core/engine.ts';
-import type { ArchetypeId, GameMode } from '../core/types.ts';
+import type { ArchetypeId, CardCategory, CardInstance, GameMode } from '../core/types.ts';
 import { ARCHETYPES, ARCHETYPE_LIST, RELIC_MAP, getCardDef } from '../data/index.ts';
+
+export const CARD_CATEGORY_LABELS: Record<CardCategory, string> = {
+  ATTACK_MOD: '弹道改装',
+  DIRECT_STRIKE: '直接打击',
+  STAT_SURVIVE: '属性续航',
+  BUFF_LAW: '律法增益',
+  SUMMON: '召唤协同',
+  GENERATOR: '衍生造牌',
+  TACTICAL: '战术位移',
+  CURSE_DEBUFF: '诅咒减益'
+};
+
+const SPECIAL_RULE_LABELS: Record<string, string> = {
+  AUTO_ON_DRAW: '抽即触发',
+  PASSIVE_IN_HAND: '手持光环',
+  BLOOD_PACT: '血契免能',
+  ECHO_REPEAT: '双重回响',
+  ONLY_IN_BULLET_TIME: '仅限慢放',
+  CHARGE_ON_KILL: '击杀充能'
+};
+
+const LIFECYCLE_LABELS: Record<string, string> = {
+  ANCHORED: '∞ 固定牌',
+  STANDARD: '普通牌',
+  EPHEMERAL: '⏳ 临时牌',
+  SPECIAL: '✦ 特殊牌'
+};
 
 export interface HudCallbacks {
   onStartRun: (mode: GameMode, archetype: ArchetypeId) => void;
@@ -21,7 +48,13 @@ export class GameHud {
   private selectedArchetype: ArchetypeId = 'barrage';
   private lastDeckSig = '';
   private lastMinimapSig = '';
+  private lastStatusSig = '';
   private lastPhase = '';
+  private activeTooltipUid: string | null = null;
+  private isRebuildingCards = false;
+  private cardDock = document.querySelector<HTMLElement>('.card-dock')!;
+  private elArchetypeStrip!: HTMLElement;
+  private elTooltip!: HTMLElement;
 
   private elModeBadge = document.getElementById('hud-mode-badge')!;
   private elArchBadge = document.getElementById('hud-archetype-badge')!;
@@ -58,8 +91,24 @@ export class GameHud {
 
   constructor(callbacks: HudCallbacks) {
     this.callbacks = callbacks;
+    this.mountDynamicHudNodes();
     this.bindStaticEvents();
     this.renderArchetypeSelector();
+  }
+
+  private mountDynamicHudNodes(): void {
+    this.elArchetypeStrip = document.createElement('div');
+    this.elArchetypeStrip.id = 'archetype-status-strip';
+    this.elArchetypeStrip.className = 'archetype-status-strip';
+    this.elArchetypeStrip.setAttribute('aria-label', '流派实时状态');
+    this.cardDock.prepend(this.elArchetypeStrip);
+
+    this.elTooltip = document.createElement('div');
+    this.elTooltip.id = 'card-tooltip';
+    this.elTooltip.className = 'card-tooltip';
+    this.elTooltip.setAttribute('role', 'tooltip');
+    this.elTooltip.hidden = true;
+    this.cardDock.appendChild(this.elTooltip);
   }
 
   private bindStaticEvents(): void {
@@ -237,8 +286,126 @@ export class GameHud {
     this.elSummary.textContent = `${this.elModeBadge.textContent}，${this.elRoomLabel.textContent}，剩余敌人 ${engine.enemies.length}，生命 ${Math.round(p.hp)}。`;
 
     this.syncMinimap(engine);
+    this.syncArchetypeStrip(engine);
     this.syncCards(engine);
     this.syncModals(engine);
+    if (this.isAnyModalOpen() || engine.phase !== 'playing') {
+      this.hideCardTooltip();
+    }
+  }
+
+  private syncArchetypeStrip(engine: GameEngine): void {
+    const p = engine.player;
+    const st = engine.getStats();
+    const arch = ARCHETYPES[p.archetype];
+    const ephCount = engine.deck.hand.filter(
+      (c) => getCardDef(c.defId).lifecycle === 'EPHEMERAL'
+    ).length;
+    const verdictPreview =
+      p.archetype === 'verdict' ? Math.round(engine.estimateVerdictSlashDamage()) : 0;
+
+    const sig = `${p.archetype}|${p.comboCount}|${p.activeMods.length}|${st.bonusProjectiles}|${st.bounceAdd}|${ephCount}|${engine.stats.ephemeralGenerated}|${engine.summons.length}|${st.summonCap}|${p.verdictStacks}|${verdictPreview}`;
+    if (sig === this.lastStatusSig) return;
+    this.lastStatusSig = sig;
+
+    if (p.archetype === 'barrage') {
+      this.elArchetypeStrip.innerHTML = `
+        <span class="strip-title" style="color:${arch.accentColor}">${arch.name} · ${arch.playModeLabel}</span>
+        <span class="strip-metric">连击 <strong>${p.comboCount}</strong></span>
+        <span class="strip-metric">活跃改装 <strong>${p.activeMods.length}</strong></span>
+        <span class="strip-metric">额外弹道 <strong>+${st.bonusProjectiles}</strong> / 弹射 <strong>+${st.bounceAdd}</strong></span>
+      `;
+    } else if (p.archetype === 'cascade') {
+      this.elArchetypeStrip.innerHTML = `
+        <span class="strip-title" style="color:${arch.accentColor}">${arch.name} · ${arch.playModeLabel}</span>
+        <span class="strip-metric">连击 <strong>${p.comboCount}</strong></span>
+        <span class="strip-metric">手中临时牌 <strong>${ephCount}</strong> 张</span>
+        <span class="strip-metric">累计衍生 <strong>${engine.stats.ephemeralGenerated}</strong></span>
+      `;
+    } else if (p.archetype === 'swarm') {
+      const cap = Math.max(1, st.summonCap);
+      const pct = Math.min(100, Math.round((engine.summons.length / cap) * 100));
+      this.elArchetypeStrip.innerHTML = `
+        <span class="strip-title" style="color:${arch.accentColor}">${arch.name} · ${arch.playModeLabel}</span>
+        <span class="strip-metric strip-bar-wrap">
+          召唤上限 <strong>${engine.summons.length}/${cap}</strong>
+          <span class="strip-bar-track" aria-hidden="true"><span class="strip-bar-fill" style="width:${pct}%"></span></span>
+        </span>
+        <span class="strip-metric">连击 <strong>${p.comboCount}</strong></span>
+      `;
+    } else {
+      const readySlash = p.verdictStacks >= 2;
+      this.elArchetypeStrip.innerHTML = `
+        <span class="strip-title" style="color:${arch.accentColor}">${arch.name} · ${arch.playModeLabel}</span>
+        <span class="strip-metric">裁决印 <strong>${p.verdictStacks}</strong> 层</span>
+        <span class="strip-metric${readySlash ? ' strip-highlight' : ''}">
+          拔刀斩预估 <strong>${formatBigNumber(verdictPreview)}</strong>${readySlash ? ' · 退出慢放即斩' : ''}
+        </span>
+        <span class="strip-metric">连击 <strong>${p.comboCount}</strong></span>
+      `;
+    }
+  }
+
+  private showCardTooltip(
+    btn: HTMLButtonElement,
+    card: CardInstance,
+    fromAnchored: boolean,
+    engine: GameEngine
+  ): void {
+    const def = getCardDef(card.defId);
+    const catLabel = CARD_CATEGORY_LABELS[def.category] ?? def.category;
+    const lifeLabel = LIFECYCLE_LABELS[def.lifecycle] ?? def.lifecycle;
+    const costLabel =
+      def.lifecycle === 'SPECIAL' && def.specialRule === 'BLOOD_PACT'
+        ? `消耗 ${def.bloodCost ?? 10} 生命`
+        : `${def.cost} 能量`;
+
+    let statusLine = '';
+    if (fromAnchored) {
+      statusLine =
+        card.cooldownRemaining > 0
+          ? `冷却中 ${card.cooldownRemaining.toFixed(1)}s / ${(def.cooldownSec ?? 3).toFixed(1)}s`
+          : `冷却就绪（CD ${(def.cooldownSec ?? 3).toFixed(1)}s）`;
+    } else if (def.lifecycle === 'STANDARD') {
+      statusLine = `剩余耐久 ${card.remainingUses ?? 0}/${card.maxUses ?? 6} 次`;
+    } else if (def.lifecycle === 'EPHEMERAL') {
+      statusLine = `临时倒计时：剩余 ${card.playsUntilExpire ?? 0} 次出牌后消散`;
+    } else if (def.lifecycle === 'SPECIAL') {
+      const ruleText = SPECIAL_RULE_LABELS[def.specialRule ?? ''] ?? '特殊规则';
+      statusLine =
+        def.specialRule === 'CHARGE_ON_KILL'
+          ? `${ruleText}（${card.killCharge}/${def.killChargeRequired ?? 4} 击杀）`
+          : ruleText;
+    }
+
+    const ready = engine.canPlayCard(card, fromAnchored);
+    this.elTooltip.innerHTML = `
+      <div class="tooltip-head">
+        <strong class="tooltip-title">${def.name}${card.upgradeLevel > 0 ? ` +${card.upgradeLevel}` : ''}</strong>
+        <span class="tooltip-pill">${lifeLabel} · ${catLabel}</span>
+      </div>
+      <div class="tooltip-meta">
+        <span>${costLabel}</span>
+        <span>${statusLine}</span>
+        <span class="${ready ? 'tooltip-ready' : 'tooltip-blocked'}">${ready ? '可打出' : '条件未满'}</span>
+      </div>
+      <p class="tooltip-desc">${def.description}</p>
+    `;
+    this.elTooltip.hidden = false;
+    this.activeTooltipUid = card.uid;
+    btn.setAttribute('aria-describedby', 'card-tooltip');
+
+    const dockRect = this.cardDock.getBoundingClientRect();
+    const btnRect = btn.getBoundingClientRect();
+    const tipWidth = Math.min(340, Math.max(220, this.elTooltip.offsetWidth || 300));
+    const centerX = btnRect.left - dockRect.left + btnRect.width * 0.5;
+    const clampedLeft = Math.max(8, Math.min(dockRect.width - tipWidth - 8, centerX - tipWidth * 0.5));
+    this.elTooltip.style.left = `${Math.round(clampedLeft)}px`;
+  }
+
+  private hideCardTooltip(): void {
+    this.elTooltip.hidden = true;
+    this.activeTooltipUid = null;
   }
 
   private syncMinimap(engine: GameEngine): void {
@@ -291,15 +458,15 @@ export class GameHud {
   }
 
   private syncCards(engine: GameEngine): void {
-    const eFloor = Math.floor(engine.player.energy);
+    const eQuarter = Math.floor(engine.player.energy * 4);
     const sig = [
-      eFloor,
+      eQuarter,
       engine.player.bulletTimeActive ? 1 : 0,
       engine.deck.drawPile.length,
       engine.deck.discardPile.length,
       engine.deck.exhaustCount,
       engine.deck.anchored
-        .map((c) => `${c.uid}:${c.upgradeLevel}:${Math.ceil(c.cooldownRemaining * 4)}`)
+        .map((c) => `${c.uid}:${c.upgradeLevel}:${Math.ceil(c.cooldownRemaining * 5)}`)
         .join(','),
       engine.deck.hand
         .map(
@@ -312,44 +479,95 @@ export class GameHud {
     if (sig === this.lastDeckSig) return;
     this.lastDeckSig = sig;
 
+    const activeEl = document.activeElement as HTMLElement | null;
+    const focusedUid = activeEl?.dataset?.cardUid ?? null;
+    const preservedTooltipUid = this.activeTooltipUid;
+    this.isRebuildingCards = true;
+
     this.elPileCounts.textContent = `抽牌 ${engine.deck.drawPile.length} / 弃牌 ${engine.deck.discardPile.length} / 消耗 ${engine.deck.exhaustCount}`;
+
+    let restoreFocusBtn: HTMLButtonElement | null = null;
+    let activeTooltipCard: { btn: HTMLButtonElement; card: CardInstance; anchored: boolean } | null = null;
+
+    const attachCardInteractions = (
+      btn: HTMLButtonElement,
+      card: CardInstance,
+      fromAnchored: boolean
+    ) => {
+      btn.dataset.cardUid = card.uid;
+      btn.addEventListener('mouseenter', () => {
+        this.showCardTooltip(btn, card, fromAnchored, engine);
+      });
+      btn.addEventListener('mouseleave', () => {
+        if (!this.isRebuildingCards && document.activeElement !== btn) {
+          this.hideCardTooltip();
+        }
+      });
+      btn.addEventListener('focus', () => {
+        this.showCardTooltip(btn, card, fromAnchored, engine);
+      });
+      btn.addEventListener('blur', () => {
+        if (!this.isRebuildingCards) {
+          this.hideCardTooltip();
+        }
+      });
+      btn.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Escape') {
+          this.hideCardTooltip();
+        }
+      });
+      if (focusedUid === card.uid) restoreFocusBtn = btn;
+      if (preservedTooltipUid === card.uid) {
+        activeTooltipCard = { btn, card, anchored: fromAnchored };
+      }
+    };
 
     this.elAnchored.innerHTML = '';
     engine.deck.anchored.forEach((card, idx) => {
       const def = getCardDef(card.defId);
       const key = idx === 0 ? 'Q' : 'E';
       const ready = engine.canPlayCard(card, true);
+      const catLabel = CARD_CATEGORY_LABELS[def.category] ?? def.category;
+      const maxCd = Math.max(0.5, def.cooldownSec ?? 3);
+      const cdPct = card.cooldownRemaining > 0
+        ? Math.max(0, Math.min(100, Math.round((card.cooldownRemaining / maxCd) * 100)))
+        : 0;
+      const progressPct = card.cooldownRemaining > 0
+        ? 100 - cdPct
+        : def.cost > 0
+          ? Math.min(100, Math.round((engine.player.energy / def.cost) * 100))
+          : 100;
+
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = `card-btn lifecycle-${def.lifecycle}`;
+      btn.className = `card-btn lifecycle-${def.lifecycle}${card.cooldownRemaining > 0 ? ' is-cooling' : ''}`;
       if (!ready) btn.setAttribute('aria-disabled', 'true');
       btn.innerHTML = `
+        <span class="card-cd-overlay" style="height:${cdPct}%" aria-hidden="true"></span>
         <div class="card-head"><span class="card-key">[${key}] ∞固定</span><span class="card-cost">${card.cooldownRemaining > 0 ? `${card.cooldownRemaining.toFixed(1)}s` : `${def.cost}费`}</span></div>
         <div class="card-name">${def.name}${card.upgradeLevel > 0 ? `+${card.upgradeLevel}` : ''}</div>
-        <div class="card-meta">${def.category}</div>
+        <div class="card-meta">${catLabel}</div>
+        <div class="card-progress-track" aria-hidden="true"><div class="card-progress-fill${ready ? ' ready' : ''}" style="width:${progressPct}%"></div></div>
       `;
       btn.addEventListener('click', () => {
         if (ready) this.callbacks.onPlayAnchored(idx);
       });
+      attachCardInteractions(btn, card, true);
       this.elAnchored.appendChild(btn);
     });
-
-    const specialLabels: Record<string, string> = {
-      AUTO_ON_DRAW: '抽即触发',
-      PASSIVE_IN_HAND: '手持光环',
-      BLOOD_PACT: '血契免能',
-      ECHO_REPEAT: '双重回响',
-      ONLY_IN_BULLET_TIME: '仅限慢放',
-      CHARGE_ON_KILL: '击杀充能'
-    };
 
     this.elHand.innerHTML = '';
     engine.deck.hand.forEach((card, idx) => {
       const def = getCardDef(card.defId);
       const playable = engine.canPlayCard(card, false);
+      const catLabel = CARD_CATEGORY_LABELS[def.category] ?? def.category;
+      const lowWarn =
+        (def.lifecycle === 'STANDARD' && card.remainingUses === 1) ||
+        (def.lifecycle === 'EPHEMERAL' && card.playsUntilExpire === 1);
+
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = `card-btn lifecycle-${def.lifecycle} rarity-${def.rarity}`;
+      btn.className = `card-btn lifecycle-${def.lifecycle} rarity-${def.rarity}${lowWarn ? ' card-warn-low' : ''}`;
       if (!playable) btn.setAttribute('aria-disabled', 'true');
 
       let tag = '普通';
@@ -365,7 +583,7 @@ export class GameHud {
         if (def.specialRule === 'CHARGE_ON_KILL') {
           badge = `充能 ${card.killCharge}/${def.killChargeRequired ?? 4}`;
         } else {
-          badge = specialLabels[def.specialRule ?? ''] ?? '特殊规则';
+          badge = SPECIAL_RULE_LABELS[def.specialRule ?? ''] ?? '特殊规则';
         }
       }
 
@@ -374,16 +592,39 @@ export class GameHud {
           ? `-${def.bloodCost ?? 10}HP`
           : `${def.cost}费`;
 
+      let progressPct = 100;
+      if (def.lifecycle === 'SPECIAL' && def.specialRule === 'CHARGE_ON_KILL') {
+        const req = Math.max(1, def.killChargeRequired ?? 4);
+        progressPct = Math.min(100, Math.round((card.killCharge / req) * 100));
+      } else if (def.lifecycle === 'SPECIAL' && def.specialRule === 'BLOOD_PACT') {
+        progressPct = engine.player.hp > (def.bloodCost ?? 10) ? 100 : 0;
+      } else if (def.cost > 0) {
+        progressPct = Math.min(100, Math.round((engine.player.energy / def.cost) * 100));
+      }
+
       btn.innerHTML = `
         <div class="card-head"><span class="card-key">[${idx + 1}] ${tag}</span><span class="card-cost">${costText}</span></div>
         <div class="card-name">${def.name}${card.upgradeLevel > 0 ? `+${card.upgradeLevel}` : ''}</div>
-        <div class="card-meta">${badge} · ${def.category}</div>
+        <div class="card-meta">${badge} · ${catLabel}</div>
+        <div class="card-progress-track" aria-hidden="true"><div class="card-progress-fill${playable ? ' ready' : ''}" style="width:${progressPct}%"></div></div>
       `;
       btn.addEventListener('click', () => {
         if (playable) this.callbacks.onPlayHand(idx);
       });
+      attachCardInteractions(btn, card, false);
       this.elHand.appendChild(btn);
     });
+
+    this.isRebuildingCards = false;
+    if (restoreFocusBtn) {
+      (restoreFocusBtn as HTMLButtonElement).focus({ preventScroll: true });
+    }
+    if (activeTooltipCard) {
+      const target = activeTooltipCard as { btn: HTMLButtonElement; card: CardInstance; anchored: boolean };
+      this.showCardTooltip(target.btn, target.card, target.anchored, engine);
+    } else if (preservedTooltipUid) {
+      this.hideCardTooltip();
+    }
   }
 
   private syncModals(engine: GameEngine): void {

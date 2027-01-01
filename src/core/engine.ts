@@ -29,7 +29,7 @@ import {
   generateChapterFloor,
   generateEndlessFloor
 } from './levelGen.ts';
-import { DamageNumberPool, ParticlePool, ProjectilePool } from './pool.ts';
+import { DamageNumberPool, DangerZonePool, ParticlePool, ProjectilePool } from './pool.ts';
 import { SeededRng } from './rng.ts';
 import type {
   ArchetypeId,
@@ -67,6 +67,7 @@ export class GameEngine {
   public projectiles: ProjectilePool;
   public particles: ParticlePool;
   public damageNumbers: DamageNumberPool;
+  public dangerZones: DangerZonePool;
   public bursts: ActiveVisualBurst[] = [];
   public audioQueue: AudioEvent[] = [];
 
@@ -110,6 +111,7 @@ export class GameEngine {
   private currentSpeedScale = 1;
   private currentAffixes: EnemyEntity['affixes'] = [];
   private bulletTimeWasActive = false;
+  private btHeartbeatTimer = 0;
 
   constructor(seed = 20270101) {
     this.rng = new SeededRng(seed);
@@ -117,6 +119,7 @@ export class GameEngine {
     this.projectiles = new ProjectilePool(950);
     this.particles = new ParticlePool(600);
     this.damageNumbers = new DamageNumberPool(220);
+    this.dangerZones = new DangerZonePool(48);
     this.startRun('campaign', 'barrage', seed);
     this.phase = 'menu';
   }
@@ -149,6 +152,7 @@ export class GameEngine {
     this.projectiles.condensedMerges = 0;
     this.particles.reset();
     this.damageNumbers.reset();
+    this.dangerZones.reset();
     this.bursts = [];
     this.audioQueue = [];
     this.enemies = [];
@@ -159,6 +163,7 @@ export class GameEngine {
     this.shakeIntensity = 0;
     this.timeScale = 1;
     this.bulletTimeWasActive = false;
+    this.btHeartbeatTimer = 0;
     this.mode = mode;
     this.stats = this.createEmptyStats();
 
@@ -350,6 +355,7 @@ export class GameEngine {
     this.currentRoom = room;
     room.visited = true;
     this.projectiles.reset();
+    this.dangerZones.reset();
     this.enemies = [];
     this.summons = [];
     this.bursts = [];
@@ -401,7 +407,20 @@ export class GameEngine {
         );
       }
       if (room.type === 'boss') {
-        this.pushAudio({ type: 'boss_warn' });
+        const boss = this.enemies.find((e) => e.role === 'boss');
+        this.pushAudio({ type: 'boss_warn', phase: 1 });
+        if (boss) {
+          this.showBanner(`警告 · ${boss.name} 降临！`, 2.0);
+          this.bursts.push({
+            x: boss.x,
+            y: boss.y,
+            radius: 240,
+            color: '#fb923c',
+            age: 0,
+            maxAge: 0.5,
+            kind: 'ring'
+          });
+        }
       }
     } else if (room.type === 'treasure' && !room.treasureOpened) {
       room.treasureOpened = true;
@@ -909,14 +928,19 @@ export class GameEngine {
     }
   }
 
-  public dischargeVerdictSlash(basePower = 1.75, radius = 260): void {
+  public estimateVerdictSlashDamage(basePower = 1.85): number {
     const st = this.getStats();
     const stacks = Math.max(1, this.player.verdictStacks);
     const stackMult = 1 + stacks * (this.player.verdictMult + st.verdictMultBonus) * 0.72;
-    const dmg = safeMul(
+    return safeMul(
       safeMul(safeMul(this.player.baseDamage * basePower, stackMult), st.damageMul),
       st.critMul
     );
+  }
+
+  public dischargeVerdictSlash(basePower = 1.75, radius = 260): void {
+    const stacks = Math.max(1, this.player.verdictStacks);
+    const dmg = this.estimateVerdictSlashDamage(basePower);
     const angle = Math.atan2(
       this.player.aimY - this.player.y,
       this.player.aimX - this.player.x
@@ -1002,7 +1026,7 @@ export class GameEngine {
     this.stats.condensedMerges = this.projectiles.condensedMerges;
 
     if (source === 'player') {
-      this.pushAudio({ type: 'shoot' });
+      this.pushAudio({ type: 'shoot', archetype: this.player.archetype });
     }
     this.bus.emit('onAttack', {
       damage: safeMul(this.player.baseDamage * spec.damageMul, st.damageMul),
@@ -1054,6 +1078,11 @@ export class GameEngine {
     if (wantsBt) {
       this.timeScale = 0.2;
       this.player.bulletTime = Math.max(0, this.player.bulletTime - 28 * st.btDrainMul * dt);
+      this.btHeartbeatTimer -= dt;
+      if (this.btHeartbeatTimer <= 0) {
+        this.btHeartbeatTimer = 0.55;
+        this.pushAudio({ type: 'bt_heartbeat' });
+      }
       if (this.player.playMode === 'CHARGE_VERDICT') {
         // Slowly accumulate charge in bullet time
         if (this.rng.next() < dt * 1.8) {
@@ -1062,6 +1091,7 @@ export class GameEngine {
       }
     } else {
       this.timeScale = 1.0;
+      this.btHeartbeatTimer = 0;
       this.player.bulletTime = Math.min(
         this.getMaxBulletTime(),
         this.player.bulletTime + 11 * st.btGainMul * dt
@@ -1105,6 +1135,7 @@ export class GameEngine {
     this.updatePlayerMovement(playerDt, st.moveSpeedMul);
     this.updatePlayerCombat(dt, st);
     this.updateHazards(worldDt);
+    this.updateDangerZones(worldDt);
     this.updateSummons(worldDt, st);
     this.updateEnemies(worldDt, dt);
     this.updateProjectiles(worldDt);
@@ -1438,11 +1469,7 @@ export class GameEngine {
         const targetPhase = hpRatio < 0.35 ? 3 : hpRatio < 0.7 ? 2 : 1;
         if (targetPhase > e.phase) {
           e.phase = targetPhase;
-          this.pushAudio({ type: 'boss_warn' });
-          this.addShake(8);
-          if (e.pattern === 'boss_fate') {
-            this.showBanner(`既定命运 · 阶段 ${e.phase}：律法改写！`, 1.8);
-          }
+          this.triggerBossPhaseTransition(e, toPlayerAngle);
         }
         if (e.pattern === 'boss_arbiter') {
           e.shieldAngle = toPlayerAngle;
@@ -1597,11 +1624,48 @@ export class GameEngine {
         for (let k = -1; k <= 1; k++) {
           shoot(angle + k * 0.2, spd * 1.15, 7);
         }
+        if (e.phase >= 2 && this.dangerZones.activeItems.length < 4 && Math.floor(e.phaseTimer) % 2 === 0) {
+          this.dangerZones.spawn({
+            shape: 'line',
+            x: e.x,
+            y: e.y,
+            angle,
+            length: 480,
+            width: 30,
+            radius: 0,
+            arcAngle: 0,
+            warnDuration: 0.72,
+            activeDuration: 0.14,
+            damage: Math.max(8, Math.round(e.projectileDamage * 1.1)),
+            color: '#fb923c'
+          });
+        }
         break;
       }
       case 'boss_architect': {
         for (let i = 0; i < 6 + e.phase * 2; i++) {
           shoot((Math.PI * 2 * i) / (6 + e.phase * 2) + e.phaseTimer * 1.2, spd, 7);
+        }
+        if (e.phase >= 2 && this.dangerZones.activeItems.length < 4 && Math.floor(e.phaseTimer) % 2 === 0) {
+          const target = clampToArena(
+            this.player.x + Math.cos(angle + 0.4) * 55,
+            this.player.y + Math.sin(angle + 0.4) * 55,
+            72
+          );
+          this.dangerZones.spawn({
+            shape: 'circle',
+            x: target.x,
+            y: target.y,
+            angle: 0,
+            length: 0,
+            width: 0,
+            radius: 74,
+            arcAngle: 0,
+            warnDuration: 0.75,
+            activeDuration: 0.14,
+            damage: Math.max(8, Math.round(e.projectileDamage * 1.1)),
+            color: '#fb923c'
+          });
         }
         if (this.enemies.length < 6) {
           this.enemies.push(
@@ -1626,6 +1690,22 @@ export class GameEngine {
           const offset = (i - (count - 1) / 2) * 0.18;
           shoot(angle + offset, spd * 1.1, 7);
         }
+        if (e.phase >= 2 && this.dangerZones.activeItems.length < 4 && Math.floor(e.phaseTimer) % 2 === 0) {
+          this.dangerZones.spawn({
+            shape: 'cone',
+            x: e.x,
+            y: e.y,
+            angle,
+            length: 250,
+            width: 0,
+            radius: 250,
+            arcAngle: 0.36,
+            warnDuration: 0.7,
+            activeDuration: 0.14,
+            damage: Math.max(8, Math.round(e.projectileDamage * 1.1)),
+            color: '#f43f5e'
+          });
+        }
         break;
       }
       case 'boss_fate': {
@@ -1636,9 +1716,289 @@ export class GameEngine {
         for (let k = -2; k <= 2; k++) {
           shoot(angle + k * 0.16, spd * 1.25, 8);
         }
+        if (e.phase >= 2 && this.dangerZones.activeItems.length < 5 && Math.floor(e.phaseTimer) % 2 === 0) {
+          this.dangerZones.spawn({
+            shape: 'line',
+            x: e.x,
+            y: e.y,
+            angle,
+            length: 520,
+            width: 34,
+            radius: 0,
+            arcAngle: 0,
+            warnDuration: 0.68,
+            activeDuration: 0.14,
+            damage: Math.max(9, Math.round(e.projectileDamage * 1.15)),
+            color: '#f43f5e'
+          });
+        }
         break;
       }
     }
+  }
+
+  private triggerBossPhaseTransition(e: EnemyEntity, toPlayerAngle: number): void {
+    // 1. Clear nearby enemy projectiles around the boss with a radial shockwave
+    const clearRadius = 180;
+    for (let pi = this.projectiles.activeItems.length - 1; pi >= 0; pi--) {
+      const p = this.projectiles.activeItems[pi];
+      if (!p.active || p.friendly) continue;
+      if (Math.hypot(p.x - e.x, p.y - e.y) <= clearRadius) {
+        this.projectiles.release(p);
+      }
+    }
+
+    // 2. Shockwave visual burst, shake, and layered boss_phase audio
+    this.bursts.push({
+      x: e.x,
+      y: e.y,
+      radius: 260 + e.phase * 35,
+      color: e.phase >= 3 ? '#f43f5e' : '#fb923c',
+      age: 0,
+      maxAge: 0.52,
+      kind: 'ring'
+    });
+    this.spawnExplosionParticles(e.x, e.y, 20, e.phase >= 3 ? '#f43f5e' : '#fb923c');
+    this.pushAudio({ type: 'boss_phase', phase: e.phase, intensity: e.phase });
+    this.addShake(10);
+
+    // 3. Boss-specific phase banner and choreographed ground danger zones
+    const zoneDmg = Math.max(10, Math.round(e.projectileDamage * 1.35));
+    if (e.pattern === 'boss_arbiter') {
+      this.showBanner(`秩序仲裁者 · 阶段 ${e.phase}：律令清场冲击！`, 2.0);
+      const lineOffsets = e.phase >= 3 ? [-0.26, 0, 0.26] : [-0.18, 0.18];
+      for (const off of lineOffsets) {
+        this.dangerZones.spawn({
+          shape: 'line',
+          x: e.x,
+          y: e.y,
+          angle: toPlayerAngle + off,
+          length: 520,
+          width: 34,
+          radius: 0,
+          arcAngle: 0,
+          warnDuration: 0.64,
+          activeDuration: 0.14,
+          damage: zoneDmg,
+          color: '#fb923c'
+        });
+      }
+      this.dangerZones.spawn({
+        shape: 'cone',
+        x: e.x,
+        y: e.y,
+        angle: toPlayerAngle,
+        length: 240,
+        width: 0,
+        radius: 240,
+        arcAngle: 0.44,
+        warnDuration: 0.68,
+        activeDuration: 0.14,
+        damage: zoneDmg,
+        color: '#f43f5e'
+      });
+    } else if (e.pattern === 'boss_architect') {
+      this.showBanner(`发条构筑师 · 阶段 ${e.phase}：机械矩阵重构！`, 2.0);
+      const count = e.phase >= 3 ? 3 : 2;
+      for (let i = 0; i < count; i++) {
+        const a = toPlayerAngle + (i - (count - 1) / 2) * 0.85;
+        const pos = clampToArena(
+          this.player.x + Math.cos(a) * 85,
+          this.player.y + Math.sin(a) * 85,
+          86
+        );
+        this.dangerZones.spawn({
+          shape: 'circle',
+          x: pos.x,
+          y: pos.y,
+          angle: 0,
+          length: 0,
+          width: 0,
+          radius: 86,
+          arcAngle: 0,
+          warnDuration: 0.66,
+          activeDuration: 0.14,
+          damage: zoneDmg,
+          color: '#fb923c'
+        });
+      }
+      this.dangerZones.spawn({
+        shape: 'line',
+        x: e.x,
+        y: e.y,
+        angle: toPlayerAngle,
+        length: 480,
+        width: 32,
+        radius: 0,
+        arcAngle: 0,
+        warnDuration: 0.62,
+        activeDuration: 0.14,
+        damage: zoneDmg,
+        color: '#f43f5e'
+      });
+    } else if (e.pattern === 'boss_paradox') {
+      this.showBanner(`双生悖论 · 阶段 ${e.phase}：虚空镜像交错！`, 2.0);
+      const crossOffsets = e.phase >= 3 ? [-0.45, 0, 0.45] : [-0.35, 0.35];
+      for (const off of crossOffsets) {
+        this.dangerZones.spawn({
+          shape: 'line',
+          x: e.x,
+          y: e.y,
+          angle: toPlayerAngle + off,
+          length: 520,
+          width: 32,
+          radius: 0,
+          arcAngle: 0,
+          warnDuration: 0.64,
+          activeDuration: 0.14,
+          damage: zoneDmg,
+          color: '#f43f5e'
+        });
+      }
+      this.dangerZones.spawn({
+        shape: 'cone',
+        x: e.x,
+        y: e.y,
+        angle: toPlayerAngle,
+        length: 265,
+        width: 0,
+        radius: 265,
+        arcAngle: 0.4,
+        warnDuration: 0.68,
+        activeDuration: 0.14,
+        damage: zoneDmg,
+        color: '#fb923c'
+      });
+    } else {
+      this.showBanner(`既定命运 · 阶段 ${e.phase}：终焉律法改写！`, 2.1);
+      const cPos = clampToArena(this.player.x, this.player.y, 92);
+      this.dangerZones.spawn({
+        shape: 'circle',
+        x: cPos.x,
+        y: cPos.y,
+        angle: 0,
+        length: 0,
+        width: 0,
+        radius: 92,
+        arcAngle: 0,
+        warnDuration: 0.66,
+        activeDuration: 0.14,
+        damage: zoneDmg,
+        color: '#f43f5e'
+      });
+      const beams = e.phase >= 3 ? 4 : 2;
+      for (let i = 0; i < beams; i++) {
+        this.dangerZones.spawn({
+          shape: 'line',
+          x: e.x,
+          y: e.y,
+          angle: toPlayerAngle + (Math.PI * i) / beams,
+          length: 540,
+          width: 34,
+          radius: 0,
+          arcAngle: 0,
+          warnDuration: 0.62,
+          activeDuration: 0.14,
+          damage: zoneDmg,
+          color: '#fb923c'
+        });
+      }
+      this.dangerZones.spawn({
+        shape: 'cone',
+        x: e.x,
+        y: e.y,
+        angle: toPlayerAngle,
+        length: 275,
+        width: 0,
+        radius: 275,
+        arcAngle: 0.46,
+        warnDuration: 0.7,
+        activeDuration: 0.14,
+        damage: zoneDmg,
+        color: '#f43f5e'
+      });
+    }
+  }
+
+  private updateDangerZones(dt: number): void {
+    for (let i = this.dangerZones.activeItems.length - 1; i >= 0; i--) {
+      const z = this.dangerZones.activeItems[i];
+      if (!z || !z.active) continue;
+      z.age += dt;
+
+      if (!z.triggered && z.age >= z.warnDuration) {
+        z.triggered = true;
+        this.pushAudio({ type: 'danger_detonate' });
+        if (this.isPointInDangerZone(this.player.x, this.player.y, this.player.radius, z)) {
+          this.damagePlayer(z.damage);
+        }
+        if (z.shape === 'circle') {
+          this.bursts.push({
+            x: z.x,
+            y: z.y,
+            radius: z.radius,
+            color: z.color,
+            age: 0,
+            maxAge: 0.25,
+            kind: 'ring'
+          });
+          this.spawnExplosionParticles(z.x, z.y, 10, z.color);
+        } else if (z.shape === 'line') {
+          const mx = z.x + Math.cos(z.angle) * (z.length * 0.5);
+          const my = z.y + Math.sin(z.angle) * (z.length * 0.5);
+          this.spawnExplosionParticles(mx, my, 8, z.color);
+        } else if (z.shape === 'cone') {
+          const mx = z.x + Math.cos(z.angle) * (z.radius * 0.65);
+          const my = z.y + Math.sin(z.angle) * (z.radius * 0.65);
+          this.spawnExplosionParticles(mx, my, 10, z.color);
+        }
+      }
+
+      if (z.age >= z.warnDuration + z.activeDuration) {
+        this.dangerZones.release(z);
+      }
+    }
+  }
+
+  private isPointInDangerZone(
+    px: number,
+    py: number,
+    pr: number,
+    z: {
+      shape: 'line' | 'circle' | 'cone';
+      x: number;
+      y: number;
+      angle: number;
+      length: number;
+      width: number;
+      radius: number;
+      arcAngle: number;
+    }
+  ): boolean {
+    if (z.shape === 'circle') {
+      return Math.hypot(px - z.x, py - z.y) <= z.radius + pr * 0.6;
+    }
+    if (z.shape === 'line') {
+      const cos = Math.cos(z.angle);
+      const sin = Math.sin(z.angle);
+      const dx = px - z.x;
+      const dy = py - z.y;
+      const proj = dx * cos + dy * sin;
+      if (proj < -pr || proj > z.length + pr) return false;
+      const perp = Math.abs(-dx * sin + dy * cos);
+      return perp <= z.width * 0.5 + pr * 0.6;
+    }
+    // cone
+    const dx = px - z.x;
+    const dy = py - z.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist > z.radius + pr * 0.5) return false;
+    if (dist <= pr) return true;
+    const pointAngle = Math.atan2(dy, dx);
+    const diff = Math.abs(
+      Math.atan2(Math.sin(pointAngle - z.angle), Math.cos(pointAngle - z.angle))
+    );
+    return diff <= z.arcAngle;
   }
 
   private updateProjectiles(dt: number): void {
@@ -2000,6 +2360,7 @@ export class GameEngine {
 
   private onCurrentRoomCleared(): void {
     this.currentRoom.cleared = true;
+    this.dangerZones.reset();
     this.stats.roomsCleared += 1;
     this.pushAudio({ type: 'room_clear' });
     this.bus.emit('onRoomClear', {
