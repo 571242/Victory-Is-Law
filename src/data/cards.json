@@ -1538,5 +1538,185 @@
       "addBuffLaw": { "durationSec": 6.0, "damageMul": 1.35, "critChanceAdd": 0.25, "lifesteal": 0.08 },
       "drawCards": 2
     }
+  },
+  {
+    "id": "spec_shatter_verdict_seal",
+    "name": "碎裂裁决封印",
+    "nameEn": "Shatter Verdict Seal",
+    "lifecycle": "SPECIAL",
+    "specialRule": "SHATTER_ON_DEPLETE",
+    "maxUses": 4,
+    "category": "DIRECT_STRIKE",
+    "archetype": "verdict",
+    "rarity": "rare",
+    "cost": 1,
+    "spriteId": "card_shatter_verdict_seal",
+    "description": "【特殊·耗尽碎裂】有限 4 次耐久：射出 2 枚裁决光束并叠 +2 裁决印；耐久归零碎裂时自动引爆终焉射线并额外叠 +2 裁决印！",
+    "tags": ["special", "shatter", "verdict"],
+    "overlimitScalable": true,
+    "effects": {
+      "fireProjectile": {
+        "count": 2,
+        "damageMul": 1.55,
+        "speed": 740,
+        "spreadDeg": 14,
+        "radius": 6,
+        "pierce": 1,
+        "spriteId": "proj_verdict"
+      },
+      "verdictCharge": { "stacks": 2, "multPerStack": 0.3 }
+    },
+    "onDepleteEffects": {
+      "directStrike": { "kind": "execute_beam", "damageMul": 3.8, "radius": 400, "targets": 3 },
+      "verdictCharge": { "stacks": 2, "multPerStack": 0.35 }
+    }
+  },
+  {
+    "id": "spec_shatter_hex_vial",
+    "name": "蚀律碎瓶",
+    "nameEn": "Shatter Hex Vial",
+    "lifecycle": "SPECIAL",
+    "specialRule": "SHATTER_ON_DEPLETE",
+    "maxUses": 3,
+    "category": "CURSE_DEBUFF",
+    "archetype": "universal",
+    "rarity": "rare",
+    "cost": 1,
+    "spriteId": "card_shatter_hex_vial",
+    "description": "【特殊·耗尽碎裂】有限 3 次耐久：施加 260 范围易伤 ×1.28 与灼烧；耐久归零碎裂时炸裂 8 枚蚀律新星弹并施加 420 范围强易伤！",
+    "tags": ["special", "shatter", "debuff"],
+    "overlimitScalable": true,
+    "effects": {
+      "debuffEnemies": { "radius": 260, "vulnerableMul": 1.28, "burnDps": 18, "durationSec": 5.0 },
+      "fireProjectile": {
+        "count": 3,
+        "damageMul": 0.9,
+        "speed": 640,
+        "spreadDeg": 24,
+        "radius": 5.5,
+        "spriteId": "proj_hex_shard"
+      }
+    },
+    "onDepleteEffects": {
+      "debuffEnemies": { "radius": 420, "vulnerableMul": 1.45, "slowMul": 0.65, "burnDps": 28, "durationSec": 6.5 },
+      "fireProjectile": {
+        "count": 8,
+        "damageMul": 1.25,
+        "speed": 680,
+        "spreadDeg": 360,
+        "radius": 6.5,
+        "pierce": 1,
+        "spriteId": "proj_shatter_nova"
+      }
+    }
+  },
+  {
+    "id": "temp_expire_echo_pulse",
+    "name": "余响脉冲（临时）",
+    "nameEn": "Echo Pulse (Ephemeral)",
+    "lifecycle": "EPHEMERAL",
+    "specialRule": "TRIGGER_ON_EXPIRE",
+    "expireInPlays": 2,
+    "category": "DIRECT_STRIKE",
+    "archetype": "cascade",
+    "rarity": "rare",
+    "cost": 0,
+    "spriteId": "card_expire_echo_pulse",
+    "description": "【临时·消散触发】0 费主动打出射出 2 枚裂片弹；若 2 次出牌后未打出而消散，自动释放 3 目标连锁雷击并返还 +0.8 能量！",
+    "tags": ["ephemeral", "expire_trigger", "cascade"],
+    "overlimitScalable": true,
+    "effects": {
+      "fireProjectile": {
+        "count": 2,
+        "damageMul": 1.05,
+        "speed": 720,
+        "spreadDeg": 16,
+        "radius": 5,
+        "homing": 5,
+        "spriteId": "proj_shard"
+      }
+    },
+    "onExpireEffects": {
+      "directStrike": { "kind": "chain_lightning", "damageMul": 1.9, "radius": 340, "targets": 3 },
+      "gainEnergy": 0.8
+    }
+  },
+  {
+    "id": "spec_expire_aegis_ward",
+    "name": "时效圣盾契约",
+    "nameEn": "Expiring Aegis Ward",
+    "lifecycle": "SPECIAL",
+    "specialRule": "TRIGGER_ON_EXPIRE",
+    "expireInPlays": 2,
+    "category": "STAT_SURVIVE",
+    "archetype": "universal",
+    "rarity": "rare",
+    "cost": 1,
+    "spriteId": "card_expire_aegis_ward",
+    "description": "【特殊·消散触发】主动打出获 22 护盾与 +10 子弹时间；若在手牌滞留 2 次出牌后倒计时归零，自动转入弃牌堆并触发应急 16 护盾与 +6 生命回复！",
+    "tags": ["special", "expire_trigger", "survive"],
+    "overlimitScalable": false,
+    "effects": {
+      "statSurvive": { "shield": 22 },
+      "gainBulletTime": 10
+    },
+    "onExpireEffects": {
+      "statSurvive": { "shield": 16, "heal": 6 }
+    }
+  },
+  {
+    "id": "spec_shield_break_verdict",
+    "name": "破盾裁决反制",
+    "nameEn": "Shield-Break Verdict Counter",
+    "lifecycle": "SPECIAL",
+    "specialRule": "AUTO_ON_SHIELD_BREAK",
+    "category": "STAT_SURVIVE",
+    "archetype": "verdict",
+    "rarity": "epic",
+    "cost": 1,
+    "spriteId": "card_shield_break_verdict",
+    "description": "【特殊·破盾自动反制】护盾破碎瞬间自动免费释放！回复 36 护盾与 +8 生命、叠加 +3 层裁决印、清除 280 范围敌弹并射出 4 枚碎裂新星反击弹。",
+    "tags": ["special", "shield_break", "verdict", "survive"],
+    "overlimitScalable": true,
+    "effects": {
+      "statSurvive": { "shield": 36, "heal": 8 },
+      "verdictCharge": { "stacks": 3, "multPerStack": 0.3 },
+      "tactical": { "kind": "clear_bullets", "radius": 280, "power": 1 },
+      "fireProjectile": {
+        "count": 4,
+        "damageMul": 1.3,
+        "speed": 700,
+        "spreadDeg": 360,
+        "radius": 6,
+        "homing": 6,
+        "spriteId": "proj_shatter_nova"
+      }
+    }
+  },
+  {
+    "id": "spec_curse_mirror_echo",
+    "name": "蚀影律令复刻",
+    "nameEn": "Hex Mirror Echo",
+    "lifecycle": "SPECIAL",
+    "specialRule": "COPY_LAST_PLAYED",
+    "category": "CURSE_DEBUFF",
+    "archetype": "universal",
+    "rarity": "epic",
+    "cost": 1,
+    "spriteId": "card_curse_mirror_echo",
+    "description": "【特殊·复刻上一张】对 300 范围敌人施加易伤 ×1.30 与减速，同时完整复刻上一张打出的非复刻牌效果！",
+    "tags": ["special", "copy", "debuff"],
+    "overlimitScalable": true,
+    "effects": {
+      "debuffEnemies": { "radius": 300, "vulnerableMul": 1.3, "slowMul": 0.72, "durationSec": 5.0 },
+      "fireProjectile": {
+        "count": 2,
+        "damageMul": 0.95,
+        "speed": 680,
+        "spreadDeg": 18,
+        "radius": 5.5,
+        "spriteId": "proj_hex_shard"
+      }
+    }
   }
 ]

@@ -92,6 +92,10 @@ export class GameEventBus {
     }
   }
 
+  listenerCount(event: GameEventName): number {
+    return this.listeners.get(event)?.size ?? 0;
+  }
+
   clear(): void {
     this.listeners.clear();
     this.depth = 0;

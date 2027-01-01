@@ -26,6 +26,9 @@ export type SpecialCardRule =
   | 'ONLY_IN_BULLET_TIME'
   | 'CHARGE_ON_KILL'
   | 'SHIELD_BREAK_AUTO'
+  | 'AUTO_ON_SHIELD_BREAK'
+  | 'SHATTER_ON_DEPLETE'
+  | 'TRIGGER_ON_EXPIRE'
   | 'COPY_LAST_PLAYED'
   | 'STREAK_FREE';
 
@@ -208,6 +211,10 @@ export interface CardDef {
   description: string;
   tags: string[];
   effects: CardEffectBundle;
+  /** Optional reactive effect bundle fired when SHATTER_ON_DEPLETE card depletes its final use. */
+  onDepleteEffects?: CardEffectBundle;
+  /** Optional fallback effect bundle fired when TRIGGER_ON_EXPIRE card expires via play countdown. */
+  onExpireEffects?: CardEffectBundle;
   overlimitScalable?: boolean;
 }
 
@@ -350,6 +357,7 @@ export interface RelicTriggerSpec {
   id: string;
   event: GameEventName;
   cooldownSec?: number;
+  maxPerRoom?: number;
   chance?: number;
   filter?: RelicTriggerFilter;
   effect: RelicTriggerEffect;
@@ -361,6 +369,8 @@ export interface RelicDef {
   nameEn: string;
   spriteId: string;
   archetype: ArchetypeId | 'universal';
+  /** Optional cross-archetype pair list enabling hybrid reward offers to all listed archetypes. */
+  hybridArchetypes?: ArchetypeId[];
   overlimit: boolean;
   description: string;
   stats: {

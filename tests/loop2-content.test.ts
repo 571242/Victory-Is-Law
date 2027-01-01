@@ -9,8 +9,8 @@ import { RenderRegistry } from '../src/render/renderRegistry.ts';
 
 describe('Victory Is Law — Loop 2 Content & Trigger Runtime', () => {
   it('reaches 80 valid cards with >=15 Verdict cards, all 4 lifecycles, all 8 categories, and full RenderRegistry coverage', () => {
-    expect(CARDS.length).toBe(80);
-    expect(new Set(CARDS.map((c) => c.id)).size).toBe(80);
+    expect(CARDS.length).toBeGreaterThanOrEqual(80);
+    expect(new Set(CARDS.map((c) => c.id)).size).toBe(CARDS.length);
 
     const verdictCards = CARDS.filter((c) => c.archetype === 'verdict');
     expect(verdictCards.length).toBeGreaterThanOrEqual(15);
@@ -39,8 +39,8 @@ describe('Victory Is Law — Loop 2 Content & Trigger Runtime', () => {
   });
 
   it('reaches 32 valid relics with >=14 event-driven hybrid relics and valid trigger schemas', () => {
-    expect(RELICS.length).toBe(32);
-    expect(new Set(RELICS.map((r) => r.id)).size).toBe(32);
+    expect(RELICS.length).toBeGreaterThanOrEqual(32);
+    expect(new Set(RELICS.map((r) => r.id)).size).toBe(RELICS.length);
 
     const triggeredRelics = RELICS.filter((r) => r.triggers && r.triggers.length > 0);
     expect(triggeredRelics.length).toBeGreaterThanOrEqual(14);

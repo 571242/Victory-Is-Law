@@ -368,6 +368,8 @@ export class RenderRegistry {
     registerPlayerProj('proj_nova', '#fbbf24', '#f59e0b');
     registerPlayerProj('proj_summon', '#fcd34d', '#f59e0b');
     registerPlayerProj('proj_verdict', '#e879f9', '#c084fc');
+    registerPlayerProj('proj_shatter_nova', '#f472b6', '#ec4899');
+    registerPlayerProj('proj_hex_shard', '#a78bfa', '#8b5cf6');
 
     this.registerVector('proj_verdict_arc', (ctx, p) => {
       ctx.translate(p.x, p.y);
