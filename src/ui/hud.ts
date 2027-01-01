@@ -20,7 +20,10 @@ const SPECIAL_RULE_LABELS: Record<string, string> = {
   BLOOD_PACT: '血契免能',
   ECHO_REPEAT: '双重回响',
   ONLY_IN_BULLET_TIME: '仅限慢放',
-  CHARGE_ON_KILL: '击杀充能'
+  CHARGE_ON_KILL: '击杀充能',
+  SHIELD_BREAK_AUTO: '破盾瞬发',
+  COPY_LAST_PLAYED: '镜像复刻',
+  STREAK_FREE: '连杀免耗'
 };
 
 const LIFECYCLE_LABELS: Record<string, string> = {
@@ -319,7 +322,10 @@ export class GameHud {
       treasure: '宝箱遗物房',
       shop: '商店/熔炉房',
       elite: '精英房',
-      boss: '章末 BOSS 房'
+      boss: '章末 BOSS 房',
+      gauntlet: '双精英车轮战房',
+      forge_altar: '卡牌锻造祭坛',
+      law_switch: '动态法则切换房'
     };
     this.elRoomLabel.textContent = roomNames[engine.currentRoom.type] ?? engine.currentRoom.type;
     const condensed = engine.projectiles.getCondensedCount();
@@ -481,6 +487,15 @@ export class GameHud {
           } else if (r.type === 'treasure') {
             div.classList.add('treasure');
             div.textContent = '★';
+          } else if (r.type === 'gauntlet') {
+            div.classList.add('gauntlet');
+            div.textContent = 'G';
+          } else if (r.type === 'forge_altar') {
+            div.classList.add('forge');
+            div.textContent = '⚒';
+          } else if (r.type === 'law_switch') {
+            div.classList.add('law');
+            div.textContent = '⚖';
           } else if (r.type === 'elite') {
             div.textContent = 'E';
           } else if (r.cleared) {
@@ -492,12 +507,16 @@ export class GameHud {
     }
 
     this.elRelicStrip.innerHTML = '';
-    for (const r of engine.player.relics.slice(0, 6)) {
+    for (const r of engine.player.relics.slice(0, 8)) {
       const def = RELIC_MAP.get(r.id);
       if (!def) continue;
       const chip = document.createElement('span');
-      chip.className = 'relic-chip';
+      const isHybrid = Boolean(def.triggers && def.triggers.length > 0);
+      chip.className = isHybrid ? 'relic-chip hybrid' : 'relic-chip';
       chip.textContent = r.stacks > 1 ? `${def.name}×${r.stacks}` : def.name;
+      const tooltip = `${def.name} (${def.nameEn})\n${def.description}${isHybrid ? '\n[事件驱动杂交遗物]' : ''}`;
+      chip.title = tooltip;
+      chip.setAttribute('aria-label', tooltip);
       this.elRelicStrip.appendChild(chip);
     }
   }

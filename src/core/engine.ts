@@ -20,12 +20,13 @@ import {
   pointToSegmentDistance,
   selectSwarmTarget
 } from './archetypeMechanics.ts';
-import { formatBigNumber, getDamageTier, safeMul, safeNum } from './bignum.ts';
+import { formatBigNumber, getDamageTier, safeAdd, safeMul, safeNum } from './bignum.ts';
 import {
   addCardToDeck,
   chargeKillSpecialCards,
   createInitialDeck,
   drawCards,
+  findShieldBreakAutoCards,
   generateEphemeralCard,
   purgeEphemeralOnRoomExit,
   rechargeStandardCardUses,
@@ -53,22 +54,54 @@ import { SeededRng } from './rng.ts';
 import type {
   ArchetypeId,
   AudioEvent,
+  BattlefieldLawSpec,
+  CardDef,
+  CardEffectBundle,
   CardInstance,
   ChapterDef,
   DeckState,
   EnemyEntity,
   EngineSnapshot,
+  GameEventName,
   GameMode,
   GamePhase,
   HazardEntity,
   InputState,
   PlayerState,
+  RelicTriggerEffect,
+  RelicTriggerFilter,
   RewardOption,
   RoomNode,
   RunStats,
   SummonEntity,
   SwarmLaserLink
 } from './types.ts';
+
+export const BATTLEFIELD_LAW_PRESETS: readonly BattlefieldLawSpec[] = [
+  {
+    id: 'law_overclock',
+    name: '超频弹幕律',
+    description: '【双刃律令】暴击率 +14%，但全场（含敌方）弹幕速度 ×1.28。',
+    critBonus: 0.14,
+    projectileSpeedMul: 1.28
+  },
+  {
+    id: 'law_cascade',
+    name: '无限衍生律',
+    description: '【双刃律令】造牌 +1、子弹时间获取 ×1.15，但全场弹幕速度 ×1.22。',
+    cardGenBonus: 1,
+    btGainMul: 1.15,
+    projectileSpeedMul: 1.22
+  },
+  {
+    id: 'law_execution',
+    name: '终焉裁决律',
+    description: '【双刃律令】全伤害 ×1.12、裁决倍率 +0.18，但全场弹幕速度 ×1.26。',
+    damageMul: 1.12,
+    verdictMultBonus: 0.18,
+    projectileSpeedMul: 1.26
+  }
+];
 
 export interface ActiveVisualBurst {
   x: number;
@@ -136,6 +169,13 @@ export class GameEngine {
   private currentSpeedScale = 1;
   private currentAffixes: EnemyEntity['affixes'] = [];
   private bulletTimeWasActive = false;
+  private relicTriggerCooldowns = new Map<string, number>();
+  private relicTriggerDepth = 0;
+  private readonly maxRelicTriggerDepth = 4;
+  public relicTriggersFired = 0;
+  public lastPlayedCardDefId: string | null = null;
+  private resolvingShieldBreakAuto = false;
+  public activeBattlefieldLaw: BattlefieldLawSpec | null = null;
   private btHeartbeatTimer = 0;
   private readonly statsScratch: ComputedPlayerStats = {
     damageMul: 1,
@@ -213,6 +253,12 @@ export class GameEngine {
     this.shakeIntensity = 0;
     this.timeScale = 1;
     this.bulletTimeWasActive = false;
+    this.relicTriggerCooldowns.clear();
+    this.relicTriggerDepth = 0;
+    this.relicTriggersFired = 0;
+    this.lastPlayedCardDefId = null;
+    this.resolvingShieldBreakAuto = false;
+    this.activeBattlefieldLaw = null;
     this.btHeartbeatTimer = 0;
     this.mode = mode;
     this.stats = this.createEmptyStats();
@@ -375,6 +421,207 @@ export class GameEngine {
         this.player.verdictStacks = Math.min(20, this.player.verdictStacks + 1);
       }
     });
+
+    this.registerRelicTriggerDispatcher();
+  }
+
+  private registerRelicTriggerDispatcher(): void {
+    const events: GameEventName[] = [
+      'onAttack',
+      'onProjectileHit',
+      'onKill',
+      'onCardPlay',
+      'onCardGenerated',
+      'onCardExhausted',
+      'onCardExpired',
+      'onCardDepleted',
+      'onSummonSpawn',
+      'onDodge',
+      'onBulletTimeEnter',
+      'onRoomClear'
+    ];
+    for (const ev of events) {
+      this.bus.on(ev, (payload) => {
+        this.dispatchRelicTriggers(ev, payload as Record<string, unknown>);
+      });
+    }
+  }
+
+  private matchesRelicFilter(
+    filter: RelicTriggerFilter | undefined,
+    payload: Record<string, unknown>
+  ): boolean {
+    if (!filter) return true;
+    if (filter.source !== undefined && payload.source !== filter.source) return false;
+    if (filter.lifecycle !== undefined && payload.lifecycle !== filter.lifecycle) return false;
+    if (filter.category !== undefined && payload.category !== filter.category) return false;
+    if (filter.isCrit !== undefined && payload.isCrit !== filter.isCrit) return false;
+    if (filter.isBoss !== undefined && payload.isBoss !== filter.isBoss) return false;
+    if (filter.roomType !== undefined && payload.roomType !== filter.roomType) return false;
+    return true;
+  }
+
+  private dispatchRelicTriggers<K extends GameEventName>(
+    event: K,
+    payload: Record<string, unknown>
+  ): void {
+    if (this.relicTriggerDepth >= this.maxRelicTriggerDepth) return;
+    if (!this.player || this.player.relics.length === 0) return;
+
+    this.relicTriggerDepth += 1;
+    try {
+      for (const owned of this.player.relics) {
+        const def = RELIC_MAP.get(owned.id);
+        if (!def?.triggers || def.triggers.length === 0) continue;
+        for (const trig of def.triggers) {
+          if (trig.event !== event) continue;
+          const cdKey = `${def.id}:${trig.id}`;
+          if ((this.relicTriggerCooldowns.get(cdKey) ?? 0) > 0) continue;
+          if (!this.matchesRelicFilter(trig.filter, payload)) continue;
+          if (trig.chance !== undefined) {
+            const effectiveChance = Math.min(1, trig.chance + (owned.stacks - 1) * 0.1);
+            if (this.rng.next() >= effectiveChance) continue;
+          }
+          if (trig.cooldownSec && trig.cooldownSec > 0) {
+            this.relicTriggerCooldowns.set(cdKey, trig.cooldownSec);
+          }
+          this.relicTriggersFired += 1;
+          this.applyRelicTriggerEffect(def.id, trig.effect, owned.stacks);
+        }
+      }
+    } finally {
+      this.relicTriggerDepth -= 1;
+    }
+  }
+
+  private applyRelicTriggerEffect(
+    relicId: string,
+    effect: RelicTriggerEffect,
+    stacks: number
+  ): void {
+    const stackScale = Math.max(1, stacks);
+    const st = this.getStats();
+
+    if (effect.generateCard) {
+      const count = Math.min(4, effect.generateCard.count);
+      const created = generateEphemeralCard(
+        this.deck,
+        effect.generateCard.cardId,
+        count,
+        this.bus,
+        relicId
+      );
+      this.stats.ephemeralGenerated += created.length;
+      if (created.length > 0) {
+        this.pushAudio({ type: 'card_gen', combo: this.player.comboCount });
+      }
+    }
+
+    if (effect.gainVerdictStacks) {
+      const add = Math.min(10, Math.round(safeMul(effect.gainVerdictStacks, stackScale)));
+      this.player.verdictStacks = Math.min(35, this.player.verdictStacks + add);
+    }
+
+    if (effect.gainEnergy) {
+      const add = safeMul(effect.gainEnergy, Math.min(3, stackScale));
+      this.player.energy = Math.min(
+        this.player.maxEnergy + 3,
+        safeAdd(this.player.energy, add)
+      );
+    }
+
+    if (effect.gainBulletTime) {
+      const add = safeMul(effect.gainBulletTime, st.btGainMul);
+      this.player.bulletTime = Math.min(
+        this.getMaxBulletTime(),
+        safeAdd(this.player.bulletTime, add)
+      );
+    }
+
+    if (effect.gainShield) {
+      const add = Math.round(safeMul(effect.gainShield, Math.min(4, stackScale)));
+      this.player.shield = Math.min(
+        this.player.maxHp * 1.5,
+        safeAdd(this.player.shield, add)
+      );
+    }
+
+    if (effect.heal) {
+      const add = Math.round(safeMul(effect.heal, Math.min(4, stackScale)));
+      this.player.hp = Math.min(this.player.maxHp, safeAdd(this.player.hp, add));
+    }
+
+    if (effect.baseDamageAdd) {
+      const add = safeMul(effect.baseDamageAdd, Math.min(4, stackScale));
+      this.player.baseDamage = safeAdd(this.player.baseDamage, add);
+    }
+
+    if (effect.drawCards) {
+      this.drawAndTriggerAutoCards(Math.min(3, effect.drawCards));
+    }
+
+    if (effect.rechargeStandardUses) {
+      rechargeStandardCardUses(this.deck, Math.min(4, effect.rechargeStandardUses));
+    }
+
+    if (effect.fireHomingBolt && this.enemies.length > 0) {
+      const target = this.findNearestEnemy(this.player.x, this.player.y);
+      if (target) {
+        const count = Math.min(8, effect.fireHomingBolt.count);
+        const baseAngle = Math.atan2(target.y - this.player.y, target.x - this.player.x);
+        const dmg = safeMul(
+          safeMul(this.player.baseDamage, effect.fireHomingBolt.damageMul),
+          safeMul(st.damageMul, Math.min(4, stackScale))
+        );
+        for (let i = 0; i < count; i++) {
+          const offset = count === 1 ? 0 : (i / (count - 1) - 0.5) * 0.48;
+          const a = baseAngle + offset;
+          this.projectiles.spawn({
+            friendly: true,
+            x: this.player.x,
+            y: this.player.y,
+            vx: Math.cos(a) * 720,
+            vy: Math.sin(a) * 720,
+            radius: 5.5,
+            damage: dmg,
+            isCrit: this.rng.next() < st.critChance,
+            pierceLeft: 1,
+            bouncesLeft: 1,
+            splitCount: 0,
+            homing: 7.5,
+            age: 0,
+            maxAge: 2.0,
+            spriteId: effect.fireHomingBolt.spriteId ?? 'proj_shard'
+          });
+        }
+      }
+    }
+
+    if (effect.spawnSummon) {
+      const sp = effect.spawnSummon;
+      const count = Math.min(3, sp.count);
+      for (let i = 0; i < count; i++) {
+        this.spawnSummonUnit(sp, 1 + (stackScale - 1) * 0.25, i, count);
+      }
+    }
+
+    if (effect.addAttackMod) {
+      this.player.activeMods.push({
+        spec: { ...effect.addAttackMod },
+        remaining: effect.addAttackMod.durationSec
+      });
+    }
+
+    if (effect.addBuffLaw) {
+      this.player.activeBuffs.push({
+        spec: { ...effect.addBuffLaw },
+        remaining: effect.addBuffLaw.durationSec
+      });
+    }
+
+    if (effect.directStrike && this.enemies.length > 0) {
+      this.resolveDirectStrike(effect.directStrike, 1 + (stackScale - 1) * 0.25);
+    }
   }
 
   public getMaxBulletTime(): number {
@@ -387,13 +634,17 @@ export class GameEngine {
   }
 
   public getStats(): ComputedPlayerStats {
-    const law = this.chapter.lawMod;
+    const chLaw = this.chapter.lawMod;
+    const swLaw = this.activeBattlefieldLaw;
     return computePlayerStats(
       this.player,
       this.deck?.hand ?? EMPTY_HAND,
-      law?.critBonus ?? 0,
-      law?.cardGenBonus ?? 0,
-      this.statsScratch
+      (chLaw?.critBonus ?? 0) + (swLaw?.critBonus ?? 0),
+      (chLaw?.cardGenBonus ?? 0) + (swLaw?.cardGenBonus ?? 0),
+      this.statsScratch,
+      swLaw?.damageMul ?? 1,
+      swLaw?.verdictMultBonus ?? 0,
+      swLaw?.btGainMul ?? 1
     );
   }
 
@@ -402,9 +653,10 @@ export class GameEngine {
     this.chapter = gen.chapter;
     this.chapterIndex = index;
     this.rooms = gen.rooms;
-    this.currentHpScale = Math.pow(2.25, index - 1);
-    this.currentDamageScale = 1 + (index - 1) * 0.72;
-    this.currentSpeedScale = 1 + (index - 1) * 0.16;
+    this.activeBattlefieldLaw = null;
+    this.currentHpScale = Math.pow(2.62, index - 1);
+    this.currentDamageScale = 1 + (index - 1) * 0.96;
+    this.currentSpeedScale = 1 + (index - 1) * 0.18;
     this.currentAffixes = [];
     this.enterRoom(gen.startId, null);
     this.showBanner(`${this.chapter.name} · ${this.chapter.subtitle}`, 2.6);
@@ -464,46 +716,28 @@ export class GameEngine {
     }
 
     if (!room.cleared && room.enemyWaveIds.length > 0) {
-      const count = room.enemyWaveIds.length;
-      for (let i = 0; i < count; i++) {
-        const defId = room.enemyWaveIds[i];
-        const isBoss = defId.startsWith('boss_');
-        const angle = (Math.PI * 2 * i) / Math.max(1, count);
-        const dist = isBoss ? 0 : 180 + (i % 2) * 75;
-        let sx = isBoss ? ARENA_W * 0.5 : ARENA_W * 0.5 + Math.cos(angle) * dist;
-        let sy = isBoss ? ARENA_H * 0.3 : ARENA_H * 0.38 + Math.sin(angle) * dist * 0.6;
-        // Ensure spawn isn't right on top of player
-        if (Math.hypot(sx - this.player.x, sy - this.player.y) < 170) {
-          sx = ARENA_W - this.player.x;
-          sy = ARENA_H - this.player.y;
-        }
-        this.enemies.push(
-          spawnEnemyEntity(
-            defId,
-            sx,
-            sy,
-            this.currentHpScale,
-            this.currentDamageScale,
-            this.currentSpeedScale,
-            this.currentAffixes,
-            this.rng
-          )
-        );
-      }
-      if (room.type === 'boss') {
-        const boss = this.enemies.find((e) => e.role === 'boss');
+      if (room.type === 'gauntlet') {
+        room.gauntletWave = 1;
+        this.spawnEnemyWave(room.enemyWaveIds);
         this.pushAudio({ type: 'boss_warn', phase: 1 });
-        if (boss) {
-          this.showBanner(`警告 · ${boss.name} 降临！`, 2.0);
-          this.bursts.push({
-            x: boss.x,
-            y: boss.y,
-            radius: 240,
-            color: '#fb923c',
-            age: 0,
-            maxAge: 0.5,
-            kind: 'ring'
-          });
+        this.showBanner('双精英车轮战 · 第一波！', 2.0);
+      } else {
+        this.spawnEnemyWave(room.enemyWaveIds);
+        if (room.type === 'boss') {
+          const boss = this.enemies.find((e) => e.role === 'boss');
+          this.pushAudio({ type: 'boss_warn', phase: 1 });
+          if (boss) {
+            this.showBanner(`警告 · ${boss.name} 降临！`, 2.0);
+            this.bursts.push({
+              x: boss.x,
+              y: boss.y,
+              radius: 240,
+              color: '#fb923c',
+              age: 0,
+              maxAge: 0.5,
+              kind: 'ring'
+            });
+          }
         }
       }
     } else if (room.type === 'treasure' && !room.treasureOpened) {
@@ -511,6 +745,41 @@ export class GameEngine {
       this.openRewardChoice('relic');
     } else if (room.type === 'shop') {
       this.prepareShopInventory();
+    } else if (room.type === 'forge_altar' && !room.specialResolved) {
+      room.specialResolved = true;
+      this.openForgeAltarChoice();
+    } else if (room.type === 'law_switch' && !room.specialResolved) {
+      room.specialResolved = true;
+      this.openLawSwitchChoice();
+    }
+  }
+
+  private spawnEnemyWave(waveIds: string[]): void {
+    const count = waveIds.length;
+    for (let i = 0; i < count; i++) {
+      const defId = waveIds[i];
+      const isBoss = defId.startsWith('boss_');
+      const angle = (Math.PI * 2 * i) / Math.max(1, count);
+      const dist = isBoss ? 0 : 180 + (i % 2) * 75;
+      let sx = isBoss ? ARENA_W * 0.5 : ARENA_W * 0.5 + Math.cos(angle) * dist;
+      let sy = isBoss ? ARENA_H * 0.3 : ARENA_H * 0.38 + Math.sin(angle) * dist * 0.6;
+      // Ensure spawn isn't right on top of player
+      if (Math.hypot(sx - this.player.x, sy - this.player.y) < 170) {
+        sx = ARENA_W - this.player.x;
+        sy = ARENA_H - this.player.y;
+      }
+      this.enemies.push(
+        spawnEnemyEntity(
+          defId,
+          sx,
+          sy,
+          this.currentHpScale,
+          this.currentDamageScale,
+          this.currentSpeedScale,
+          this.currentAffixes,
+          this.rng
+        )
+      );
     }
   }
 
@@ -562,6 +831,11 @@ export class GameEngine {
       if (def.specialRule === 'CHARGE_ON_KILL') {
         return card.killCharge >= (def.killChargeRequired ?? 4);
       }
+      if (def.specialRule === 'STREAK_FREE') {
+        if (this.player.comboCount >= (def.streakRequired ?? 3)) {
+          return true;
+        }
+      }
     }
     return this.player.energy >= def.cost;
   }
@@ -588,6 +862,12 @@ export class GameEngine {
       if (def.lifecycle === 'SPECIAL' && def.specialRule === 'BLOOD_PACT') {
         const hpCost = def.bloodCost ?? 10;
         this.player.hp = Math.max(1, this.player.hp - hpCost);
+      } else if (
+        def.lifecycle === 'SPECIAL' &&
+        def.specialRule === 'STREAK_FREE' &&
+        this.player.comboCount >= (def.streakRequired ?? 3)
+      ) {
+        // Free play when kill streak threshold is met
       } else {
         this.player.energy = Math.max(0, this.player.energy - def.cost);
       }
@@ -600,6 +880,59 @@ export class GameEngine {
       def.lifecycle === 'SPECIAL' && def.specialRule === 'ECHO_REPEAT' ? 2 : 1;
 
     for (let rep = 0; rep < repeatCount; rep++) {
+      this.applyCardEffectBundle(card, def, fx, st, levelScale, false);
+    }
+
+    if (
+      def.lifecycle === 'SPECIAL' &&
+      def.specialRule === 'COPY_LAST_PLAYED' &&
+      this.lastPlayedCardDefId
+    ) {
+      const copiedDef = getCardDef(this.lastPlayedCardDefId);
+      this.applyCardEffectBundle(card, copiedDef, copiedDef.effects, st, levelScale, true);
+    }
+
+    if (def.specialRule !== 'COPY_LAST_PLAYED') {
+      this.lastPlayedCardDefId = card.defId;
+    }
+
+    resolveCardPostPlay(this.deck, card, fromAnchored, this.bus);
+    this.stats.cardsPlayed += 1;
+    this.pushAudio({ type: 'card_play', combo: this.player.comboCount });
+
+    // Cascade archetype: INSTANT_CHAIN auto-dumps 0-cost ephemeral cards when chain buff active
+    if (
+      (this.player.archetype === 'cascade' || st.autoChainNext) &&
+      def.lifecycle !== 'EPHEMERAL' &&
+      !fromAnchored &&
+      !bypassChecks
+    ) {
+      const maxChain = 1 + st.chainTriggerBonus + (st.autoChainNext ? 1 : 0);
+      let chained = 0;
+      while (chained < maxChain) {
+        const epIdx = this.deck.hand.findIndex(
+          (c) =>
+            getCardDef(c.defId).lifecycle === 'EPHEMERAL' &&
+            getCardDef(c.defId).cost === 0 &&
+            !c.isInterference
+        );
+        if (epIdx < 0) break;
+        this.executeCard(this.deck.hand[epIdx], false);
+        chained++;
+      }
+    }
+
+    return true;
+  }
+
+  private applyCardEffectBundle(
+    card: CardInstance,
+    def: CardDef,
+    fx: CardEffectBundle,
+    st: ReturnType<GameEngine['getStats']>,
+    levelScale: number,
+    skipSelfDamage: boolean
+  ): void {
       if (fx.fireProjectile) {
         const bonus = def.overlimitScalable ? st.bonusProjectiles : 0;
         const totalCount = Math.min(
@@ -630,7 +963,7 @@ export class GameEngine {
       if (fx.statSurvive) {
         const ss = fx.statSurvive;
         if (ss.baseDamageAdd) {
-          this.player.baseDamage += ss.baseDamageAdd;
+          this.player.baseDamage = safeAdd(this.player.baseDamage, ss.baseDamageAdd);
         }
         if (ss.maxHpAdd) {
           this.player.maxHp += ss.maxHpAdd;
@@ -764,38 +1097,9 @@ export class GameEngine {
       if (fx.tactical) {
         this.resolveTacticalEffect(fx.tactical, levelScale);
       }
-      if (fx.selfDamage && fx.selfDamage > 0) {
+      if (!skipSelfDamage && fx.selfDamage && fx.selfDamage > 0) {
         this.damagePlayer(fx.selfDamage, true);
       }
-    }
-
-    resolveCardPostPlay(this.deck, card, fromAnchored, this.bus);
-    this.stats.cardsPlayed += 1;
-    this.pushAudio({ type: 'card_play', combo: this.player.comboCount });
-
-    // Cascade archetype: INSTANT_CHAIN auto-dumps 0-cost ephemeral cards when chain buff active
-    if (
-      (this.player.archetype === 'cascade' || st.autoChainNext) &&
-      def.lifecycle !== 'EPHEMERAL' &&
-      !fromAnchored &&
-      !bypassChecks
-    ) {
-      const maxChain = 1 + st.chainTriggerBonus + (st.autoChainNext ? 1 : 0);
-      let chained = 0;
-      while (chained < maxChain) {
-        const epIdx = this.deck.hand.findIndex(
-          (c) =>
-            getCardDef(c.defId).lifecycle === 'EPHEMERAL' &&
-            getCardDef(c.defId).cost === 0 &&
-            !c.isInterference
-        );
-        if (epIdx < 0) break;
-        this.executeCard(this.deck.hand[epIdx], false);
-        chained++;
-      }
-    }
-
-    return true;
   }
 
   private resolveDirectStrike(
@@ -1073,7 +1377,9 @@ export class GameEngine {
     source: 'player' | 'summon'
   ): void {
     const st = this.getStats();
-    const lawSpeedMul = this.chapter.lawMod?.projectileSpeedMul ?? 1;
+    const lawSpeedMul =
+      (this.chapter.lawMod?.projectileSpeedMul ?? 1) *
+      (this.activeBattlefieldLaw?.projectileSpeedMul ?? 1);
     const baseAngle = Math.atan2(ty - oy, tx - ox);
     const count = Math.max(1, spec.count);
     const spreadRad = ((spec.spreadDeg || 0) * Math.PI) / 180;
@@ -1227,6 +1533,13 @@ export class GameEngine {
     if (this.verdictSlashCooldown > 0) {
       this.verdictSlashCooldown = Math.max(0, this.verdictSlashCooldown - dt);
     }
+    if (this.relicTriggerCooldowns.size > 0) {
+      for (const [key, rem] of this.relicTriggerCooldowns) {
+        const next = rem - dt;
+        if (next <= 0) this.relicTriggerCooldowns.delete(key);
+        else this.relicTriggerCooldowns.set(key, next);
+      }
+    }
 
     if (wantsBt) {
       this.timeScale = 0.2;
@@ -1304,7 +1617,18 @@ export class GameEngine {
 
     // Room clear & door checks (never walk through doors on the frame a reward/victory modal opens)
     if (!this.currentRoom.cleared && this.enemies.length === 0) {
-      this.onCurrentRoomCleared();
+      if (
+        this.currentRoom.type === 'gauntlet' &&
+        (this.currentRoom.gauntletWave ?? 1) === 1 &&
+        (this.currentRoom.gauntletSecondWaveIds?.length ?? 0) > 0
+      ) {
+        this.currentRoom.gauntletWave = 2;
+        this.spawnEnemyWave(this.currentRoom.gauntletSecondWaveIds!);
+        this.pushAudio({ type: 'boss_warn' });
+        this.showBanner('双精英车轮战 · 第二波来袭！', 2.0);
+      } else {
+        this.onCurrentRoomCleared();
+      }
     } else if (this.currentRoom.cleared && this.phase === 'playing') {
       this.checkDoorTransition();
     }
@@ -1605,6 +1929,11 @@ export class GameEngine {
       radius: cfg.kamikazeBlastRadius,
       damage: dmg
     });
+    this.bus.emit('onAttack', {
+      damage: dmg,
+      projectileCount: 1,
+      source: 'summon'
+    });
 
     if (chainDepth < cfg.kamikazeMaxChainDepth) {
       const neighbors = findChainKamikazeTargets(
@@ -1736,7 +2065,9 @@ export class GameEngine {
   }
 
   private updateEnemies(worldDt: number, rawDt: number): void {
-    const lawSpeedMul = this.chapter.lawMod?.projectileSpeedMul ?? 1;
+    const lawSpeedMul =
+      (this.chapter.lawMod?.projectileSpeedMul ?? 1) *
+      (this.activeBattlefieldLaw?.projectileSpeedMul ?? 1);
 
     for (let i = this.enemies.length - 1; i >= 0; i--) {
       const e = this.enemies[i];
@@ -2701,6 +3032,7 @@ export class GameEngine {
   public damagePlayer(rawAmount: number, ignoreInvuln = false): void {
     if (!ignoreInvuln && this.player.invulnTimer > 0) return;
     let dmg = Math.max(1, Math.round(safeNum(rawAmount, 1)));
+    const prevShield = this.player.shield;
     if (this.player.shield > 0) {
       const absorbed = Math.min(this.player.shield, dmg);
       this.player.shield -= absorbed;
@@ -2717,6 +3049,22 @@ export class GameEngine {
     }
     if (this.player.hp <= 0) {
       this.phase = 'gameover';
+      return;
+    }
+    if (prevShield > 0 && this.player.shield <= 0 && !this.resolvingShieldBreakAuto) {
+      const autoCards = findShieldBreakAutoCards(this.deck);
+      if (autoCards.length > 0) {
+        this.resolvingShieldBreakAuto = true;
+        try {
+          for (const c of autoCards) {
+            if (this.deck.hand.includes(c)) {
+              this.executeCard(c, false, true);
+            }
+          }
+        } finally {
+          this.resolvingShieldBreakAuto = false;
+        }
+      }
     }
   }
 
@@ -2747,6 +3095,9 @@ export class GameEngine {
         return;
       }
       this.openRewardChoice('relic');
+    } else if (this.currentRoom.type === 'gauntlet') {
+      this.player.gold += 18;
+      this.openRewardChoice('gauntlet');
     } else if (
       this.currentRoom.type === 'combat' ||
       this.currentRoom.type === 'hazard' ||
@@ -2756,7 +3107,53 @@ export class GameEngine {
     }
   }
 
-  public openRewardChoice(kind: 'card' | 'relic' | 'overlimit'): void {
+  public openForgeAltarChoice(): void {
+    this.rewards = [
+      {
+        id: 'forge_upgrade',
+        kind: 'forge_upgrade',
+        title: '锻造祭坛 · 血淬强化',
+        subtitle: '付出 10 HP，随机 1 张牌等级 +1（耐久 +2）',
+        description: '以 10 点生命为代价永久强化 1 张卡牌威力 +28% 与耐久上限 +2。',
+        rarity: 'rare',
+        refId: 'forge_upgrade'
+      },
+      {
+        id: 'forge_transform',
+        kind: 'forge_transform',
+        title: '锻造祭坛 · 法则重铸',
+        subtitle: '付出 8 HP，转化 1 张普通牌为本流派高稀有度牌',
+        description: '以 8 点生命为代价将 1 张普通牌重铸为稀有/史诗/法则牌。',
+        rarity: 'epic',
+        refId: 'forge_transform'
+      },
+      {
+        id: 'forge_recharge',
+        kind: 'forge_recharge',
+        title: '锻造祭坛 · 核心充能',
+        subtitle: '无代价 · 全牌库普通牌耐久 +3，基础攻击 +1',
+        description: '稳健选择：修复全牌组有限次卡牌耐久 +3，永久基础攻击 +1。',
+        rarity: 'common',
+        refId: 'forge_recharge'
+      }
+    ];
+    this.phase = 'reward';
+  }
+
+  public openLawSwitchChoice(): void {
+    this.rewards = BATTLEFIELD_LAW_PRESETS.map((law) => ({
+      id: `law_${law.id}`,
+      kind: 'law_switch',
+      title: `法则切换 · ${law.name}`,
+      subtitle: '改写当前战局全局律令',
+      description: law.description,
+      rarity: 'law',
+      refId: law.id
+    }));
+    this.phase = 'reward';
+  }
+
+  public openRewardChoice(kind: 'card' | 'relic' | 'overlimit' | 'gauntlet'): void {
     const options: RewardOption[] = [];
     if (kind === 'card') {
       const candidates = CARDS.filter(
@@ -2794,12 +3191,40 @@ export class GameEngine {
           id: `rw_${r.id}`,
           kind: 'relic',
           title: r.name,
-          subtitle: '核心遗物',
+          subtitle: r.triggers && r.triggers.length > 0 ? '跨流派杂交遗物' : '核心遗物',
           description: r.description,
           rarity: 'epic',
           refId: r.id
         });
       }
+    } else if (kind === 'gauntlet') {
+      const relicCandidates = RELICS.filter(
+        (r) =>
+          !r.overlimit &&
+          (r.archetype === this.player.archetype || r.archetype === 'universal')
+      );
+      const copy = [...relicCandidates];
+      this.rng.shuffle(copy);
+      for (const r of copy.slice(0, 2)) {
+        options.push({
+          id: `rw_gauntlet_${r.id}`,
+          kind: 'relic',
+          title: r.name,
+          subtitle: r.triggers && r.triggers.length > 0 ? '车轮战高阶 · 杂交遗物' : '车轮战高阶 · 核心遗物',
+          description: r.description,
+          rarity: 'law',
+          refId: r.id
+        });
+      }
+      options.push({
+        id: 'rw_gauntlet_upgrade',
+        kind: 'upgrade',
+        title: '车轮战超限锻造',
+        subtitle: '全牌库随机 2 张牌叠加超限层数',
+        description: '永久提升 2 张卡牌的超限倍率与额外投射物/召唤加成。',
+        rarity: 'law',
+        refId: 'overlimit_upgrade'
+      });
     } else {
       const candidates = RELICS.filter((r) => r.overlimit);
       const copy = [...candidates];
@@ -2841,6 +3266,24 @@ export class GameEngine {
       this.grantRelic(choice.refId);
     } else if (choice.kind === 'upgrade') {
       upgradeRandomCards(this.deck, 2, this.rng, true);
+    } else if (choice.kind === 'forge_upgrade') {
+      this.player.hp = Math.max(1, this.player.hp - 10);
+      upgradeRandomCards(this.deck, 1, this.rng, false);
+      this.showBanner('锻造祭坛：-10 HP，1 张卡牌永久强化！', 2.0);
+    } else if (choice.kind === 'forge_transform') {
+      this.player.hp = Math.max(1, this.player.hp - 8);
+      this.transformOneCardAtForge();
+    } else if (choice.kind === 'forge_recharge') {
+      rechargeStandardCardUses(this.deck, 3);
+      this.player.baseDamage = safeAdd(this.player.baseDamage, 1);
+      this.showBanner('锻造祭坛：全牌库耐久 +3，基础攻击 +1！', 2.0);
+    } else if (choice.kind === 'law_switch') {
+      const law =
+        BATTLEFIELD_LAW_PRESETS.find((l) => l.id === choice.refId) ??
+        BATTLEFIELD_LAW_PRESETS[0];
+      this.activeBattlefieldLaw = law;
+      this.currentRoom.lawLabel = law.name;
+      this.showBanner(`战场律令已切换：${law.name}`, 2.2);
     }
 
     this.rewards = [];
@@ -2867,6 +3310,36 @@ export class GameEngine {
     } else if (this.currentRoom.type === 'boss' && this.chapterIndex < CHAPTERS.length) {
       this.loadChapter(this.chapterIndex + 1);
     }
+  }
+
+  private transformOneCardAtForge(): void {
+    const highTierPool = CARDS.filter(
+      (c) =>
+        (c.lifecycle === 'STANDARD' || c.lifecycle === 'SPECIAL') &&
+        (c.rarity === 'rare' || c.rarity === 'epic' || c.rarity === 'law') &&
+        (c.archetype === this.player.archetype || c.archetype === 'universal')
+    );
+    if (highTierPool.length === 0) return;
+    const replacementDef = this.rng.pick(highTierPool);
+    const mutablePool = [...this.deck.hand, ...this.deck.drawPile, ...this.deck.discardPile].filter(
+      (c) => getCardDef(c.defId).lifecycle === 'STANDARD'
+    );
+    if (mutablePool.length > 0) {
+      const target = this.rng.pick(mutablePool);
+      target.defId = replacementDef.id;
+      if (replacementDef.lifecycle === 'STANDARD') {
+        target.maxUses = replacementDef.maxUses ?? 6;
+        target.remainingUses = target.maxUses;
+      } else {
+        target.maxUses = replacementDef.maxUses ?? null;
+        target.remainingUses = replacementDef.maxUses ?? null;
+      }
+      target.playsUntilExpire = null;
+      target.killCharge = 0;
+    } else {
+      addCardToDeck(this.deck, replacementDef.id);
+    }
+    this.showBanner(`锻造祭坛：-8 HP，重铸为【${replacementDef.name}】！`, 2.0);
   }
 
   public grantRelic(relicId: string): void {

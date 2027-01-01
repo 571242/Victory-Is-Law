@@ -238,6 +238,13 @@ export function chargeKillSpecialCards(deck: DeckState, amount = 1): void {
   }
 }
 
+export function findShieldBreakAutoCards(deck: DeckState): CardInstance[] {
+  return deck.hand.filter((c) => {
+    const def = getCardDef(c.defId);
+    return def.lifecycle === 'SPECIAL' && def.specialRule === 'SHIELD_BREAK_AUTO';
+  });
+}
+
 export function rechargeStandardCardUses(deck: DeckState, amount: number): number {
   let recharged = 0;
   const all = [...deck.hand, ...deck.drawPile, ...deck.discardPile];

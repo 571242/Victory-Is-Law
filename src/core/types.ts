@@ -24,7 +24,10 @@ export type SpecialCardRule =
   | 'BLOOD_PACT'
   | 'ECHO_REPEAT'
   | 'ONLY_IN_BULLET_TIME'
-  | 'CHARGE_ON_KILL';
+  | 'CHARGE_ON_KILL'
+  | 'SHIELD_BREAK_AUTO'
+  | 'COPY_LAST_PLAYED'
+  | 'STREAK_FREE';
 
 export type CardRarity = 'common' | 'rare' | 'epic' | 'law' | 'curse';
 
@@ -199,6 +202,7 @@ export interface CardDef {
   specialRule?: SpecialCardRule;
   bloodCost?: number;
   killChargeRequired?: number;
+  streakRequired?: number;
   passiveAura?: PassiveHandAuraSpec;
   spriteId: string;
   description: string;
@@ -277,7 +281,22 @@ export type HazardType =
   | 'explosive_barrel'
   | 'refract_portal'
   | 'sacrifice_altar'
-  | 'law_zone';
+  | 'law_zone'
+  | 'gauntlet_sigil'
+  | 'forge_altar_prop'
+  | 'law_switch_prop';
+
+export interface BattlefieldLawSpec {
+  id: string;
+  name: string;
+  description: string;
+  cardGenBonus?: number;
+  projectileSpeedMul?: number;
+  critBonus?: number;
+  damageMul?: number;
+  verdictMultBonus?: number;
+  btGainMul?: number;
+}
 
 export interface ChapterDef {
   index: number;
@@ -299,6 +318,41 @@ export interface ChapterDef {
     projectileSpeedMul?: number;
     critBonus?: number;
   };
+}
+
+export interface RelicTriggerFilter {
+  source?: 'player' | 'summon';
+  lifecycle?: CardLifecycle;
+  category?: CardCategory;
+  isCrit?: boolean;
+  isBoss?: boolean;
+  roomType?: RoomType;
+}
+
+export interface RelicTriggerEffect {
+  generateCard?: { cardId: string; count: number };
+  gainVerdictStacks?: number;
+  gainEnergy?: number;
+  gainBulletTime?: number;
+  gainShield?: number;
+  heal?: number;
+  baseDamageAdd?: number;
+  drawCards?: number;
+  rechargeStandardUses?: number;
+  fireHomingBolt?: { count: number; damageMul: number; spriteId?: string };
+  spawnSummon?: SummonEffectSpec;
+  addAttackMod?: AttackModEffectSpec;
+  addBuffLaw?: BuffLawEffectSpec;
+  directStrike?: DirectStrikeEffectSpec;
+}
+
+export interface RelicTriggerSpec {
+  id: string;
+  event: GameEventName;
+  cooldownSec?: number;
+  chance?: number;
+  filter?: RelicTriggerFilter;
+  effect: RelicTriggerEffect;
 }
 
 export interface RelicDef {
@@ -327,6 +381,7 @@ export interface RelicDef {
     verdictMultBonus?: number;
     energyRegenMul?: number;
   };
+  triggers?: RelicTriggerSpec[];
 }
 
 export type RoomType =
@@ -336,7 +391,10 @@ export type RoomType =
   | 'treasure'
   | 'shop'
   | 'elite'
-  | 'boss';
+  | 'boss'
+  | 'gauntlet'
+  | 'forge_altar'
+  | 'law_switch';
 
 export interface HazardEntity {
   id: string;
@@ -367,6 +425,9 @@ export interface RoomNode {
   doors: Array<'N' | 'S' | 'E' | 'W'>;
   hazards: HazardEntity[];
   enemyWaveIds: string[];
+  gauntletWave?: number;
+  gauntletSecondWaveIds?: string[];
+  specialResolved?: boolean;
   lawLabel?: string;
   treasureOpened?: boolean;
 }
@@ -515,7 +576,17 @@ export interface DangerZone {
 
 export interface RewardOption {
   id: string;
-  kind: 'card' | 'relic' | 'overlimit' | 'upgrade' | 'heal' | 'recharge';
+  kind:
+    | 'card'
+    | 'relic'
+    | 'overlimit'
+    | 'upgrade'
+    | 'heal'
+    | 'recharge'
+    | 'forge_upgrade'
+    | 'forge_transform'
+    | 'forge_recharge'
+    | 'law_switch';
   title: string;
   subtitle: string;
   description: string;
