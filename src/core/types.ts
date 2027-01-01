@@ -296,6 +296,41 @@ export interface ChapterDef {
   };
 }
 
+export interface RelicTriggerFilter {
+  source?: 'player' | 'summon';
+  lifecycle?: CardLifecycle;
+  category?: CardCategory;
+  isCrit?: boolean;
+  isBoss?: boolean;
+  roomType?: RoomType;
+}
+
+export interface RelicTriggerEffect {
+  generateCard?: { cardId: string; count: number };
+  gainVerdictStacks?: number;
+  gainEnergy?: number;
+  gainBulletTime?: number;
+  gainShield?: number;
+  heal?: number;
+  baseDamageAdd?: number;
+  drawCards?: number;
+  rechargeStandardUses?: number;
+  fireHomingBolt?: { count: number; damageMul: number; spriteId?: string };
+  spawnSummon?: SummonEffectSpec;
+  addAttackMod?: AttackModEffectSpec;
+  addBuffLaw?: BuffLawEffectSpec;
+  directStrike?: DirectStrikeEffectSpec;
+}
+
+export interface RelicTriggerSpec {
+  id: string;
+  event: GameEventName;
+  cooldownSec?: number;
+  chance?: number;
+  filter?: RelicTriggerFilter;
+  effect: RelicTriggerEffect;
+}
+
 export interface RelicDef {
   id: string;
   name: string;
@@ -322,6 +357,7 @@ export interface RelicDef {
     verdictMultBonus?: number;
     energyRegenMul?: number;
   };
+  triggers?: RelicTriggerSpec[];
 }
 
 export type RoomType =

@@ -269,6 +269,26 @@ export class RenderRegistry {
       ctx.stroke();
     });
 
+    this.registerVector('summon_chrono_drone', (ctx, p) => {
+      ctx.translate(p.x, p.y);
+      ctx.rotate((p.time ?? 0) * 4.2);
+      ctx.shadowColor = '#c084fc';
+      ctx.shadowBlur = 14;
+      ctx.strokeStyle = '#67e8f9';
+      ctx.fillStyle = 'rgba(192,132,252,0.24)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, p.radius * 0.9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = '#facc15';
+      ctx.beginPath();
+      ctx.moveTo(0, -p.radius * 0.65);
+      ctx.lineTo(0, 0);
+      ctx.lineTo(p.radius * 0.45, 0);
+      ctx.stroke();
+    });
+
     // Regular & elite enemies
     const drawPolyEnemy = (
       sides: number,

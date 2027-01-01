@@ -7,7 +7,7 @@ import {
   getCardDef,
   getRelicDef
 } from '../data/index.ts';
-import { formatBigNumber, getDamageTier, safeMul, safeNum } from './bignum.ts';
+import { formatBigNumber, getDamageTier, safeAdd, safeMul, safeNum } from './bignum.ts';
 import {
   addCardToDeck,
   chargeKillSpecialCards,
@@ -39,11 +39,14 @@ import type {
   DeckState,
   EnemyEntity,
   EngineSnapshot,
+  GameEventName,
   GameMode,
   GamePhase,
   HazardEntity,
   InputState,
   PlayerState,
+  RelicTriggerEffect,
+  RelicTriggerFilter,
   RewardOption,
   RoomNode,
   RunStats,
@@ -110,6 +113,10 @@ export class GameEngine {
   private currentSpeedScale = 1;
   private currentAffixes: EnemyEntity['affixes'] = [];
   private bulletTimeWasActive = false;
+  private relicTriggerCooldowns = new Map<string, number>();
+  private relicTriggerDepth = 0;
+  private readonly maxRelicTriggerDepth = 4;
+  public relicTriggersFired = 0;
 
   constructor(seed = 20270101) {
     this.rng = new SeededRng(seed);
@@ -159,6 +166,9 @@ export class GameEngine {
     this.shakeIntensity = 0;
     this.timeScale = 1;
     this.bulletTimeWasActive = false;
+    this.relicTriggerCooldowns.clear();
+    this.relicTriggerDepth = 0;
+    this.relicTriggersFired = 0;
     this.mode = mode;
     this.stats = this.createEmptyStats();
 
@@ -290,6 +300,207 @@ export class GameEngine {
         this.player.verdictStacks = Math.min(20, this.player.verdictStacks + 1);
       }
     });
+
+    this.registerRelicTriggerDispatcher();
+  }
+
+  private registerRelicTriggerDispatcher(): void {
+    const events: GameEventName[] = [
+      'onAttack',
+      'onProjectileHit',
+      'onKill',
+      'onCardPlay',
+      'onCardGenerated',
+      'onCardExhausted',
+      'onCardExpired',
+      'onCardDepleted',
+      'onSummonSpawn',
+      'onDodge',
+      'onBulletTimeEnter',
+      'onRoomClear'
+    ];
+    for (const ev of events) {
+      this.bus.on(ev, (payload) => {
+        this.dispatchRelicTriggers(ev, payload as Record<string, unknown>);
+      });
+    }
+  }
+
+  private matchesRelicFilter(
+    filter: RelicTriggerFilter | undefined,
+    payload: Record<string, unknown>
+  ): boolean {
+    if (!filter) return true;
+    if (filter.source !== undefined && payload.source !== filter.source) return false;
+    if (filter.lifecycle !== undefined && payload.lifecycle !== filter.lifecycle) return false;
+    if (filter.category !== undefined && payload.category !== filter.category) return false;
+    if (filter.isCrit !== undefined && payload.isCrit !== filter.isCrit) return false;
+    if (filter.isBoss !== undefined && payload.isBoss !== filter.isBoss) return false;
+    if (filter.roomType !== undefined && payload.roomType !== filter.roomType) return false;
+    return true;
+  }
+
+  private dispatchRelicTriggers<K extends GameEventName>(
+    event: K,
+    payload: Record<string, unknown>
+  ): void {
+    if (this.relicTriggerDepth >= this.maxRelicTriggerDepth) return;
+    if (!this.player || this.player.relics.length === 0) return;
+
+    this.relicTriggerDepth += 1;
+    try {
+      for (const owned of this.player.relics) {
+        const def = RELIC_MAP.get(owned.id);
+        if (!def?.triggers || def.triggers.length === 0) continue;
+        for (const trig of def.triggers) {
+          if (trig.event !== event) continue;
+          const cdKey = `${def.id}:${trig.id}`;
+          if ((this.relicTriggerCooldowns.get(cdKey) ?? 0) > 0) continue;
+          if (!this.matchesRelicFilter(trig.filter, payload)) continue;
+          if (trig.chance !== undefined) {
+            const effectiveChance = Math.min(1, trig.chance + (owned.stacks - 1) * 0.1);
+            if (this.rng.next() >= effectiveChance) continue;
+          }
+          if (trig.cooldownSec && trig.cooldownSec > 0) {
+            this.relicTriggerCooldowns.set(cdKey, trig.cooldownSec);
+          }
+          this.relicTriggersFired += 1;
+          this.applyRelicTriggerEffect(def.id, trig.effect, owned.stacks);
+        }
+      }
+    } finally {
+      this.relicTriggerDepth -= 1;
+    }
+  }
+
+  private applyRelicTriggerEffect(
+    relicId: string,
+    effect: RelicTriggerEffect,
+    stacks: number
+  ): void {
+    const stackScale = Math.max(1, stacks);
+    const st = this.getStats();
+
+    if (effect.generateCard) {
+      const count = Math.min(4, effect.generateCard.count);
+      const created = generateEphemeralCard(
+        this.deck,
+        effect.generateCard.cardId,
+        count,
+        this.bus,
+        relicId
+      );
+      this.stats.ephemeralGenerated += created.length;
+      if (created.length > 0) {
+        this.pushAudio({ type: 'card_gen', combo: this.player.comboCount });
+      }
+    }
+
+    if (effect.gainVerdictStacks) {
+      const add = Math.min(10, Math.round(safeMul(effect.gainVerdictStacks, stackScale)));
+      this.player.verdictStacks = Math.min(35, this.player.verdictStacks + add);
+    }
+
+    if (effect.gainEnergy) {
+      const add = safeMul(effect.gainEnergy, Math.min(3, stackScale));
+      this.player.energy = Math.min(
+        this.player.maxEnergy + 3,
+        safeAdd(this.player.energy, add)
+      );
+    }
+
+    if (effect.gainBulletTime) {
+      const add = safeMul(effect.gainBulletTime, st.btGainMul);
+      this.player.bulletTime = Math.min(
+        this.getMaxBulletTime(),
+        safeAdd(this.player.bulletTime, add)
+      );
+    }
+
+    if (effect.gainShield) {
+      const add = Math.round(safeMul(effect.gainShield, Math.min(4, stackScale)));
+      this.player.shield = Math.min(
+        this.player.maxHp * 1.5,
+        safeAdd(this.player.shield, add)
+      );
+    }
+
+    if (effect.heal) {
+      const add = Math.round(safeMul(effect.heal, Math.min(4, stackScale)));
+      this.player.hp = Math.min(this.player.maxHp, safeAdd(this.player.hp, add));
+    }
+
+    if (effect.baseDamageAdd) {
+      const add = safeMul(effect.baseDamageAdd, Math.min(4, stackScale));
+      this.player.baseDamage = safeAdd(this.player.baseDamage, add);
+    }
+
+    if (effect.drawCards) {
+      this.drawAndTriggerAutoCards(Math.min(3, effect.drawCards));
+    }
+
+    if (effect.rechargeStandardUses) {
+      rechargeStandardCardUses(this.deck, Math.min(4, effect.rechargeStandardUses));
+    }
+
+    if (effect.fireHomingBolt && this.enemies.length > 0) {
+      const target = this.findNearestEnemy(this.player.x, this.player.y);
+      if (target) {
+        const count = Math.min(8, effect.fireHomingBolt.count);
+        const baseAngle = Math.atan2(target.y - this.player.y, target.x - this.player.x);
+        const dmg = safeMul(
+          safeMul(this.player.baseDamage, effect.fireHomingBolt.damageMul),
+          safeMul(st.damageMul, Math.min(4, stackScale))
+        );
+        for (let i = 0; i < count; i++) {
+          const offset = count === 1 ? 0 : (i / (count - 1) - 0.5) * 0.48;
+          const a = baseAngle + offset;
+          this.projectiles.spawn({
+            friendly: true,
+            x: this.player.x,
+            y: this.player.y,
+            vx: Math.cos(a) * 720,
+            vy: Math.sin(a) * 720,
+            radius: 5.5,
+            damage: dmg,
+            isCrit: this.rng.next() < st.critChance,
+            pierceLeft: 1,
+            bouncesLeft: 1,
+            splitCount: 0,
+            homing: 7.5,
+            age: 0,
+            maxAge: 2.0,
+            spriteId: effect.fireHomingBolt.spriteId ?? 'proj_shard'
+          });
+        }
+      }
+    }
+
+    if (effect.spawnSummon) {
+      const sp = effect.spawnSummon;
+      const count = Math.min(3, sp.count);
+      for (let i = 0; i < count; i++) {
+        this.spawnSummonUnit(sp, 1 + (stackScale - 1) * 0.25, i, count);
+      }
+    }
+
+    if (effect.addAttackMod) {
+      this.player.activeMods.push({
+        spec: { ...effect.addAttackMod },
+        remaining: effect.addAttackMod.durationSec
+      });
+    }
+
+    if (effect.addBuffLaw) {
+      this.player.activeBuffs.push({
+        spec: { ...effect.addBuffLaw },
+        remaining: effect.addBuffLaw.durationSec
+      });
+    }
+
+    if (effect.directStrike && this.enemies.length > 0) {
+      this.resolveDirectStrike(effect.directStrike, 1 + (stackScale - 1) * 0.25);
+    }
   }
 
   public getMaxBulletTime(): number {
@@ -1050,6 +1261,13 @@ export class GameEngine {
     if (this.verdictSlashCooldown > 0) {
       this.verdictSlashCooldown = Math.max(0, this.verdictSlashCooldown - dt);
     }
+    if (this.relicTriggerCooldowns.size > 0) {
+      for (const [key, rem] of this.relicTriggerCooldowns) {
+        const next = rem - dt;
+        if (next <= 0) this.relicTriggerCooldowns.delete(key);
+        else this.relicTriggerCooldowns.set(key, next);
+      }
+    }
 
     if (wantsBt) {
       this.timeScale = 0.2;
@@ -1352,6 +1570,11 @@ export class GameEngine {
             age: 0,
             maxAge: 0.25,
             kind: 'ring'
+          });
+          this.bus.emit('onAttack', {
+            damage: dmg,
+            projectileCount: 1,
+            source: 'summon'
           });
           this.summons.splice(i, 1);
           continue;
