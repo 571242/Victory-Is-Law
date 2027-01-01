@@ -1,5 +1,9 @@
 import { formatBigNumber } from '../core/bignum.ts';
 import type { GameEngine } from '../core/engine.ts';
+import {
+  getQualitativeBallisticsCues,
+  resolveBallisticsForCard
+} from '../core/magazine.ts';
 import { detectComboPairLinks } from '../core/tactileFeedback.ts';
 import type { ArchetypeId, CardCategory, CardInstance, GameMode } from '../core/types.ts';
 import { ARCHETYPES, ARCHETYPE_LIST, RELIC_MAP, getCardDef } from '../data/index.ts';
@@ -24,7 +28,9 @@ const SPECIAL_RULE_LABELS: Record<string, string> = {
   CHARGE_ON_KILL: '击杀充能',
   SHIELD_BREAK_AUTO: '破盾瞬发',
   COPY_LAST_PLAYED: '镜像复刻',
-  STREAK_FREE: '连杀免耗'
+  STREAK_FREE: '连杀免耗',
+  LAST_SHOT_AMPLIFY: '末发增幅',
+  HAND_DUMP: '快速倾泻'
 };
 
 const LIFECYCLE_LABELS: Record<string, string> = {
@@ -38,11 +44,12 @@ export interface HudCallbacks {
   onStartRun: (mode: GameMode, archetype: ArchetypeId) => void;
   onPlayAnchored: (index: number) => void;
   onPlayHand: (index: number) => void;
-  onFuseHandPair: (indexA: number, indexB: number) => boolean;
-  onQuickFuse: () => boolean;
+  onReorderHand: (fromIndex: number, toIndex: number) => void;
   onDiscardHand: (index: number) => void;
   onSwapHand: (indexA: number, indexB: number) => void;
   onRotateHand: (direction: 'left' | 'right') => void;
+  onFuseHandPair: (indexA: number, indexB: number) => boolean;
+  onQuickFuse: () => boolean;
   onPickReward: (index: number) => void;
   onSkipReward: () => void;
   onOpenShop: () => void;
@@ -59,16 +66,19 @@ export class GameHud {
   private lastMinimapSig = '';
   private lastStatusSig = '';
   private lastPhase = '';
+  private lastOverdrawCount = 0;
+  private overdrawFlashUntil = 0;
   private activeTooltipUid: string | null = null;
   private isRebuildingCards = false;
+  private dragSourceIdx: number | null = null;
   private cardDock = document.querySelector<HTMLElement>('.card-dock')!;
   private elArchetypeStrip!: HTMLElement;
-  private elSynthStrip!: HTMLElement;
-  private synthesisMode = false;
-  private selectedSynthUid: string | null = null;
   private elChamberBar!: HTMLElement;
+  private elSynthStrip!: HTMLElement;
   private elSeqStatus!: HTMLElement;
   private elTooltip!: HTMLElement;
+  private synthesisMode = false;
+  private selectedSynthUid: string | null = null;
   private elMagBar!: HTMLElement;
   private elMagChamber!: HTMLElement;
   private elRecoilTrack!: HTMLElement;
@@ -91,6 +101,7 @@ export class GameHud {
   private elGold = document.getElementById('gold-text')!;
   private elVerdict = document.getElementById('verdict-badge') as HTMLElement;
   private elArchGauge: HTMLElement;
+  private elLastShotBadge: HTMLElement;
   private elRoomLabel = document.getElementById('room-label')!;
   private elPerfBadge = document.getElementById('perf-badge')!;
   private elMinimap = document.getElementById('minimap-grid')!;
@@ -121,6 +132,11 @@ export class GameHud {
     this.elArchGauge.className = 'pill pill-gauge';
     this.elArchGauge.hidden = true;
     this.elVerdict.insertAdjacentElement('afterend', this.elArchGauge);
+    this.elLastShotBadge = document.createElement('span');
+    this.elLastShotBadge.id = 'last-shot-badge';
+    this.elLastShotBadge.className = 'pill pill-gauge is-active';
+    this.elLastShotBadge.hidden = true;
+    this.elArchGauge.insertAdjacentElement('afterend', this.elLastShotBadge);
     this.bindStaticEvents();
     this.renderArchetypeSelector();
   }
@@ -148,6 +164,12 @@ export class GameHud {
     this.elArchetypeStrip.insertAdjacentElement('afterend', this.elChamberBar);
     this.elSeqStatus = this.elChamberBar.querySelector<HTMLElement>('#sequence-combo-status')!;
 
+    this.elSynthStrip = document.createElement('div');
+    this.elSynthStrip.id = 'synthesis-preview-strip';
+    this.elSynthStrip.className = 'synthesis-preview-strip';
+    this.elSynthStrip.setAttribute('aria-label', '卡牌双模式合成预览');
+    this.elChamberBar.insertAdjacentElement('afterend', this.elSynthStrip);
+
     this.elChamberBar.addEventListener('click', (ev) => {
       const target = (ev.target as HTMLElement | null)?.closest<HTMLButtonElement>('[data-chamber-act]');
       if (!target || this.isAnyModalOpen()) return;
@@ -157,12 +179,6 @@ export class GameHud {
       else if (act === 'swap-01') this.callbacks.onSwapHand(0, 1);
       else if (act === 'eject-0') this.callbacks.onDiscardHand(0);
     });
-
-    this.elSynthStrip = document.createElement('div');
-    this.elSynthStrip.id = 'synthesis-preview-strip';
-    this.elSynthStrip.className = 'synthesis-preview-strip';
-    this.elSynthStrip.setAttribute('aria-label', '卡牌双模式合成预览');
-    this.elChamberBar.insertAdjacentElement('afterend', this.elSynthStrip);
 
     this.elTooltip = document.createElement('div');
     this.elTooltip.id = 'card-tooltip';
@@ -314,58 +330,6 @@ export class GameHud {
     );
   }
 
-  public isSynthesisModeActive(): boolean {
-    return this.synthesisMode;
-  }
-
-  public toggleSynthesisMode(): void {
-    this.synthesisMode = !this.synthesisMode;
-    this.selectedSynthUid = null;
-    this.lastDeckSig = '';
-  }
-
-  public clearSynthesisMode(): void {
-    if (!this.synthesisMode && !this.selectedSynthUid) return;
-    this.synthesisMode = false;
-    this.selectedSynthUid = null;
-    this.lastDeckSig = '';
-  }
-
-  public handleSynthesisDigit(engine: GameEngine, idx: number): boolean {
-    if (!this.synthesisMode) return false;
-    const card = engine.deck.hand[idx];
-    if (!card) return true;
-    this.handleSynthesisCardPick(engine, idx, card);
-    return true;
-  }
-
-  private handleSynthesisCardPick(
-    engine: GameEngine,
-    idx: number,
-    card: CardInstance
-  ): void {
-    if (this.selectedSynthUid === card.uid) {
-      this.selectedSynthUid = null;
-      this.lastDeckSig = '';
-      return;
-    }
-    if (this.selectedSynthUid) {
-      const selIdx = engine.deck.hand.findIndex((c) => c.uid === this.selectedSynthUid);
-      if (selIdx >= 0 && selIdx !== idx && engine.previewSynthesis(selIdx, idx)) {
-        const ok = this.callbacks.onFuseHandPair(selIdx, idx);
-        if (ok) {
-          this.synthesisMode = false;
-          this.selectedSynthUid = null;
-          this.lastDeckSig = '';
-          this.announce('手牌合成成功！锻造牌已加入手牌。');
-        }
-        return;
-      }
-    }
-    this.selectedSynthUid = card.uid;
-    this.lastDeckSig = '';
-  }
-
   public setMutedVisual(muted: boolean): void {
     this.btnMute.setAttribute('aria-pressed', String(muted));
     this.btnMute.textContent = muted ? '音效: 关' : '音效: 开';
@@ -452,6 +416,13 @@ export class GameHud {
       this.elArchGauge.hidden = true;
     }
 
+    if (snap.lastShotStreak > 0) {
+      this.elLastShotBadge.hidden = false;
+      this.elLastShotBadge.textContent = `末发连击 ×${snap.lastShotStreak}`;
+    } else {
+      this.elLastShotBadge.hidden = true;
+    }
+
     this.btnShop.hidden = engine.currentRoom.type !== 'shop' || engine.phase !== 'playing';
 
     const roomNames: Record<string, string> = {
@@ -476,7 +447,8 @@ export class GameHud {
     this.elSummary.textContent = `${this.elModeBadge.textContent}，${this.elRoomLabel.textContent}，剩余敌人 ${engine.enemies.length}，生命 ${Math.round(p.hp)}。`;
 
     this.syncMinimap(engine);
-    this.syncArchetypeStrip(engine);
+    this.syncOverdrawFlash(snap.cardsOverdrawn, snap.overdrawFlashActive);
+    this.syncArchetypeStrip(engine, snap.cardsOverdrawn);
     this.syncMagazineTelemetry(engine);
     this.syncChamberBar(engine);
     this.syncCards(engine);
@@ -486,7 +458,72 @@ export class GameHud {
     }
   }
 
-  private syncArchetypeStrip(engine: GameEngine): void {
+  public isSynthesisModeActive(): boolean {
+    return this.synthesisMode;
+  }
+
+  public toggleSynthesisMode(): void {
+    this.synthesisMode = !this.synthesisMode;
+    this.selectedSynthUid = null;
+    this.lastDeckSig = '';
+  }
+
+  public clearSynthesisMode(): void {
+    if (!this.synthesisMode && !this.selectedSynthUid) return;
+    this.synthesisMode = false;
+    this.selectedSynthUid = null;
+    this.lastDeckSig = '';
+  }
+
+  public handleSynthesisDigit(engine: GameEngine, idx: number): boolean {
+    if (!this.synthesisMode) return false;
+    const card = engine.deck.hand[idx];
+    if (!card) return true;
+    this.handleSynthesisCardPick(engine, idx, card);
+    return true;
+  }
+
+  private handleSynthesisCardPick(
+    engine: GameEngine,
+    idx: number,
+    card: CardInstance
+  ): void {
+    if (this.selectedSynthUid === card.uid) {
+      this.selectedSynthUid = null;
+      this.lastDeckSig = '';
+      return;
+    }
+    if (this.selectedSynthUid) {
+      const selIdx = engine.deck.hand.findIndex((c) => c.uid === this.selectedSynthUid);
+      if (selIdx >= 0 && selIdx !== idx && engine.previewSynthesis(selIdx, idx)) {
+        const ok = this.callbacks.onFuseHandPair(selIdx, idx);
+        if (ok) {
+          this.synthesisMode = false;
+          this.selectedSynthUid = null;
+          this.lastDeckSig = '';
+          this.announce('手牌合成成功！锻造牌已加入手牌。');
+        }
+        return;
+      }
+    }
+    this.selectedSynthUid = card.uid;
+    this.lastDeckSig = '';
+  }
+
+  private syncOverdrawFlash(cardsOverdrawn: number, flashActive: boolean): void {
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (cardsOverdrawn < this.lastOverdrawCount) {
+      this.lastOverdrawCount = cardsOverdrawn;
+      this.overdrawFlashUntil = 0;
+    } else if (cardsOverdrawn > this.lastOverdrawCount) {
+      this.lastOverdrawCount = cardsOverdrawn;
+      this.overdrawFlashUntil = now + 450;
+    }
+    const showFlash = flashActive || now < this.overdrawFlashUntil;
+    this.cardDock.classList.toggle('overdraw-flash', showFlash);
+  }
+
+  private syncArchetypeStrip(engine: GameEngine, cardsOverdrawn = engine.stats.cardsOverdrawn): void {
     const p = engine.player;
     const st = engine.getStats();
     const arch = ARCHETYPES[p.archetype];
@@ -496,16 +533,35 @@ export class GameHud {
     const verdictPreview =
       p.archetype === 'verdict' ? Math.round(engine.estimateVerdictSlashDamage()) : 0;
 
-    const sig = `${p.archetype}|${p.comboCount}|${p.activeMods.length}|${st.bonusProjectiles}|${st.bounceAdd}|${ephCount}|${engine.stats.ephemeralGenerated}|${engine.summons.length}|${st.summonCap}|${p.verdictStacks}|${verdictPreview}`;
+    const mag = p.magazine;
+    const heatPct = Math.max(
+      0,
+      Math.min(100, Math.round((mag.barrelHeat / Math.max(1, mag.maxHeat)) * 100))
+    );
+    const sig = `${p.archetype}|${p.comboCount}|${p.activeMods.length}|${st.bonusProjectiles}|${st.bounceAdd}|${heatPct}|${mag.comboTier}|${ephCount}|${engine.stats.ephemeralGenerated}|${cardsOverdrawn}|${engine.summons.length}|${st.summonCap}|${p.verdictStacks}|${verdictPreview}`;
     if (sig === this.lastStatusSig) return;
     this.lastStatusSig = sig;
 
+    const overdrawMetric = `<span class="strip-metric strip-overdraw${cardsOverdrawn > 0 ? ' is-active' : ''}" id="hud-overdraw-metric">爆牌 <strong>${cardsOverdrawn}</strong></span>`;
+
     if (p.archetype === 'barrage') {
+      const heatStatus =
+        heatPct >= 75 ? '过热软限' : heatPct >= 40 ? '枪管升温' : '枪管凉爽';
+      const comboLabel =
+        mag.comboTier >= 2
+          ? '引信+加速 就绪'
+          : mag.comboTier === 1
+            ? '引信已点燃'
+            : '待起手';
       this.elArchetypeStrip.innerHTML = `
-        <span class="strip-title" style="color:${arch.accentColor}">${arch.name} · ${arch.playModeLabel}</span>
-        <span class="strip-metric">连击 <strong>${p.comboCount}</strong></span>
-        <span class="strip-metric">活跃改装 <strong>${p.activeMods.length}</strong></span>
-        <span class="strip-metric">额外弹道 <strong>+${st.bonusProjectiles}</strong> / 弹射 <strong>+${st.bounceAdd}</strong></span>
+        <span class="strip-title" style="color:${arch.accentColor}">${arch.name} · 弹夹膛位顺序</span>
+        <span class="strip-metric strip-bar-wrap">
+          枪管热量 <strong>${heatStatus}</strong>
+          <span class="strip-bar-track" aria-hidden="true"><span class="strip-bar-fill heat-bar-fill${heatPct >= 75 ? ' is-hot' : ''}" style="width:${heatPct}%"></span></span>
+        </span>
+        <span class="strip-metric${mag.comboTier >= 2 ? ' strip-highlight' : ''}">弹夹连段 <strong>${comboLabel}</strong></span>
+        <span class="strip-metric">拖拽手牌或按 <strong>Z / R</strong> 调序</span>
+        ${overdrawMetric}
       `;
     } else if (p.archetype === 'cascade') {
       this.elArchetypeStrip.innerHTML = `
@@ -513,6 +569,7 @@ export class GameHud {
         <span class="strip-metric">连击 <strong>${p.comboCount}</strong></span>
         <span class="strip-metric">手中临时牌 <strong>${ephCount}</strong> 张</span>
         <span class="strip-metric">累计衍生 <strong>${engine.stats.ephemeralGenerated}</strong></span>
+        ${overdrawMetric}
       `;
     } else if (p.archetype === 'swarm') {
       const cap = Math.max(1, st.summonCap);
@@ -524,6 +581,7 @@ export class GameHud {
           <span class="strip-bar-track" aria-hidden="true"><span class="strip-bar-fill" style="width:${pct}%"></span></span>
         </span>
         <span class="strip-metric">连击 <strong>${p.comboCount}</strong></span>
+        ${overdrawMetric}
       `;
     } else {
       const readySlash = p.verdictStacks >= 2;
@@ -534,6 +592,7 @@ export class GameHud {
           拔刀斩预估 <strong>${formatBigNumber(verdictPreview)}</strong>${readySlash ? ' · 退出慢放即斩' : ''}
         </span>
         <span class="strip-metric">连击 <strong>${p.comboCount}</strong></span>
+        ${overdrawMetric}
       `;
     }
   }
@@ -598,10 +657,6 @@ export class GameHud {
     }
 
     const ready = engine.canPlayCard(card, fromAnchored);
-    const forgeLine =
-      card.fusionTier && card.fusionTier > 0
-        ? `<div class="tooltip-meta"><span class="tooltip-ready">⚒ 锻造阶位 T${card.fusionTier} · 持续时长 ×${(card.durationScale ?? 1).toFixed(2)}</span></div>`
-        : '';
     const recoilLabel =
       def.recoilWeight !== undefined
         ? def.recoilWeight >= 0.4
@@ -609,6 +664,51 @@ export class GameHud {
           : def.recoilWeight >= 0.22
             ? '中后座'
             : '轻后座'
+        : '';
+    const ballistics =
+      !fromAnchored && (def.ballistics || engine.player.archetype === 'barrage')
+        ? resolveBallisticsForCard(def)
+        : null;
+    const ballisticRow = ballistics
+      ? (() => {
+          const cues = getQualitativeBallisticsCues(ballistics);
+          return `
+            <div class="tooltip-ballistics">
+              <span class="ballistic-cue role">${cues.roleLabel}</span>
+              <span class="ballistic-cue">${cues.caliberLabel}</span>
+              <span class="ballistic-cue">${cues.recoilLabel}</span>
+              <span class="ballistic-cue">${cues.heatLabel}</span>
+              <span class="ballistic-cue">${cues.cadenceLabel}</span>
+            </div>
+          `;
+        })()
+      : '';
+    const displayDesc =
+      ballistics && !def.ballistics
+        ? (() => {
+            const cues = getQualitativeBallisticsCues(ballistics);
+            const traitMap: Record<string, string> = {
+              multishot: '扇形多弹道齐射',
+              bounce: '墙壁折射弹跳',
+              pierce: '贯穿穿甲',
+              laser: '高速磁轨光束',
+              orbit: '环绕护体光刃',
+              split: '命中分裂扩散',
+              aoe: '范围爆裂冲击',
+              homing: '自动追踪制导',
+              firerate: '高射速压制'
+            };
+            const traits = def.tags
+              .map((t) => traitMap[t])
+              .filter((v): v is string => Boolean(v));
+            const traitPhrase =
+              traits.length > 0 ? `并附带${traits.slice(0, 2).join('与')}特性` : '并融入弹夹连段节奏';
+            return `以${cues.caliberLabel}规格击发，${cues.recoilLabel}、${cues.heatLabel}，${traitPhrase}。`;
+          })()
+        : def.description;
+    const forgeLine =
+      card.fusionTier && card.fusionTier > 0
+        ? `<div class="tooltip-meta"><span class="tooltip-ready">⚒ 锻造阶位 T${card.fusionTier} · 持续时长 ×${(card.durationScale ?? 1).toFixed(2)}</span></div>`
         : '';
     this.elTooltip.innerHTML = `
       <div class="tooltip-head">
@@ -621,7 +721,8 @@ export class GameHud {
         <span class="${ready ? 'tooltip-ready' : 'tooltip-blocked'}">${ready ? '可打出' : '条件未满'}</span>
       </div>
       ${forgeLine}
-      <p class="tooltip-desc">${def.description}</p>
+      ${ballisticRow}
+      <p class="tooltip-desc">${displayDesc}</p>
     `;
     this.elTooltip.hidden = false;
     this.activeTooltipUid = card.uid;
@@ -714,16 +815,18 @@ export class GameHud {
     const synthFlash = engine.lastSynthesisFlashTimer > 0 ? 1 : 0;
     const sig = [
       eQuarter,
+      engine.player.archetype,
+      engine.player.magazine.comboTier,
       engine.player.bulletTimeActive ? 1 : 0,
       engine.deck.drawPile.length,
       engine.deck.discardPile.length,
       engine.deck.exhaustCount,
+      engine.sequenceCombo.hasPendingEmpowerment() ? 1 : 0,
       this.synthesisMode ? 1 : 0,
       this.selectedSynthUid ?? '',
       engine.pendingSequenceCard?.defId ?? '',
       engine.stats.cardsSynthesized,
       synthFlash,
-      engine.sequenceCombo.hasPendingEmpowerment() ? 1 : 0,
       engine.deck.anchored
         .map((c) => `${c.uid}:${c.upgradeLevel}:${Math.ceil(c.cooldownRemaining * 5)}`)
         .join(','),
@@ -831,6 +934,7 @@ export class GameHud {
 
     this.elHand.innerHTML = '';
     const hand = engine.deck.hand;
+    const isBarrageMag = engine.player.archetype === 'barrage';
     const comboLinks = detectComboPairLinks(hand, getCardDef);
     const linkByFromIndex = new Map(comboLinks.map((l) => [l.fromIndex, l]));
     const firstPlayableIdx = hand.findIndex((c) => engine.canPlayCard(c, false));
@@ -842,11 +946,11 @@ export class GameHud {
       const playable = engine.canPlayCard(card, false);
       const catLabel = CARD_CATEGORY_LABELS[def.category] ?? def.category;
       const isChambered = idx === chamberIdx;
+      const isChamberFront = isBarrageMag && idx === 0;
       const lowWarn =
         (def.lifecycle === 'STANDARD' && card.remainingUses === 1) ||
         (def.lifecycle === 'EPHEMERAL' && card.playsUntilExpire === 1);
       const lastBulletWarn = isFinalMagazineRound || lowWarn;
-
       const isForged = Boolean(card.fusionTier && card.fusionTier > 0);
       const isSynthSelected = this.synthesisMode && card.uid === this.selectedSynthUid;
       const isSynthCompatible = this.synthesisMode
@@ -858,6 +962,8 @@ export class GameHud {
 
       const btn = document.createElement('button');
       btn.type = 'button';
+      btn.draggable = true;
+      btn.dataset.handIndex = String(idx);
       const slotRoleClass =
         idx === 0
           ? engine.sequenceCombo.hasPendingEmpowerment()
@@ -866,7 +972,7 @@ export class GameHud {
           : idx % 2 === 1
             ? ' slot-odd'
             : ' slot-even';
-      btn.className = `card-btn lifecycle-${def.lifecycle} rarity-${def.rarity}${lowWarn ? ' card-warn-low' : ''}${slotRoleClass}${isChambered ? ' is-chambered' : ''}${lastBulletWarn ? ' magazine-last-bullet' : ''}${isForged ? ' is-forged' : ''}${isSynthSelected ? ' synth-selected' : ''}${isSynthCompatible ? ' synth-compatible' : ''}${hasSynthPair ? ' has-synth-pair' : ''}`;
+      btn.className = `card-btn lifecycle-${def.lifecycle} rarity-${def.rarity}${lowWarn ? ' card-warn-low' : ''}${slotRoleClass}${isChambered ? ' is-chambered' : ''}${isChamberFront ? ' is-chamber-front' : ''}${lastBulletWarn ? ' magazine-last-bullet' : ''}${isForged ? ' is-forged' : ''}${isSynthSelected ? ' synth-selected' : ''}${isSynthCompatible ? ' synth-compatible' : ''}${hasSynthPair ? ' has-synth-pair' : ''}`;
       btn.dataset.magazineOrder = String(idx + 1);
       if (isChambered) btn.dataset.chambered = 'true';
       if (!playable && !this.synthesisMode) btn.setAttribute('aria-disabled', 'true');
@@ -876,6 +982,10 @@ export class GameHud {
       if (isForged) {
         tag = `⚒锻造T${card.fusionTier}`;
         badge = `×${(card.durationScale ?? 1).toFixed(1)}时长 · 剩${card.playsUntilExpire ?? 0}次`;
+      } else if (def.ballistics) {
+        const cues = getQualitativeBallisticsCues(def.ballistics);
+        tag = cues.roleLabel.split(' · ')[0];
+        badge = `${cues.caliberLabel}`;
       } else if (def.lifecycle === 'STANDARD') {
         tag = `普通`;
         badge = `次 ${card.remainingUses ?? 0}/${card.maxUses ?? 6}`;
@@ -894,7 +1004,9 @@ export class GameHud {
       const costText =
         def.lifecycle === 'SPECIAL' && def.specialRule === 'BLOOD_PACT'
           ? `-${def.bloodCost ?? 10}HP`
-          : `${def.cost}费`;
+          : isChamberFront
+            ? '膛位'
+            : `${def.cost}费`;
 
       let progressPct = 100;
       if (def.lifecycle === 'SPECIAL' && def.specialRule === 'CHARGE_ON_KILL') {
@@ -913,7 +1025,7 @@ export class GameHud {
 
       btn.innerHTML = `
         <div class="card-head">
-          <span class="card-key"><span class="card-order-pip" aria-hidden="true">#${idx + 1}</span> [${idx + 1}${slotBadge}] ${tag}</span>
+          <span class="card-key"><span class="card-order-pip" aria-hidden="true">#${idx + 1}</span> ${isChamberFront ? `★[${idx + 1}${slotBadge}]` : `[${idx + 1}${slotBadge}]`} ${tag}</span>
           <span class="card-cost">${costText}</span>
         </div>
         <div class="card-name">${def.name}${card.upgradeLevel > 0 ? `+${card.upgradeLevel}` : ''}${chamberBadge}</div>
@@ -927,6 +1039,37 @@ export class GameHud {
           return;
         }
         if (playable) this.callbacks.onPlayHand(idx);
+      });
+      btn.addEventListener('dragstart', (ev) => {
+        this.dragSourceIdx = idx;
+        btn.classList.add('is-dragging');
+        if (ev.dataTransfer) {
+          ev.dataTransfer.effectAllowed = 'move';
+          ev.dataTransfer.setData('text/plain', String(idx));
+        }
+      });
+      btn.addEventListener('dragover', (ev) => {
+        if (this.dragSourceIdx === null || this.dragSourceIdx === idx) return;
+        ev.preventDefault();
+        btn.classList.add('is-drop-target');
+      });
+      btn.addEventListener('dragleave', () => {
+        btn.classList.remove('is-drop-target');
+      });
+      btn.addEventListener('drop', (ev) => {
+        ev.preventDefault();
+        btn.classList.remove('is-drop-target');
+        const fromIdx =
+          this.dragSourceIdx ??
+          Number.parseInt(ev.dataTransfer?.getData('text/plain') ?? '', 10);
+        this.dragSourceIdx = null;
+        if (Number.isInteger(fromIdx) && fromIdx !== idx) {
+          this.callbacks.onReorderHand(fromIdx, idx);
+        }
+      });
+      btn.addEventListener('dragend', () => {
+        this.dragSourceIdx = null;
+        btn.classList.remove('is-dragging', 'is-drop-target');
       });
       btn.addEventListener('mousedown', (ev) => {
         if (ev.button === 1) {

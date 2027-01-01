@@ -1,5 +1,15 @@
 export type ArchetypeId = 'barrage' | 'cascade' | 'swarm' | 'verdict';
 
+export type SubArchetypeId =
+  | 'discard'
+  | 'swap'
+  | 'growth'
+  | 'point_stack'
+  | 'resurrect'
+  | 'weapon'
+  | 'backstab'
+  | 'chain';
+
 export type PlayMode =
   | 'RAPID_WEAVE'
   | 'INSTANT_CHAIN'
@@ -30,9 +40,68 @@ export type SpecialCardRule =
   | 'SHATTER_ON_DEPLETE'
   | 'TRIGGER_ON_EXPIRE'
   | 'COPY_LAST_PLAYED'
-  | 'STREAK_FREE';
+  | 'STREAK_FREE'
+  | 'LAST_SHOT_AMPLIFY'
+  | 'HAND_DUMP';
 
 export type CardRarity = 'common' | 'rare' | 'epic' | 'law' | 'curse';
+
+export type BulletRole =
+  | 'primer'
+  | 'accelerator'
+  | 'finisher'
+  | 'stabilizer'
+  | 'reorder';
+
+export interface CardBallistics {
+  bulletRole: BulletRole;
+  /** Relative caliber mass (0.5 light .. 2.0 heavy) driving audio weight and impact feel. */
+  caliberWeight: number;
+  /** Recoil kickback velocity impulse applied opposite to aim direction. */
+  recoilKick: number;
+  /** Barrel heat added when firing this round (0..45). */
+  heatLoad: number;
+  /** Additional spread bloom degrees added by firing this round. */
+  bloomDeg: number;
+  /** Soft chamber recovery beat (seconds) added after firing this round. */
+  recoveryDelaySec: number;
+  /** Optional heat vented by stabilizer rounds. */
+  heatVent?: number;
+  /** Optional spread bloom tightened by stabilizer rounds. */
+  bloomTightenDeg?: number;
+  /** If true, cancels recoil kickback on the next heavy round. */
+  cancelNextRecoil?: boolean;
+  /** If true, rotates the back card of hand into chamber slot 1 after firing. */
+  rotateBackToFront?: boolean;
+  /** Optional projectile speed multiplier granted to the next round. */
+  nextSpeedMul?: number;
+  /** Optional recovery delay scale (<1 speeds up cycling) granted to the next round. */
+  nextRecoveryScale?: number;
+  /** Optional homing bonus granted to the next round. */
+  nextHomingBonus?: number;
+  /** Optional rebound punch stacks added for the next finisher. */
+  reboundStackBonus?: number;
+}
+
+export interface MagazineState {
+  barrelHeat: number;
+  maxHeat: number;
+  spreadBloomDeg: number;
+  recoilImpulse: number;
+  recoilVelX: number;
+  recoilVelY: number;
+  chamberDelayRemaining: number;
+  lastBulletRole: BulletRole | null;
+  comboTier: number;
+  comboTimer: number;
+  comboDamageMul: number;
+  nextRoundSpeedMul: number;
+  nextRoundDamageMul: number;
+  nextRoundHomingBonus: number;
+  nextRoundRecoveryScale: number;
+  nextRoundRecoilCancel: boolean;
+  reboundStack: number;
+}
 
 export type GameMode = 'campaign' | 'endless';
 
@@ -47,6 +116,7 @@ export type GameEventName =
   | 'onCardExhausted'
   | 'onCardExpired'
   | 'onCardDepleted'
+  | 'onCardOverdraw'
   | 'onCardSynthesized'
   | 'onCascadeTier'
   | 'onSummonSpawn'
@@ -58,7 +128,11 @@ export type GameEventName =
   | 'onCardDiscarded'
   | 'onChamberSwapped'
   | 'onChamberRotated'
-  | 'onSequenceCombo';
+  | 'onSequenceCombo'
+  | 'onLastCardPlayed'
+  | 'onHandEmpty'
+  | 'onCardGrowth'
+  | 'onPointsSpent';
 
 export type SequenceHookId =
   | 'eject_shrapnel_casing'
@@ -258,6 +332,14 @@ export interface BuffLawEffectSpec {
   rearCritMulAdd?: number;
   nextRearVolleyMul?: number;
   soulLinkPerEchoMul?: number;
+  onHitGenerate?: {
+    cardId: string;
+    chance?: number;
+    count?: number;
+    cooldownSec?: number;
+  };
+  volatileOverdrawDamageMul?: number;
+  emptyHandGenerateCardId?: string;
 }
 
 export interface SummonEffectSpec {
@@ -302,6 +384,48 @@ export interface PassiveHandAuraSpec {
   btGainMul?: number;
 }
 
+export interface HandDumpEffectSpec {
+  mode: 'discard' | 'auto_cast';
+  maxCards?: number;
+  damageMulPerCard?: number;
+  gainEnergyPerCard?: number;
+  gainBulletTimePerCard?: number;
+}
+
+export interface LastShotAmplifyEffectSpec {
+  baseMul: number;
+  perStreakBonus: number;
+  maxStreakMul?: number;
+  loopCardId?: string;
+}
+
+export interface CardGrowthEffectSpec {
+  target: 'self' | 'hand_all' | 'hand_random' | 'deck_random' | 'growth_tagged';
+  stacks: number;
+  maxStacks?: number;
+  /** Optional kill-triggered passive growth while this card is in hand. */
+  growOnKill?: number;
+  /** Optional shield gained per current growth stack on the played card. */
+  shieldPerStack?: number;
+}
+
+export interface SpendPointEffectSpec {
+  /** Maximum stacks to spend from the player's spendable verdict stack pool. */
+  maxSpend: number;
+  /** Minimum stacks required before spending triggers (defaults to 1). */
+  minSpend?: number;
+  /** Bonus damage multiplier added per spent stack (e.g. 0.25 => +25% per stack). */
+  damageMulPerPoint?: number;
+  /** Shield gained per spent stack. */
+  shieldPerPoint?: number;
+  /** Energy refunded per spent stack. */
+  energyPerPoint?: number;
+  /** Cards drawn per N spent stacks (rounded down, capped at 3). */
+  drawPerPoints?: number;
+  /** Growth stacks infused into a random hand card per spent stack. */
+  growthPerPoint?: number;
+}
+
 export interface CardEffectBundle {
   fireProjectile?: ProjectileEffectSpec;
   addAttackMod?: AttackModEffectSpec;
@@ -321,6 +445,10 @@ export interface CardEffectBundle {
   setWeaponStance?: WeaponStanceSpec;
   backstabAction?: BackstabEffectSpec;
   reviveSummon?: ReviveSummonEffectSpec;
+  handDump?: HandDumpEffectSpec;
+  lastShotAmplify?: LastShotAmplifyEffectSpec;
+  cardGrowth?: CardGrowthEffectSpec;
+  spendPoints?: SpendPointEffectSpec;
 }
 
 export interface CardDef {
@@ -330,6 +458,8 @@ export interface CardDef {
   lifecycle: CardLifecycle;
   category: CardCategory;
   archetype: ArchetypeId | 'universal';
+  /** Optional secondary playstyle tag for sub-archetype synergy and reward affinity. */
+  subArchetype?: SubArchetypeId;
   rarity: CardRarity;
   cost: number;
   cooldownSec?: number;
@@ -353,6 +483,10 @@ export interface CardDef {
   onExpireEffects?: CardEffectBundle;
   /** Optional reactive effect bundle fired when card is manually discarded from magazine. */
   onDiscardEffects?: CardEffectBundle;
+  /** Optional volatile payload bundle fired when this card is overdrawn at full hand capacity. */
+  onOverdrawEffects?: CardEffectBundle;
+  /** Optional shooter ballistics metadata for magazine chambering, recoil, heat, and bloom. */
+  ballistics?: CardBallistics;
   /** Optional soft recoil / fire-rate recovery weight in seconds (light ~0.10-0.15s, medium ~0.24-0.32s, heavy ~0.45-0.52s). */
   recoilWeight?: number;
   /** Optional declarative sequence/chamber synergy hook identifier. */
@@ -375,6 +509,8 @@ export interface CardInstance {
   fusionTier?: number;
   /** Safe duration multiplier applied to forged card effects. */
   durationScale?: number;
+  /** Bounded permanent per-card growth stacks accumulated across the run. */
+  growthStacks?: number;
 }
 
 export interface SynthesisRecipeDef {
@@ -587,6 +723,8 @@ export interface RelicDef {
   nameEn: string;
   spriteId: string;
   archetype: ArchetypeId | 'universal';
+  /** Optional secondary playstyle tag for sub-archetype synergy and reward affinity. */
+  subArchetype?: SubArchetypeId;
   /** Optional cross-archetype pair list enabling hybrid reward offers to all listed archetypes. */
   hybridArchetypes?: ArchetypeId[];
   overlimit: boolean;
@@ -688,6 +826,7 @@ export interface Projectile {
   applyRearVulnerableSec?: number;
   condensedCount: number;
   resonanceCount: number;
+  fromOverdraw?: boolean;
   spriteId: string;
   hitIds: Set<string>;
 }
@@ -877,6 +1016,7 @@ export interface PlayerState {
   perfectBulletTimeCooldown: number;
   archetype: ArchetypeId;
   playMode: PlayMode;
+  magazine: MagazineState;
   activeMods: Array<{ spec: AttackModEffectSpec; remaining: number }>;
   activeBuffs: Array<{ spec: BuffLawEffectSpec; remaining: number }>;
   relics: Array<{ id: string; stacks: number }>;
@@ -896,6 +1036,7 @@ export interface DeckState {
   playedCount: number;
   discardCount: number;
   roomDiscardCount: number;
+  overdrawCount: number;
   maxHandSize: number;
 }
 
@@ -907,6 +1048,7 @@ export interface RunStats {
   ephemeralGenerated: number;
   ephemeralExpired: number;
   standardDepleted: number;
+  cardsOverdrawn: number;
   cardsSynthesized: number;
   maxSingleHit: number;
   peakProjectiles: number;
@@ -953,6 +1095,10 @@ export interface AudioEvent {
   combo?: number;
   archetype?: ArchetypeId;
   phase?: number;
+  caliberWeight?: number;
+  heatRatio?: number;
+  comboTier?: number;
+  bulletRole?: BulletRole;
 }
 
 export interface InputState {
@@ -998,6 +1144,7 @@ export interface EngineSnapshot {
   verdictStacks: number;
   cascadeStreak: number;
   cascadeTier: number;
+  lastShotStreak: number;
   swarmFocusActive: boolean;
   swarmLinkCount: number;
   perfectBulletTimeActive: boolean;
@@ -1007,6 +1154,13 @@ export interface EngineSnapshot {
   rewardCount: number;
   playerInLawZone: boolean;
   activeLawModName: string | null;
+  barrelHeat: number;
+  spreadBloomDeg: number;
+  recoilImpulse: number;
+  magazineComboTier: number;
+  chamberCardId: string | null;
+  cardsOverdrawn: number;
+  overdrawFlashActive: boolean;
   synthesis: SynthesisSnapshotState;
   stats: RunStats;
 }

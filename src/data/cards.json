@@ -2785,7 +2785,8 @@
         "pierce": 1,
         "spriteId": "proj_brass_shrapnel"
       }
-    }
+    },
+    "subArchetype": "discard"
   },
   {
     "id": "discard_vent_capacitor",
@@ -2813,7 +2814,8 @@
         "shield": 10
       },
       "gainBulletTime": 10
-    }
+    },
+    "subArchetype": "discard"
   },
   {
     "id": "shell_recycler_loader",
@@ -2846,7 +2848,8 @@
         "radius": 5,
         "spriteId": "proj_brass_shrapnel"
       }
-    }
+    },
+    "subArchetype": "discard"
   },
   {
     "id": "scrap_salvo_primer",
@@ -2879,7 +2882,8 @@
         "homing": 5.2,
         "spriteId": "proj_brass_shrapnel"
       }
-    }
+    },
+    "subArchetype": "discard"
   },
   {
     "id": "hot_brass_overload",
@@ -2916,7 +2920,8 @@
         "radius": 5.5,
         "spriteId": "proj_brass_shrapnel"
       }
-    }
+    },
+    "subArchetype": "discard"
   },
   {
     "id": "ejection_magnet_coil",
@@ -2950,7 +2955,8 @@
         "vulnerableMul": 1.3,
         "durationSec": 4
       }
-    }
+    },
+    "subArchetype": "discard"
   },
   {
     "id": "jettison_rail_slug",
@@ -2984,7 +2990,8 @@
         "isLaser": true,
         "spriteId": "proj_rail_slug"
       }
-    }
+    },
+    "subArchetype": "discard"
   },
   {
     "id": "law_of_spent_brass",
@@ -3014,7 +3021,8 @@
         "critChanceAdd": 0.08
       },
       "drawCards": 1
-    }
+    },
+    "subArchetype": "discard"
   },
   {
     "id": "tactical_slide_swap",
@@ -3046,7 +3054,8 @@
         "radius": 5,
         "spriteId": "proj_cadence_bolt"
       }
-    }
+    },
+    "subArchetype": "swap"
   },
   {
     "id": "chamber_index_pulse",
@@ -3081,7 +3090,8 @@
         "radius": 4.5,
         "spriteId": "proj_cadence_bolt"
       }
-    }
+    },
+    "subArchetype": "swap"
   },
   {
     "id": "parity_flip_barrel",
@@ -3110,7 +3120,8 @@
         "bonusProjectiles": 1,
         "critChanceAdd": 0.08
       }
-    }
+    },
+    "subArchetype": "swap"
   },
   {
     "id": "kinetic_rack_shift",
@@ -3143,7 +3154,8 @@
         "bounces": 1,
         "spriteId": "proj_cadence_bolt"
       }
-    }
+    },
+    "subArchetype": "swap"
   },
   {
     "id": "twin_chamber_sync",
@@ -3176,7 +3188,8 @@
         "spriteId": "proj_cadence_bolt"
       },
       "gainBulletTime": 8
-    }
+    },
+    "subArchetype": "swap"
   },
   {
     "id": "revolver_spin_gambit",
@@ -3208,7 +3221,8 @@
         "radius": 5,
         "spriteId": "proj_cadence_bolt"
       }
-    }
+    },
+    "subArchetype": "swap"
   },
   {
     "id": "breach_order_breaker",
@@ -3241,7 +3255,8 @@
         "pierce": 4,
         "spriteId": "proj_rail_slug"
       }
-    }
+    },
+    "subArchetype": "swap"
   },
   {
     "id": "law_of_chamber_order",
@@ -3274,7 +3289,8 @@
         "durationSec": 8,
         "bounceAdd": 1
       }
-    }
+    },
+    "subArchetype": "swap"
   },
   {
     "id": "seq_spark_relay",
@@ -3306,7 +3322,8 @@
         "radius": 4.5,
         "spriteId": "proj_cadence_bolt"
       }
-    }
+    },
+    "subArchetype": "chain"
   },
   {
     "id": "cadence_link_bolt",
@@ -3339,7 +3356,8 @@
         "bounces": 1,
         "spriteId": "proj_cadence_bolt"
       }
-    }
+    },
+    "subArchetype": "chain"
   },
   {
     "id": "triad_resonance_arc",
@@ -3371,7 +3389,8 @@
         "radius": 5.5,
         "spriteId": "proj_triad_arc"
       }
-    }
+    },
+    "subArchetype": "chain"
   },
   {
     "id": "odd_chamber_amplifier",
@@ -3403,7 +3422,8 @@
         "radius": 5,
         "spriteId": "proj_cadence_bolt"
       }
-    }
+    },
+    "subArchetype": "chain"
   },
   {
     "id": "even_chamber_stabilizer",
@@ -3438,7 +3458,8 @@
         "radius": 5,
         "spriteId": "proj_cadence_bolt"
       }
-    }
+    },
+    "subArchetype": "chain"
   },
   {
     "id": "domino_tracer_round",
@@ -3476,7 +3497,8 @@
         "count": 1,
         "toHand": true
       }
-    }
+    },
+    "subArchetype": "chain"
   },
   {
     "id": "crescendo_rail_finale",
@@ -3510,7 +3532,8 @@
         "isLaser": true,
         "spriteId": "proj_rail_slug"
       }
-    }
+    },
+    "subArchetype": "chain"
   },
   {
     "id": "law_of_unbroken_cadence",
@@ -3544,7 +3567,8 @@
         "count": 1,
         "toHand": true
       }
-    }
+    },
+    "subArchetype": "chain"
   },
   {
     "id": "weapon_shotgun_stance",
@@ -3579,7 +3603,8 @@
         "maxAge": 0.55,
         "spriteId": "proj_buckshot"
       }
-    }
+    },
+    "subArchetype": "weapon"
   },
   {
     "id": "weapon_railgun_stance",
@@ -3619,7 +3644,8 @@
         "stacks": 2,
         "multPerStack": 0.65
       }
-    }
+    },
+    "subArchetype": "weapon"
   },
   {
     "id": "weapon_gatling_stance",
@@ -3655,7 +3681,8 @@
         "recoilImpulse": 5,
         "spriteId": "proj_gatling_round"
       }
-    }
+    },
+    "subArchetype": "weapon"
   },
   {
     "id": "weapon_sniper_stance",
@@ -3694,7 +3721,8 @@
         "spriteId": "proj_sniper_round"
       },
       "gainBulletTime": 15
-    }
+    },
+    "subArchetype": "weapon"
   },
   {
     "id": "weapon_plasma_cannon_stance",
@@ -3729,7 +3757,8 @@
         "aoeRadius": 96,
         "spriteId": "proj_plasma_orb"
       }
-    }
+    },
+    "subArchetype": "weapon"
   },
   {
     "id": "weapon_blade_gun_stance",
@@ -3771,7 +3800,8 @@
         "toHand": true
       },
       "drawCards": 1
-    }
+    },
+    "subArchetype": "weapon"
   },
   {
     "id": "weapon_ricochet_carbine_stance",
@@ -3806,7 +3836,8 @@
         "bounces": 3,
         "spriteId": "proj_ricochet_carbine"
       }
-    }
+    },
+    "subArchetype": "weapon"
   },
   {
     "id": "weapon_mortar_stance",
@@ -3843,7 +3874,8 @@
         "splitCount": 3,
         "spriteId": "proj_mortar_shell"
       }
-    }
+    },
+    "subArchetype": "weapon"
   },
   {
     "id": "flank_blink_behind",
@@ -3874,7 +3906,8 @@
       "statSurvive": {
         "shield": 10
       }
-    }
+    },
+    "subArchetype": "backstab"
   },
   {
     "id": "flank_shadow_decoy",
@@ -3906,7 +3939,8 @@
         "inheritMods": false,
         "spriteId": "summon_shadow_decoy"
       }
-    }
+    },
+    "subArchetype": "backstab"
   },
   {
     "id": "flank_rear_crit_law",
@@ -3936,7 +3970,8 @@
         "rearCritMulAdd": 0.85
       },
       "gainBulletTime": 14
-    }
+    },
+    "subArchetype": "backstab"
   },
   {
     "id": "flank_silent_chamber",
@@ -3970,7 +4005,8 @@
       },
       "drawCards": 1,
       "gainBulletTime": 10
-    }
+    },
+    "subArchetype": "backstab"
   },
   {
     "id": "flank_spine_rend",
@@ -4002,7 +4038,8 @@
       "statSurvive": {
         "shield": 14
       }
-    }
+    },
+    "subArchetype": "backstab"
   },
   {
     "id": "flank_blindspot_volley",
@@ -4034,7 +4071,8 @@
         "flankCurve": true,
         "spriteId": "proj_blindspot_bolt"
       }
-    }
+    },
+    "subArchetype": "backstab"
   },
   {
     "id": "flank_cloak_pivot",
@@ -4072,7 +4110,8 @@
         "toHand": true
       },
       "drawCards": 1
-    }
+    },
+    "subArchetype": "backstab"
   },
   {
     "id": "flank_ambush_mark",
@@ -4101,7 +4140,8 @@
         "chainDamageMul": 0.65,
         "durationSec": 7
       }
-    }
+    },
+    "subArchetype": "backstab"
   },
   {
     "id": "revive_necro_rebuild",
@@ -4130,7 +4170,8 @@
         "hpMul": 1.2,
         "spriteId": "summon_necro_echo"
       }
-    }
+    },
+    "subArchetype": "resurrect"
   },
   {
     "id": "revive_martyr_detonate",
@@ -4157,7 +4198,8 @@
         "radius": 155,
         "damageMul": 2.25
       }
-    }
+    },
+    "subArchetype": "resurrect"
   },
   {
     "id": "revive_soul_link",
@@ -4186,7 +4228,8 @@
       "reviveSummon": {
         "kind": "soul_link"
       }
-    }
+    },
+    "subArchetype": "resurrect"
   },
   {
     "id": "revive_phantom_turret",
@@ -4215,7 +4258,8 @@
         "hpMul": 1,
         "spriteId": "summon_phantom_turret"
       }
-    }
+    },
+    "subArchetype": "resurrect"
   },
   {
     "id": "revive_graveyard_rally",
@@ -4244,7 +4288,8 @@
         "damageMul": 1.1,
         "hpMul": 1.15
       }
-    }
+    },
+    "subArchetype": "resurrect"
   },
   {
     "id": "revive_drone_resurgence",
@@ -4273,7 +4318,8 @@
         "hpMul": 1,
         "spriteId": "summon_resurgent_drone"
       }
-    }
+    },
+    "subArchetype": "resurrect"
   },
   {
     "id": "revive_echo_harvest",
@@ -4303,7 +4349,8 @@
         "fireRatePerEcho": 0.14,
         "durationSec": 5.5
       }
-    }
+    },
+    "subArchetype": "resurrect"
   },
   {
     "id": "revive_undying_swarm",
@@ -4329,6 +4376,1445 @@
       "reviveSummon": {
         "kind": "undying_swarm",
         "charges": 1
+      }
+    },
+    "subArchetype": "resurrect"
+  },
+  {
+    "id": "mag_tracer_primer",
+    "name": "曳光引信弹",
+    "nameEn": "Tracer Primer",
+    "lifecycle": "STANDARD",
+    "category": "ATTACK_MOD",
+    "archetype": "barrage",
+    "rarity": "common",
+    "cost": 0,
+    "maxUses": 12,
+    "spriteId": "card_mag_tracer_primer",
+    "description": "【引信弹·轻口径】极速射出曳光标定弹，后座微弱且几乎不积热，为后续弹夹连段点燃起手引信。",
+    "tags": [
+      "barrage",
+      "magazine",
+      "primer",
+      "projectile"
+    ],
+    "overlimitScalable": true,
+    "ballistics": {
+      "bulletRole": "primer",
+      "caliberWeight": 0.65,
+      "recoilKick": 22,
+      "heatLoad": 5,
+      "bloomDeg": 1.2,
+      "recoveryDelaySec": 0.09,
+      "nextSpeedMul": 1.08,
+      "nextRecoveryScale": 0.92
+    },
+    "effects": {
+      "fireProjectile": {
+        "count": 2,
+        "damageMul": 0.92,
+        "speed": 760,
+        "spreadDeg": 8,
+        "radius": 4.5,
+        "pierce": 1,
+        "spriteId": "proj_mag_tracer"
+      }
+    }
+  },
+  {
+    "id": "mag_hollow_primer",
+    "name": "破甲空尖弹",
+    "nameEn": "Hollow-Point Primer",
+    "lifecycle": "STANDARD",
+    "category": "CURSE_DEBUFF",
+    "archetype": "barrage",
+    "rarity": "common",
+    "cost": 0,
+    "maxUses": 10,
+    "spriteId": "card_mag_hollow_primer",
+    "description": "【引信弹·轻口径】射出撕裂护甲的空尖弹头，在目标周边制造易伤破口并开启弹夹连击。",
+    "tags": [
+      "barrage",
+      "magazine",
+      "primer",
+      "debuff"
+    ],
+    "overlimitScalable": true,
+    "ballistics": {
+      "bulletRole": "primer",
+      "caliberWeight": 0.72,
+      "recoilKick": 28,
+      "heatLoad": 7,
+      "bloomDeg": 1.8,
+      "recoveryDelaySec": 0.1,
+      "nextSpeedMul": 1.04
+    },
+    "effects": {
+      "fireProjectile": {
+        "count": 2,
+        "damageMul": 0.88,
+        "speed": 720,
+        "spreadDeg": 12,
+        "radius": 5,
+        "spriteId": "proj_mag_hollow"
+      },
+      "debuffEnemies": {
+        "radius": 220,
+        "vulnerableMul": 1.22,
+        "durationSec": 3.5
+      }
+    }
+  },
+  {
+    "id": "mag_magnetic_primer",
+    "name": "磁导引信弹",
+    "nameEn": "Magnetic Primer",
+    "lifecycle": "STANDARD",
+    "category": "ATTACK_MOD",
+    "archetype": "barrage",
+    "rarity": "rare",
+    "cost": 0,
+    "maxUses": 10,
+    "spriteId": "card_mag_magnetic_primer",
+    "description": "【引信弹·轻口径】轻盈磁导弹自动追踪目标，并为下一发入膛子弹附加磁力制导与引信增幅。",
+    "tags": [
+      "barrage",
+      "magazine",
+      "primer",
+      "homing"
+    ],
+    "overlimitScalable": true,
+    "ballistics": {
+      "bulletRole": "primer",
+      "caliberWeight": 0.68,
+      "recoilKick": 24,
+      "heatLoad": 6,
+      "bloomDeg": 1.4,
+      "recoveryDelaySec": 0.1,
+      "nextHomingBonus": 5.5
+    },
+    "effects": {
+      "fireProjectile": {
+        "count": 2,
+        "damageMul": 0.86,
+        "speed": 690,
+        "spreadDeg": 16,
+        "radius": 5,
+        "homing": 5,
+        "spriteId": "proj_mag_magnetic"
+      }
+    }
+  },
+  {
+    "id": "mag_overdrive_accel",
+    "name": "超压加速弹",
+    "nameEn": "Overdrive Accelerator",
+    "lifecycle": "STANDARD",
+    "category": "ATTACK_MOD",
+    "archetype": "barrage",
+    "rarity": "common",
+    "cost": 0,
+    "maxUses": 10,
+    "spriteId": "card_mag_overdrive_accel",
+    "description": "【加速弹·中口径】高速穿射并大幅压缩下一发回膛节拍与提升出膛速度，衔接引信后威力骤升。",
+    "tags": [
+      "barrage",
+      "magazine",
+      "accelerator",
+      "speed"
+    ],
+    "overlimitScalable": true,
+    "ballistics": {
+      "bulletRole": "accelerator",
+      "caliberWeight": 1,
+      "recoilKick": 48,
+      "heatLoad": 11,
+      "bloomDeg": 2.6,
+      "recoveryDelaySec": 0.12,
+      "nextSpeedMul": 1.32,
+      "nextRecoveryScale": 0.65
+    },
+    "effects": {
+      "fireProjectile": {
+        "count": 2,
+        "damageMul": 1.08,
+        "speed": 790,
+        "spreadDeg": 10,
+        "radius": 5.5,
+        "pierce": 1,
+        "spriteId": "proj_mag_overdrive"
+      }
+    }
+  },
+  {
+    "id": "mag_twin_feeder",
+    "name": "双联供弹芯",
+    "nameEn": "Twin Feeder",
+    "lifecycle": "STANDARD",
+    "category": "ATTACK_MOD",
+    "archetype": "barrage",
+    "rarity": "rare",
+    "cost": 0,
+    "maxUses": 10,
+    "spriteId": "card_mag_twin_feeder",
+    "description": "【加速弹·中口径】双联疾射并顺滑承接引信状态，加快后续弹夹供弹节拍，适合连绵不绝的弹流。",
+    "tags": [
+      "barrage",
+      "magazine",
+      "accelerator",
+      "multishot"
+    ],
+    "overlimitScalable": true,
+    "ballistics": {
+      "bulletRole": "accelerator",
+      "caliberWeight": 0.96,
+      "recoilKick": 42,
+      "heatLoad": 10,
+      "bloomDeg": 2.8,
+      "recoveryDelaySec": 0.11,
+      "nextSpeedMul": 1.18,
+      "nextRecoveryScale": 0.72
+    },
+    "effects": {
+      "fireProjectile": {
+        "count": 3,
+        "damageMul": 0.85,
+        "speed": 740,
+        "spreadDeg": 18,
+        "radius": 5,
+        "spriteId": "proj_mag_twin"
+      },
+      "drawCards": 1
+    }
+  },
+  {
+    "id": "mag_ricochet_accel",
+    "name": "折跃蓄能弹",
+    "nameEn": "Ricochet Accelerator",
+    "lifecycle": "STANDARD",
+    "category": "ATTACK_MOD",
+    "archetype": "barrage",
+    "rarity": "rare",
+    "cost": 1,
+    "maxUses": 8,
+    "spriteId": "card_mag_ricochet_accel",
+    "description": "【加速弹·中口径】射出多次折跃的棱镜弹，将弹壁折射势能蓄积给下一发终结弹。",
+    "tags": [
+      "barrage",
+      "magazine",
+      "accelerator",
+      "bounce"
+    ],
+    "overlimitScalable": true,
+    "ballistics": {
+      "bulletRole": "accelerator",
+      "caliberWeight": 1.08,
+      "recoilKick": 56,
+      "heatLoad": 13,
+      "bloomDeg": 3.2,
+      "recoveryDelaySec": 0.14,
+      "nextSpeedMul": 1.24,
+      "nextRecoveryScale": 0.76,
+      "reboundStackBonus": 2
+    },
+    "effects": {
+      "fireProjectile": {
+        "count": 2,
+        "damageMul": 1.12,
+        "speed": 720,
+        "spreadDeg": 20,
+        "radius": 5.8,
+        "bounces": 3,
+        "spriteId": "proj_mag_ricochet"
+      }
+    }
+  },
+  {
+    "id": "mag_rail_finisher",
+    "name": "重轨穿甲弹",
+    "nameEn": "Rail Finisher",
+    "lifecycle": "STANDARD",
+    "category": "DIRECT_STRIKE",
+    "archetype": "barrage",
+    "rarity": "rare",
+    "cost": 1,
+    "maxUses": 8,
+    "spriteId": "card_mag_rail_finisher",
+    "description": "【终结弹·重口径】轰出贯通战场的重型电磁轨弹，后座猛烈且回膛沉重，在引信加速链尾释放可瞬间融化强敌。",
+    "tags": [
+      "barrage",
+      "magazine",
+      "finisher",
+      "pierce"
+    ],
+    "overlimitScalable": true,
+    "ballistics": {
+      "bulletRole": "finisher",
+      "caliberWeight": 1.85,
+      "recoilKick": 165,
+      "heatLoad": 26,
+      "bloomDeg": 6.5,
+      "recoveryDelaySec": 0.28
+    },
+    "effects": {
+      "fireProjectile": {
+        "count": 1,
+        "damageMul": 2.35,
+        "speed": 1080,
+        "spreadDeg": 0,
+        "radius": 8.5,
+        "pierce": 6,
+        "isLaser": true,
+        "spriteId": "proj_mag_rail"
+      }
+    }
+  },
+  {
+    "id": "mag_shrapnel_finisher",
+    "name": "破片榴霰弹",
+    "nameEn": "Shrapnel Finisher",
+    "lifecycle": "STANDARD",
+    "category": "ATTACK_MOD",
+    "archetype": "barrage",
+    "rarity": "rare",
+    "cost": 1,
+    "maxUses": 8,
+    "spriteId": "card_mag_shrapnel_finisher",
+    "description": "【终结弹·重口径】近中程爆裂散射重型破片群，伴随高热与宽幅散布扩散，衔接连段时横扫整片弹幕区。",
+    "tags": [
+      "barrage",
+      "magazine",
+      "finisher",
+      "aoe"
+    ],
+    "overlimitScalable": true,
+    "ballistics": {
+      "bulletRole": "finisher",
+      "caliberWeight": 1.7,
+      "recoilKick": 150,
+      "heatLoad": 28,
+      "bloomDeg": 9.5,
+      "recoveryDelaySec": 0.26
+    },
+    "effects": {
+      "fireProjectile": {
+        "count": 6,
+        "damageMul": 0.88,
+        "speed": 650,
+        "spreadDeg": 44,
+        "radius": 6,
+        "splitCount": 1,
+        "spriteId": "proj_mag_shrapnel"
+      }
+    }
+  },
+  {
+    "id": "mag_nova_finisher",
+    "name": "延迟新星弹",
+    "nameEn": "Nova Finisher",
+    "lifecycle": "STANDARD",
+    "category": "DIRECT_STRIKE",
+    "archetype": "barrage",
+    "rarity": "epic",
+    "cost": 1,
+    "maxUses": 7,
+    "spriteId": "card_mag_nova_finisher",
+    "description": "【终结弹·重口径】射出高能延迟爆裂弹芯，后座力极强且循环较慢，引爆瞬间释放毁灭性连段冲击。",
+    "tags": [
+      "barrage",
+      "magazine",
+      "finisher",
+      "nova"
+    ],
+    "overlimitScalable": true,
+    "ballistics": {
+      "bulletRole": "finisher",
+      "caliberWeight": 1.95,
+      "recoilKick": 180,
+      "heatLoad": 30,
+      "bloomDeg": 7.5,
+      "recoveryDelaySec": 0.32
+    },
+    "effects": {
+      "fireProjectile": {
+        "count": 2,
+        "damageMul": 1.65,
+        "speed": 590,
+        "spreadDeg": 14,
+        "radius": 8.5,
+        "splitCount": 2,
+        "delayDetonateSec": 0.85,
+        "spriteId": "proj_mag_nova"
+      }
+    }
+  },
+  {
+    "id": "mag_cryo_vent",
+    "name": "液氮泄压弹",
+    "nameEn": "Cryo Vent",
+    "lifecycle": "STANDARD",
+    "category": "TACTICAL",
+    "archetype": "barrage",
+    "rarity": "common",
+    "cost": 0,
+    "maxUses": 10,
+    "spriteId": "card_mag_cryo_vent",
+    "description": "【稳压弹·轻口径】射出低温寒流弹，强力泄除枪管积热并收束准星散布，同时完整保留当前连段势能。",
+    "tags": [
+      "barrage",
+      "magazine",
+      "stabilizer",
+      "cooling"
+    ],
+    "overlimitScalable": true,
+    "ballistics": {
+      "bulletRole": "stabilizer",
+      "caliberWeight": 0.62,
+      "recoilKick": 12,
+      "heatLoad": 0,
+      "bloomDeg": 0,
+      "recoveryDelaySec": 0.09,
+      "heatVent": 48,
+      "bloomTightenDeg": 12
+    },
+    "effects": {
+      "fireProjectile": {
+        "count": 2,
+        "damageMul": 0.82,
+        "speed": 720,
+        "spreadDeg": 8,
+        "radius": 5,
+        "spriteId": "proj_mag_cryo"
+      },
+      "debuffEnemies": {
+        "radius": 200,
+        "slowMul": 0.72,
+        "durationSec": 3
+      }
+    }
+  },
+  {
+    "id": "mag_gyro_dampener",
+    "name": "陀螺抑震弹",
+    "nameEn": "Gyro Dampener",
+    "lifecycle": "STANDARD",
+    "category": "BUFF_LAW",
+    "archetype": "barrage",
+    "rarity": "rare",
+    "cost": 0,
+    "maxUses": 10,
+    "spriteId": "card_mag_gyro_dampener",
+    "description": "【稳压弹·轻口径】稳定枪身并收紧准星，彻底抵消下一发重型终结弹的后座击退，同时延续弹夹连击链。",
+    "tags": [
+      "barrage",
+      "magazine",
+      "stabilizer",
+      "recoil"
+    ],
+    "overlimitScalable": true,
+    "ballistics": {
+      "bulletRole": "stabilizer",
+      "caliberWeight": 0.7,
+      "recoilKick": 8,
+      "heatLoad": 0,
+      "bloomDeg": 0,
+      "recoveryDelaySec": 0.09,
+      "heatVent": 22,
+      "bloomTightenDeg": 9,
+      "cancelNextRecoil": true
+    },
+    "effects": {
+      "fireProjectile": {
+        "count": 1,
+        "damageMul": 0.9,
+        "speed": 780,
+        "spreadDeg": 0,
+        "radius": 5,
+        "pierce": 1,
+        "spriteId": "proj_mag_gyro"
+      },
+      "statSurvive": {
+        "shield": 6
+      }
+    }
+  },
+  {
+    "id": "mag_quick_rechamber",
+    "name": "旋膛快换弹",
+    "nameEn": "Quick Rechamber",
+    "lifecycle": "STANDARD",
+    "category": "TACTICAL",
+    "archetype": "barrage",
+    "rarity": "common",
+    "cost": 0,
+    "maxUses": 12,
+    "spriteId": "card_mag_quick_rechamber",
+    "description": "【换膛弹·轻口径】速射一轮轻弹后立刻将弹夹末位子弹旋入第一膛位，丝滑衔接口径连段并加速抽膛。",
+    "tags": [
+      "barrage",
+      "magazine",
+      "reorder",
+      "tactical"
+    ],
+    "overlimitScalable": true,
+    "ballistics": {
+      "bulletRole": "reorder",
+      "caliberWeight": 0.66,
+      "recoilKick": 18,
+      "heatLoad": 4,
+      "bloomDeg": 1,
+      "recoveryDelaySec": 0.08,
+      "nextRecoveryScale": 0.78,
+      "rotateBackToFront": true
+    },
+    "effects": {
+      "fireProjectile": {
+        "count": 2,
+        "damageMul": 0.86,
+        "speed": 750,
+        "spreadDeg": 10,
+        "radius": 4.8,
+        "spriteId": "proj_mag_rechamber"
+      }
+    }
+  },
+  {
+    "id": "temp_volatile_ember",
+    "name": "爆燃余烬弹",
+    "nameEn": "Volatile Ember",
+    "lifecycle": "EPHEMERAL",
+    "expireInPlays": 2,
+    "category": "DIRECT_STRIKE",
+    "archetype": "cascade",
+    "rarity": "common",
+    "cost": 0,
+    "spriteId": "card_temp_volatile_ember",
+    "description": "【临时·爆牌引爆】打出射出 1 枚追踪爆燃弹；手牌满溢爆牌时自动发射 2 枚高能追踪爆燃弹轰击敌人！",
+    "tags": [
+      "ephemeral",
+      "overdraw",
+      "volatile",
+      "infinite_fire"
+    ],
+    "overlimitScalable": true,
+    "effects": {
+      "fireProjectile": {
+        "count": 1,
+        "damageMul": 0.72,
+        "speed": 720,
+        "spreadDeg": 0,
+        "radius": 5.5,
+        "homing": 7,
+        "spriteId": "proj_overdraw_blast"
+      }
+    },
+    "onOverdrawEffects": {
+      "fireProjectile": {
+        "count": 2,
+        "damageMul": 0.95,
+        "speed": 760,
+        "spreadDeg": 24,
+        "radius": 6.5,
+        "homing": 9,
+        "spriteId": "proj_overdraw_blast"
+      }
+    }
+  },
+  {
+    "id": "overdraw_spark_conduit",
+    "name": "命中生卡导管",
+    "nameEn": "On-Hit Spark Conduit",
+    "lifecycle": "STANDARD",
+    "maxUses": 6,
+    "category": "BUFF_LAW",
+    "archetype": "cascade",
+    "rarity": "common",
+    "cost": 1,
+    "spriteId": "card_overdraw_spark_conduit",
+    "description": "开启 6 秒过载导管：提升射速，且友方弹幕命中敌人时有概率衍生【爆燃余烬弹】填满手牌。",
+    "tags": [
+      "buff",
+      "on_hit_generate",
+      "overdraw",
+      "infinite_fire"
+    ],
+    "overlimitScalable": false,
+    "effects": {
+      "addBuffLaw": {
+        "durationSec": 6,
+        "fireRateMul": 1.18,
+        "onHitGenerate": {
+          "cardId": "temp_volatile_ember",
+          "chance": 0.45,
+          "count": 1,
+          "cooldownSec": 0.25
+        }
+      },
+      "generateCard": {
+        "cardId": "temp_volatile_ember",
+        "count": 1
+      }
+    }
+  },
+  {
+    "id": "overdraw_arc_capacitor",
+    "name": "盈满电弧电容",
+    "nameEn": "Overdraw Arc Capacitor",
+    "lifecycle": "STANDARD",
+    "maxUses": 6,
+    "category": "GENERATOR",
+    "archetype": "cascade",
+    "rarity": "common",
+    "cost": 1,
+    "spriteId": "card_overdraw_arc_capacitor",
+    "description": "射出 2 枚电弧弹并衍生 2 张【爆燃余烬弹】；手牌满溢爆牌时自动释放 3 目标连锁闪电！",
+    "tags": [
+      "generator",
+      "overdraw",
+      "volatile",
+      "lightning"
+    ],
+    "overlimitScalable": true,
+    "effects": {
+      "fireProjectile": {
+        "count": 2,
+        "damageMul": 0.78,
+        "speed": 690,
+        "spreadDeg": 16,
+        "radius": 5,
+        "spriteId": "proj_overdraw_shrapnel"
+      },
+      "generateCard": {
+        "cardId": "temp_volatile_ember",
+        "count": 2
+      }
+    },
+    "onOverdrawEffects": {
+      "directStrike": {
+        "kind": "chain_lightning",
+        "damageMul": 1.15,
+        "radius": 260,
+        "targets": 3
+      }
+    }
+  },
+  {
+    "id": "overdraw_shrapnel_shell",
+    "name": "溢流破片弹壳",
+    "nameEn": "Overdraw Shrapnel Shell",
+    "lifecycle": "STANDARD",
+    "maxUses": 6,
+    "category": "DIRECT_STRIKE",
+    "archetype": "universal",
+    "rarity": "common",
+    "cost": 1,
+    "spriteId": "card_overdraw_shrapnel_shell",
+    "description": "发射 3 枚破片弹；若在满手牌时被爆牌，自动炸裂出 4 枚可弹射破片弹横扫附近敌人！",
+    "tags": [
+      "strike",
+      "overdraw",
+      "volatile",
+      "shrapnel"
+    ],
+    "overlimitScalable": true,
+    "effects": {
+      "fireProjectile": {
+        "count": 3,
+        "damageMul": 0.75,
+        "speed": 670,
+        "spreadDeg": 28,
+        "radius": 5,
+        "spriteId": "proj_overdraw_shrapnel"
+      }
+    },
+    "onOverdrawEffects": {
+      "fireProjectile": {
+        "count": 4,
+        "damageMul": 0.85,
+        "speed": 720,
+        "spreadDeg": 120,
+        "radius": 5.5,
+        "bounces": 1,
+        "homing": 4,
+        "spriteId": "proj_overdraw_shrapnel"
+      }
+    }
+  },
+  {
+    "id": "overdraw_magazine_surge",
+    "name": "弹匣溢流增压",
+    "nameEn": "Magazine Overdraw Surge",
+    "lifecycle": "STANDARD",
+    "maxUses": 5,
+    "category": "BUFF_LAW",
+    "archetype": "barrage",
+    "rarity": "rare",
+    "cost": 2,
+    "spriteId": "card_overdraw_magazine_surge",
+    "description": "7 秒内大幅加速射击，弹幕命中可衍生【碎片飞弹】，且任意卡牌爆牌时均会自动引爆追踪爆燃弹！",
+    "tags": [
+      "buff",
+      "on_hit_generate",
+      "overdraw",
+      "barrage"
+    ],
+    "overlimitScalable": false,
+    "effects": {
+      "addBuffLaw": {
+        "durationSec": 7,
+        "fireRateMul": 1.22,
+        "volatileOverdrawDamageMul": 0.95,
+        "onHitGenerate": {
+          "cardId": "temp_shard_bolt",
+          "chance": 0.4,
+          "count": 1,
+          "cooldownSec": 0.28
+        }
+      }
+    }
+  },
+  {
+    "id": "overdraw_hex_canister",
+    "name": "蚀毒溢爆罐",
+    "nameEn": "Volatile Hex Canister",
+    "lifecycle": "STANDARD",
+    "maxUses": 5,
+    "category": "CURSE_DEBUFF",
+    "archetype": "universal",
+    "rarity": "rare",
+    "cost": 1,
+    "spriteId": "card_overdraw_hex_canister",
+    "description": "施加范围易伤与减速并射出 2 枚蚀影弹；爆牌时立即引爆大范围易伤灼烧毒雾并发射 2 枚追踪爆燃弹！",
+    "tags": [
+      "debuff",
+      "overdraw",
+      "volatile",
+      "burn"
+    ],
+    "overlimitScalable": true,
+    "effects": {
+      "debuffEnemies": {
+        "radius": 260,
+        "vulnerableMul": 1.25,
+        "slowMul": 0.78,
+        "durationSec": 4.5
+      },
+      "fireProjectile": {
+        "count": 2,
+        "damageMul": 0.82,
+        "speed": 690,
+        "spreadDeg": 16,
+        "radius": 5.5,
+        "spriteId": "proj_hex_shard"
+      }
+    },
+    "onOverdrawEffects": {
+      "debuffEnemies": {
+        "radius": 300,
+        "vulnerableMul": 1.32,
+        "burnDps": 12,
+        "durationSec": 5
+      },
+      "fireProjectile": {
+        "count": 2,
+        "damageMul": 0.85,
+        "speed": 740,
+        "spreadDeg": 30,
+        "radius": 6,
+        "homing": 8,
+        "spriteId": "proj_overdraw_blast"
+      }
+    }
+  },
+  {
+    "id": "overdraw_volatile_payload",
+    "name": "高爆装药载荷",
+    "nameEn": "Volatile Meteor Payload",
+    "lifecycle": "STANDARD",
+    "maxUses": 5,
+    "category": "DIRECT_STRIKE",
+    "archetype": "cascade",
+    "rarity": "rare",
+    "cost": 1,
+    "spriteId": "card_overdraw_volatile_payload",
+    "description": "在瞄准点引爆陨星冲击并抽 1 张牌；若在满手牌时爆牌，自动触发高范围陨星爆裂并获得护盾！",
+    "tags": [
+      "strike",
+      "overdraw",
+      "volatile",
+      "aoe"
+    ],
+    "overlimitScalable": true,
+    "effects": {
+      "directStrike": {
+        "kind": "meteor_aoe",
+        "damageMul": 1.45,
+        "radius": 150
+      },
+      "drawCards": 1
+    },
+    "onOverdrawEffects": {
+      "directStrike": {
+        "kind": "meteor_aoe",
+        "damageMul": 1.65,
+        "radius": 180
+      },
+      "statSurvive": {
+        "shield": 10
+      }
+    }
+  },
+  {
+    "id": "overdraw_rapid_feeder",
+    "name": "高速供弹机",
+    "nameEn": "Rapid Overdraw Feeder",
+    "lifecycle": "STANDARD",
+    "maxUses": 5,
+    "category": "GENERATOR",
+    "archetype": "cascade",
+    "rarity": "rare",
+    "cost": 1,
+    "spriteId": "card_overdraw_rapid_feeder",
+    "description": "瞬间衍生 2 张【爆燃余烬弹】、抽 2 张牌并回复 1 能量；爆牌时自动发射 3 枚追踪爆燃弹并补充子弹时间！",
+    "tags": [
+      "generator",
+      "draw",
+      "overdraw",
+      "infinite_fire"
+    ],
+    "overlimitScalable": false,
+    "effects": {
+      "generateCard": {
+        "cardId": "temp_volatile_ember",
+        "count": 2
+      },
+      "drawCards": 2,
+      "gainEnergy": 1
+    },
+    "onOverdrawEffects": {
+      "fireProjectile": {
+        "count": 3,
+        "damageMul": 0.9,
+        "speed": 760,
+        "spreadDeg": 45,
+        "radius": 6,
+        "homing": 9,
+        "spriteId": "proj_overdraw_blast"
+      },
+      "gainBulletTime": 8
+    }
+  },
+  {
+    "id": "overdraw_chain_detonator",
+    "name": "连锁爆牌引信",
+    "nameEn": "Overdraw Chain Detonator",
+    "lifecycle": "STANDARD",
+    "maxUses": 4,
+    "category": "BUFF_LAW",
+    "archetype": "cascade",
+    "rarity": "epic",
+    "cost": 2,
+    "spriteId": "card_overdraw_chain_detonator",
+    "description": "获得护盾并开启 8 秒爆牌引信：命中高速衍生【爆燃余烬弹】，且所有爆牌都将触发高倍追踪爆燃轰击！",
+    "tags": [
+      "buff",
+      "on_hit_generate",
+      "overdraw",
+      "volatile"
+    ],
+    "overlimitScalable": false,
+    "effects": {
+      "addBuffLaw": {
+        "durationSec": 8,
+        "shield": 16,
+        "volatileOverdrawDamageMul": 1.35,
+        "onHitGenerate": {
+          "cardId": "temp_volatile_ember",
+          "chance": 0.55,
+          "count": 1,
+          "cooldownSec": 0.22
+        }
+      }
+    }
+  },
+  {
+    "id": "overdraw_storm_core",
+    "name": "雷暴溢流核心",
+    "nameEn": "Overdraw Storm Core",
+    "lifecycle": "STANDARD",
+    "maxUses": 4,
+    "category": "DIRECT_STRIKE",
+    "archetype": "universal",
+    "rarity": "epic",
+    "cost": 2,
+    "spriteId": "card_overdraw_storm_core",
+    "description": "召唤 5 目标雷暴连锁闪电并抽 2 张牌；爆牌时自动释放强化雷暴闪电并对周围敌人施加易伤！",
+    "tags": [
+      "strike",
+      "lightning",
+      "overdraw",
+      "volatile"
+    ],
+    "overlimitScalable": true,
+    "effects": {
+      "directStrike": {
+        "kind": "chain_lightning",
+        "damageMul": 1.8,
+        "radius": 300,
+        "targets": 5
+      },
+      "drawCards": 2
+    },
+    "onOverdrawEffects": {
+      "directStrike": {
+        "kind": "chain_lightning",
+        "damageMul": 1.9,
+        "radius": 320,
+        "targets": 5
+      },
+      "debuffEnemies": {
+        "radius": 280,
+        "vulnerableMul": 1.28,
+        "durationSec": 4.5
+      }
+    }
+  },
+  {
+    "id": "spec_overdraw_singularity",
+    "name": "奇点爆牌引力阱",
+    "nameEn": "Overdraw Singularity Trap",
+    "lifecycle": "SPECIAL",
+    "specialRule": "STREAK_FREE",
+    "streakRequired": 3,
+    "category": "TACTICAL",
+    "archetype": "cascade",
+    "rarity": "epic",
+    "cost": 1,
+    "spriteId": "card_spec_overdraw_singularity",
+    "description": "【特殊·连杀免耗】在瞄准点张开黑洞聚怪并衍生 2 张【爆燃余烬弹】；爆牌时自动张开奇点黑洞并齐射 3 枚追踪爆燃弹！",
+    "tags": [
+      "special",
+      "tactical",
+      "overdraw",
+      "volatile"
+    ],
+    "overlimitScalable": true,
+    "effects": {
+      "tactical": {
+        "kind": "black_hole",
+        "radius": 220,
+        "power": 1.35
+      },
+      "generateCard": {
+        "cardId": "temp_volatile_ember",
+        "count": 2
+      }
+    },
+    "onOverdrawEffects": {
+      "tactical": {
+        "kind": "black_hole",
+        "radius": 240,
+        "power": 1.5
+      },
+      "fireProjectile": {
+        "count": 3,
+        "damageMul": 1,
+        "speed": 750,
+        "spreadDeg": 60,
+        "radius": 6.5,
+        "homing": 9,
+        "spriteId": "proj_overdraw_blast"
+      }
+    }
+  },
+  {
+    "id": "law_infinite_overdrive",
+    "name": "无限火力超限律",
+    "nameEn": "Law of Infinite Overdrive",
+    "lifecycle": "STANDARD",
+    "maxUses": 4,
+    "category": "BUFF_LAW",
+    "archetype": "cascade",
+    "rarity": "law",
+    "cost": 2,
+    "spriteId": "card_law_infinite_overdrive",
+    "description": "【律法】10 秒内进入无限火力：命中高频衍生【爆燃余烬弹】、自动串联 0 费牌、大幅提升射速且任意爆牌触发追踪爆燃；自身爆牌时触发 4 目标雷暴并返还 1 能量！",
+    "tags": [
+      "law",
+      "buff",
+      "on_hit_generate",
+      "overdraw",
+      "infinite_fire"
+    ],
+    "overlimitScalable": true,
+    "effects": {
+      "addBuffLaw": {
+        "durationSec": 10,
+        "fireRateMul": 1.28,
+        "autoChainNext": true,
+        "volatileOverdrawDamageMul": 1.5,
+        "onHitGenerate": {
+          "cardId": "temp_volatile_ember",
+          "chance": 0.65,
+          "count": 1,
+          "cooldownSec": 0.18
+        }
+      },
+      "generateCard": {
+        "cardId": "temp_volatile_ember",
+        "count": 2
+      }
+    },
+    "onOverdrawEffects": {
+      "directStrike": {
+        "kind": "chain_lightning",
+        "damageMul": 1.75,
+        "radius": 320,
+        "targets": 4
+      },
+      "gainEnergy": 1
+    }
+  },
+  {
+    "id": "quick_mag_dump",
+    "name": "速卸弹匣",
+    "nameEn": "Quick Mag Dump",
+    "lifecycle": "STANDARD",
+    "specialRule": "HAND_DUMP",
+    "category": "TACTICAL",
+    "archetype": "barrage",
+    "rarity": "common",
+    "cost": 1,
+    "maxUses": 8,
+    "spriteId": "card_quick_mag_dump",
+    "description": "【普通·快速倾泻】弃置其余全部手牌，每弃置 1 张强化本轮齐射伤害并回复子弹时间，随后清空手牌触发末发连携。",
+    "tags": [
+      "last_shot",
+      "hand_dump",
+      "barrage"
+    ],
+    "overlimitScalable": true,
+    "effects": {
+      "handDump": {
+        "mode": "discard",
+        "maxCards": 6,
+        "damageMulPerCard": 0.16,
+        "gainBulletTimePerCard": 3
+      },
+      "fireProjectile": {
+        "count": 3,
+        "damageMul": 0.92,
+        "speed": 780,
+        "spreadDeg": 22,
+        "radius": 5,
+        "pierce": 1,
+        "spriteId": "proj_last_shot_round"
+      }
+    }
+  },
+  {
+    "id": "fan_the_hammer",
+    "name": "狂风压锤",
+    "nameEn": "Fan the Hammer",
+    "lifecycle": "SPECIAL",
+    "specialRule": "HAND_DUMP",
+    "category": "ATTACK_MOD",
+    "archetype": "universal",
+    "rarity": "rare",
+    "cost": 1,
+    "maxUses": 7,
+    "spriteId": "card_fan_the_hammer",
+    "description": "【特殊·快速倾泻】免费自动连续击发手中至多 2 张其余卡牌并补射 3 发高速穿透弹，瞬间压空弹匣进入末发循环。",
+    "tags": [
+      "special",
+      "last_shot",
+      "hand_dump",
+      "auto_cast"
+    ],
+    "overlimitScalable": true,
+    "effects": {
+      "handDump": {
+        "mode": "auto_cast",
+        "maxCards": 2,
+        "gainBulletTimePerCard": 5
+      },
+      "fireProjectile": {
+        "count": 3,
+        "damageMul": 0.95,
+        "speed": 760,
+        "spreadDeg": 20,
+        "radius": 5,
+        "pierce": 1,
+        "spriteId": "proj_last_shot_round"
+      }
+    }
+  },
+  {
+    "id": "cascade_vent_purge",
+    "name": "过载排空阀",
+    "nameEn": "Overload Vent Purge",
+    "lifecycle": "STANDARD",
+    "specialRule": "HAND_DUMP",
+    "category": "GENERATOR",
+    "archetype": "cascade",
+    "rarity": "rare",
+    "cost": 0,
+    "maxUses": 7,
+    "spriteId": "card_cascade_vent_purge",
+    "description": "【普通·快速倾泻】0 费排空全部其余手牌，每排空 1 张回复能量与子弹时间，并短时提升射速。",
+    "tags": [
+      "last_shot",
+      "hand_dump",
+      "energy",
+      "cascade"
+    ],
+    "overlimitScalable": true,
+    "effects": {
+      "handDump": {
+        "mode": "discard",
+        "maxCards": 6,
+        "gainEnergyPerCard": 0.45,
+        "gainBulletTimePerCard": 5
+      },
+      "addBuffLaw": {
+        "durationSec": 5,
+        "fireRateMul": 1.25
+      }
+    }
+  },
+  {
+    "id": "verdict_empty_sheath",
+    "name": "空匣拔刀式",
+    "nameEn": "Empty Sheath Draw",
+    "lifecycle": "SPECIAL",
+    "specialRule": "HAND_DUMP",
+    "category": "BUFF_LAW",
+    "archetype": "verdict",
+    "rarity": "epic",
+    "cost": 1,
+    "maxUses": 6,
+    "spriteId": "card_verdict_empty_sheath",
+    "description": "【特殊·快速倾泻】弃置其余全部手牌强化电弧斩击、叠 2 层裁决蓄力并回复子弹时间，直接进入空手末发态。",
+    "tags": [
+      "special",
+      "last_shot",
+      "hand_dump",
+      "verdict"
+    ],
+    "overlimitScalable": true,
+    "effects": {
+      "handDump": {
+        "mode": "discard",
+        "maxCards": 6,
+        "damageMulPerCard": 0.25,
+        "gainBulletTimePerCard": 6
+      },
+      "verdictCharge": {
+        "stacks": 2,
+        "multPerStack": 0.8
+      },
+      "directStrike": {
+        "kind": "chain_lightning",
+        "damageMul": 1.4,
+        "radius": 340,
+        "targets": 3
+      }
+    }
+  },
+  {
+    "id": "empty_chamber_protocol",
+    "name": "空仓装填协议",
+    "nameEn": "Empty Chamber Protocol",
+    "lifecycle": "STANDARD",
+    "category": "GENERATOR",
+    "archetype": "universal",
+    "rarity": "common",
+    "cost": 1,
+    "maxUses": 6,
+    "spriteId": "card_empty_chamber_protocol",
+    "description": "【普通·空手供弹】回复子弹时间并激活 7 秒空仓协议：每次打空手牌时自动装填 1 张 0 费【终末孤弹】。",
+    "tags": [
+      "last_shot",
+      "empty_hand",
+      "generator"
+    ],
+    "overlimitScalable": true,
+    "effects": {
+      "addBuffLaw": {
+        "durationSec": 7,
+        "emptyHandGenerateCardId": "temp_last_bullet",
+        "fireRateMul": 1.15
+      },
+      "gainBulletTime": 10
+    }
+  },
+  {
+    "id": "phantom_cylinder_loop",
+    "name": "幽影轮盘回路",
+    "nameEn": "Phantom Cylinder Loop",
+    "lifecycle": "STANDARD",
+    "category": "GENERATOR",
+    "archetype": "cascade",
+    "rarity": "rare",
+    "cost": 1,
+    "maxUses": 6,
+    "spriteId": "card_phantom_cylinder_loop",
+    "description": "【普通·空手供弹】立即衍生 1 张【终末孤弹】，并在 8 秒内于手牌清空时持续装填【回响终弹】。",
+    "tags": [
+      "last_shot",
+      "empty_hand",
+      "generator",
+      "cascade"
+    ],
+    "overlimitScalable": true,
+    "effects": {
+      "addBuffLaw": {
+        "durationSec": 8,
+        "emptyHandGenerateCardId": "temp_echo_final_round",
+        "damageMul": 1.12
+      },
+      "generateCard": {
+        "cardId": "temp_last_bullet",
+        "count": 1,
+        "toHand": true
+      }
+    }
+  },
+  {
+    "id": "hive_final_feeder",
+    "name": "蜂巢末弹供弹器",
+    "nameEn": "Hive Final Feeder",
+    "lifecycle": "STANDARD",
+    "category": "SUMMON",
+    "archetype": "swarm",
+    "rarity": "rare",
+    "cost": 1,
+    "maxUses": 6,
+    "spriteId": "card_hive_final_feeder",
+    "description": "【普通·空手供弹】部署 1 架护航无人机，并开启 7.5 秒末弹供弹回路：手牌打空时自动装填【末息蜂刺】。",
+    "tags": [
+      "last_shot",
+      "empty_hand",
+      "summon",
+      "swarm"
+    ],
+    "overlimitScalable": true,
+    "effects": {
+      "spawnSummon": {
+        "summonType": "drone",
+        "count": 1,
+        "hp": 50,
+        "damageMul": 1,
+        "fireInterval": 0.52,
+        "durationSec": 12,
+        "inheritMods": true,
+        "spriteId": "summon_drone"
+      },
+      "addBuffLaw": {
+        "durationSec": 7.5,
+        "emptyHandGenerateCardId": "temp_swarm_final_sting"
+      }
+    }
+  },
+  {
+    "id": "barrage_last_breech",
+    "name": "弹幕终末闭锁",
+    "nameEn": "Barrage Last Breech",
+    "lifecycle": "STANDARD",
+    "category": "ATTACK_MOD",
+    "archetype": "barrage",
+    "rarity": "epic",
+    "cost": 1,
+    "maxUses": 6,
+    "spriteId": "card_barrage_last_breech",
+    "description": "【普通·空手供弹】强化弹道齐射与弹射，同时开启 7 秒末发闭锁：手牌打空时自动装填【终末孤弹】。",
+    "tags": [
+      "last_shot",
+      "empty_hand",
+      "attack_mod",
+      "barrage"
+    ],
+    "overlimitScalable": true,
+    "effects": {
+      "addAttackMod": {
+        "durationSec": 5.5,
+        "bonusProjectiles": 1,
+        "bounceAdd": 1,
+        "critChanceAdd": 0.08,
+        "inheritToSummons": true
+      },
+      "addBuffLaw": {
+        "durationSec": 6.5,
+        "emptyHandGenerateCardId": "temp_last_bullet"
+      }
+    }
+  },
+  {
+    "id": "temp_last_bullet",
+    "name": "终末孤弹",
+    "nameEn": "Last Bullet",
+    "lifecycle": "EPHEMERAL",
+    "specialRule": "LAST_SHOT_AMPLIFY",
+    "category": "ATTACK_MOD",
+    "archetype": "universal",
+    "rarity": "common",
+    "cost": 0,
+    "expireInPlays": 2,
+    "spriteId": "card_temp_last_bullet",
+    "description": "【临时·末发增幅】0 费疾射 2 发高速追踪穿透弹；作为手牌唯一一张打出时随末发连击层数递增威力，并循环再装填 1 张【终末孤弹】！",
+    "tags": [
+      "ephemeral",
+      "zero_cost",
+      "last_shot",
+      "loop"
+    ],
+    "overlimitScalable": true,
+    "effects": {
+      "fireProjectile": {
+        "count": 2,
+        "damageMul": 1.25,
+        "speed": 840,
+        "spreadDeg": 8,
+        "radius": 6,
+        "pierce": 1,
+        "homing": 3.5,
+        "spriteId": "proj_last_shot_round"
+      },
+      "lastShotAmplify": {
+        "baseMul": 1.35,
+        "perStreakBonus": 0.22,
+        "maxStreakMul": 3.6,
+        "loopCardId": "temp_last_bullet"
+      },
+      "gainBulletTime": 4
+    }
+  },
+  {
+    "id": "temp_echo_final_round",
+    "name": "回响终弹",
+    "nameEn": "Echo Final Round",
+    "lifecycle": "EPHEMERAL",
+    "specialRule": "LAST_SHOT_AMPLIFY",
+    "category": "DIRECT_STRIKE",
+    "archetype": "cascade",
+    "rarity": "rare",
+    "cost": 0,
+    "expireInPlays": 2,
+    "spriteId": "card_temp_echo_final_round",
+    "description": "【临时·末发增幅】0 费发射分裂新星弹并劈落链式雷弧；作为唯一手牌打出时随末发连击递增威力，并自循环装填 1 张【回响终弹】！",
+    "tags": [
+      "ephemeral",
+      "zero_cost",
+      "last_shot",
+      "loop",
+      "cascade"
+    ],
+    "overlimitScalable": true,
+    "effects": {
+      "fireProjectile": {
+        "count": 1,
+        "damageMul": 1.15,
+        "speed": 800,
+        "spreadDeg": 0,
+        "radius": 7,
+        "splitCount": 2,
+        "spriteId": "proj_last_shot_nova"
+      },
+      "directStrike": {
+        "kind": "chain_lightning",
+        "damageMul": 0.95,
+        "radius": 340,
+        "targets": 3
+      },
+      "lastShotAmplify": {
+        "baseMul": 1.4,
+        "perStreakBonus": 0.24,
+        "maxStreakMul": 3.8,
+        "loopCardId": "temp_echo_final_round"
+      }
+    }
+  },
+  {
+    "id": "temp_swarm_final_sting",
+    "name": "末息蜂刺",
+    "nameEn": "Final Hive Sting",
+    "lifecycle": "EPHEMERAL",
+    "specialRule": "LAST_SHOT_AMPLIFY",
+    "category": "SUMMON",
+    "archetype": "swarm",
+    "rarity": "rare",
+    "cost": 0,
+    "expireInPlays": 2,
+    "spriteId": "card_temp_swarm_final_sting",
+    "description": "【临时·末发增幅】0 费齐射 3 枚高追踪蜂刺并获少量护盾；作为唯一手牌打出时随末发连击递增威力并自循环装填！",
+    "tags": [
+      "ephemeral",
+      "zero_cost",
+      "last_shot",
+      "loop",
+      "swarm"
+    ],
+    "overlimitScalable": true,
+    "effects": {
+      "fireProjectile": {
+        "count": 3,
+        "damageMul": 0.95,
+        "speed": 760,
+        "spreadDeg": 18,
+        "radius": 5,
+        "homing": 5.5,
+        "spriteId": "proj_last_shot_round"
+      },
+      "statSurvive": {
+        "shield": 4
+      },
+      "lastShotAmplify": {
+        "baseMul": 1.35,
+        "perStreakBonus": 0.22,
+        "maxStreakMul": 3.5,
+        "loopCardId": "temp_swarm_final_sting"
+      }
+    }
+  },
+  {
+    "id": "spec_final_verdict_round",
+    "name": "终章裁决弹",
+    "nameEn": "Final Verdict Round",
+    "lifecycle": "SPECIAL",
+    "specialRule": "LAST_SHOT_AMPLIFY",
+    "category": "DIRECT_STRIKE",
+    "archetype": "verdict",
+    "rarity": "epic",
+    "cost": 1,
+    "maxUses": 6,
+    "spriteId": "card_spec_final_verdict_round",
+    "description": "【特殊·末发增幅】轰出重型穿透裁决弹并叠 2 层裁决蓄力；作为唯一手牌打出时获得巨额末发增幅并装填 1 张【终末孤弹】续接循环！",
+    "tags": [
+      "special",
+      "last_shot",
+      "verdict",
+      "loop"
+    ],
+    "overlimitScalable": true,
+    "effects": {
+      "fireProjectile": {
+        "count": 1,
+        "damageMul": 2.1,
+        "speed": 920,
+        "spreadDeg": 0,
+        "radius": 9,
+        "pierce": 3,
+        "spriteId": "proj_last_shot_nova"
+      },
+      "verdictCharge": {
+        "stacks": 2,
+        "multPerStack": 0.85
+      },
+      "lastShotAmplify": {
+        "baseMul": 1.6,
+        "perStreakBonus": 0.28,
+        "maxStreakMul": 4.2,
+        "loopCardId": "temp_last_bullet"
       }
     }
   },
@@ -4827,5 +6313,451 @@
         "critMulAdd": 0.35
       }
     }
+  },
+  {
+    "id": "growth_ember_seed",
+    "name": "余烬生长弹",
+    "nameEn": "Ember Growth Seed",
+    "lifecycle": "STANDARD",
+    "category": "ATTACK_MOD",
+    "archetype": "universal",
+    "subArchetype": "growth",
+    "rarity": "common",
+    "cost": 1,
+    "maxUses": 12,
+    "recoilWeight": 0.14,
+    "spriteId": "card_growth_ember_seed",
+    "description": "发射 2 发追踪生长弹；每次打出永久为本卡叠加 +1 成长层（上限 30 层，每层 +12% 独立倍率）。",
+    "tags": [
+      "growth",
+      "projectile",
+      "scaling",
+      "universal"
+    ],
+    "effects": {
+      "fireProjectile": {
+        "count": 2,
+        "damageMul": 1.05,
+        "speed": 620,
+        "spreadDeg": 10,
+        "radius": 6,
+        "homing": 3.2,
+        "spriteId": "proj_growth_seed"
+      },
+      "cardGrowth": {
+        "target": "self",
+        "stacks": 1,
+        "maxStacks": 30
+      }
+    },
+    "overlimitScalable": true
+  },
+  {
+    "id": "growth_blood_temper",
+    "name": "淬锋成长刺",
+    "nameEn": "Tempered Growth Thorn",
+    "lifecycle": "STANDARD",
+    "category": "DIRECT_STRIKE",
+    "archetype": "barrage",
+    "subArchetype": "growth",
+    "rarity": "rare",
+    "cost": 2,
+    "maxUses": 10,
+    "recoilWeight": 0.28,
+    "spriteId": "card_growth_blood_temper",
+    "description": "发射 3 发穿透荆棘弹；每次打出永久使本卡 +2 成长层，并令全手牌 +1 成长层。",
+    "tags": [
+      "growth",
+      "barrage",
+      "pierce",
+      "scaling"
+    ],
+    "effects": {
+      "fireProjectile": {
+        "count": 3,
+        "damageMul": 1.22,
+        "speed": 740,
+        "spreadDeg": 14,
+        "radius": 6,
+        "pierce": 2,
+        "spriteId": "proj_growth_thorn"
+      },
+      "cardGrowth": {
+        "target": "hand_all",
+        "stacks": 1,
+        "maxStacks": 30
+      }
+    },
+    "overlimitScalable": true
+  },
+  {
+    "id": "growth_kill_bloom",
+    "name": "狩猎绽放印",
+    "nameEn": "Hunter Bloom Sigil",
+    "lifecycle": "STANDARD",
+    "category": "DIRECT_STRIKE",
+    "archetype": "universal",
+    "subArchetype": "growth",
+    "rarity": "rare",
+    "cost": 2,
+    "maxUses": 10,
+    "recoilWeight": 0.26,
+    "spriteId": "card_growth_kill_bloom",
+    "description": "在手牌中时每击杀 1 名敌人永久 +1 成长层（Boss +2）；打出时释放 4 发分裂绽放弹并自身 +1 成长层。",
+    "tags": [
+      "growth",
+      "kill_charge",
+      "split",
+      "universal"
+    ],
+    "effects": {
+      "fireProjectile": {
+        "count": 4,
+        "damageMul": 1.15,
+        "speed": 650,
+        "spreadDeg": 22,
+        "radius": 7,
+        "splitCount": 2,
+        "spriteId": "proj_growth_bloom"
+      },
+      "cardGrowth": {
+        "target": "self",
+        "stacks": 1,
+        "growOnKill": 1,
+        "maxStacks": 30
+      }
+    },
+    "overlimitScalable": true
+  },
+  {
+    "id": "growth_iron_bark",
+    "name": "铁木甲壳阵",
+    "nameEn": "Ironbark Growth Shell",
+    "lifecycle": "STANDARD",
+    "category": "STAT_SURVIVE",
+    "archetype": "swarm",
+    "subArchetype": "growth",
+    "rarity": "common",
+    "cost": 1,
+    "maxUses": 10,
+    "recoilWeight": 0.16,
+    "spriteId": "card_growth_iron_bark",
+    "description": "获得 16 护盾与每层成长额外 +4 护盾；永久使本卡 +1 成长层并抽 1 张牌。",
+    "tags": [
+      "growth",
+      "swarm",
+      "shield",
+      "survive"
+    ],
+    "effects": {
+      "statSurvive": {
+        "shield": 16
+      },
+      "drawCards": 1,
+      "cardGrowth": {
+        "target": "self",
+        "stacks": 1,
+        "shieldPerStack": 4,
+        "maxStacks": 30
+      }
+    }
+  },
+  {
+    "id": "growth_echo_sprout",
+    "name": "回响催芽炉",
+    "nameEn": "Echo Sprout Catalyst",
+    "lifecycle": "STANDARD",
+    "category": "GENERATOR",
+    "archetype": "cascade",
+    "subArchetype": "growth",
+    "rarity": "rare",
+    "cost": 1,
+    "maxUses": 8,
+    "recoilWeight": 0.15,
+    "spriteId": "card_growth_echo_sprout",
+    "description": "随机令牌库中 1 张非临时牌永久 +2 成长层，并衍生 1 张 0 费临时裂片弹与回复 +0.6 能量。",
+    "tags": [
+      "growth",
+      "cascade",
+      "generator",
+      "scaling"
+    ],
+    "effects": {
+      "generateCard": {
+        "cardId": "temp_shard_bolt",
+        "count": 1,
+        "toHand": true
+      },
+      "gainEnergy": 0.6,
+      "cardGrowth": {
+        "target": "deck_random",
+        "stacks": 2,
+        "maxStacks": 30
+      }
+    }
+  },
+  {
+    "id": "growth_law_of_evolution",
+    "name": "法则·永续进化",
+    "nameEn": "Law of Perpetual Growth",
+    "lifecycle": "SPECIAL",
+    "category": "BUFF_LAW",
+    "archetype": "universal",
+    "subArchetype": "growth",
+    "rarity": "law",
+    "cost": 2,
+    "maxUses": 6,
+    "specialRule": "ECHO_REPEAT",
+    "recoilWeight": 0.34,
+    "spriteId": "card_growth_law_of_evolution",
+    "description": "【回响重复】触发两次：令牌库中所有成长标签牌永久 +1 成长层，获得 6 秒全伤害 ×1.18 与 +12 子弹时间。",
+    "tags": [
+      "growth",
+      "law",
+      "buff",
+      "scaling",
+      "universal"
+    ],
+    "effects": {
+      "addBuffLaw": {
+        "durationSec": 6,
+        "damageMul": 1.18,
+        "critChanceAdd": 0.1
+      },
+      "gainBulletTime": 12,
+      "cardGrowth": {
+        "target": "growth_tagged",
+        "stacks": 1,
+        "maxStacks": 30
+      }
+    }
+  },
+  {
+    "id": "point_focus_prism",
+    "name": "蓄点棱镜弹",
+    "nameEn": "Point Focus Prism",
+    "lifecycle": "STANDARD",
+    "category": "ATTACK_MOD",
+    "archetype": "universal",
+    "subArchetype": "point_stack",
+    "rarity": "common",
+    "cost": 1,
+    "maxUses": 10,
+    "recoilWeight": 0.16,
+    "spriteId": "card_point_focus_prism",
+    "description": "发射 2 发追踪棱镜弹，叠加 +2 层可消耗裁决点数并回复 +10 子弹时间。",
+    "tags": [
+      "point_stack",
+      "charge",
+      "projectile",
+      "universal"
+    ],
+    "effects": {
+      "fireProjectile": {
+        "count": 2,
+        "damageMul": 1,
+        "speed": 660,
+        "spreadDeg": 10,
+        "radius": 6,
+        "homing": 3.5,
+        "spriteId": "proj_point_prism"
+      },
+      "verdictCharge": {
+        "stacks": 2,
+        "multPerStack": 0.25
+      },
+      "gainBulletTime": 10
+    },
+    "overlimitScalable": true
+  },
+  {
+    "id": "point_overcharge_surge",
+    "name": "点数倾泻炮",
+    "nameEn": "Point Overcharge Surge",
+    "lifecycle": "STANDARD",
+    "category": "DIRECT_STRIKE",
+    "archetype": "universal",
+    "subArchetype": "point_stack",
+    "rarity": "rare",
+    "cost": 2,
+    "maxUses": 8,
+    "recoilWeight": 0.34,
+    "spriteId": "card_point_overcharge_surge",
+    "description": "消耗最多 6 层点数，每消耗 1 层使本次 3 发穿透光束伤害 +24%；未蓄点时仍发射基础光束。",
+    "tags": [
+      "point_stack",
+      "burst",
+      "pierce",
+      "universal"
+    ],
+    "effects": {
+      "spendPoints": {
+        "maxSpend": 6,
+        "minSpend": 1,
+        "damageMulPerPoint": 0.24
+      },
+      "fireProjectile": {
+        "count": 3,
+        "damageMul": 1.25,
+        "speed": 820,
+        "spreadDeg": 12,
+        "radius": 7,
+        "pierce": 3,
+        "isLaser": true,
+        "spriteId": "proj_point_surge"
+      }
+    },
+    "overlimitScalable": true
+  },
+  {
+    "id": "point_aegis_convert",
+    "name": "点数转盾律",
+    "nameEn": "Point Aegis Converter",
+    "lifecycle": "STANDARD",
+    "category": "STAT_SURVIVE",
+    "archetype": "universal",
+    "subArchetype": "point_stack",
+    "rarity": "common",
+    "cost": 1,
+    "maxUses": 8,
+    "recoilWeight": 0.14,
+    "spriteId": "card_point_aegis_convert",
+    "description": "获得 12 基础护盾；消耗最多 4 层点数，每层额外转化为 9 护盾并每 2 层抽 1 张牌。",
+    "tags": [
+      "point_stack",
+      "shield",
+      "survive",
+      "draw",
+      "universal"
+    ],
+    "effects": {
+      "statSurvive": {
+        "shield": 12
+      },
+      "spendPoints": {
+        "maxSpend": 4,
+        "minSpend": 1,
+        "shieldPerPoint": 9,
+        "drawPerPoints": 2
+      }
+    }
+  },
+  {
+    "id": "point_kinetic_refund",
+    "name": "点数回能阀",
+    "nameEn": "Point Kinetic Refund",
+    "lifecycle": "STANDARD",
+    "category": "TACTICAL",
+    "archetype": "cascade",
+    "subArchetype": "point_stack",
+    "rarity": "rare",
+    "cost": 1,
+    "maxUses": 8,
+    "recoilWeight": 0.12,
+    "spriteId": "card_point_kinetic_refund",
+    "description": "消耗最多 4 层点数，每层返还 +0.55 能量并每 2 层抽 1 张牌；触发一次小型连锁雷击。",
+    "tags": [
+      "point_stack",
+      "cascade",
+      "energy",
+      "draw",
+      "tactical"
+    ],
+    "effects": {
+      "spendPoints": {
+        "maxSpend": 4,
+        "minSpend": 1,
+        "energyPerPoint": 0.55,
+        "drawPerPoints": 2,
+        "damageMulPerPoint": 0.15
+      },
+      "directStrike": {
+        "kind": "chain_lightning",
+        "damageMul": 1.05,
+        "radius": 260,
+        "targets": 3
+      }
+    }
+  },
+  {
+    "id": "point_growth_infuse",
+    "name": "点数灌注炉",
+    "nameEn": "Point Growth Infuser",
+    "lifecycle": "STANDARD",
+    "category": "BUFF_LAW",
+    "archetype": "verdict",
+    "subArchetype": "point_stack",
+    "rarity": "epic",
+    "cost": 1,
+    "maxUses": 6,
+    "recoilWeight": 0.2,
+    "spriteId": "card_point_growth_infuse",
+    "description": "【跨流派·蓄点×成长】消耗最多 4 层点数，每层向随机手牌永久灌注 +1 成长层，并赋予 5 秒暴击率 +15%。",
+    "tags": [
+      "point_stack",
+      "growth",
+      "verdict",
+      "buff",
+      "scaling"
+    ],
+    "effects": {
+      "spendPoints": {
+        "maxSpend": 4,
+        "minSpend": 1,
+        "growthPerPoint": 1
+      },
+      "addBuffLaw": {
+        "durationSec": 5,
+        "critChanceAdd": 0.15,
+        "damageMul": 1.15
+      }
+    }
+  },
+  {
+    "id": "point_law_of_ledger",
+    "name": "法则·清算账簿",
+    "nameEn": "Law of the Point Ledger",
+    "lifecycle": "SPECIAL",
+    "category": "DIRECT_STRIKE",
+    "archetype": "universal",
+    "subArchetype": "point_stack",
+    "rarity": "law",
+    "cost": 2,
+    "maxUses": 6,
+    "specialRule": "STREAK_FREE",
+    "streakRequired": 3,
+    "recoilWeight": 0.36,
+    "spriteId": "card_point_law_of_ledger",
+    "description": "【连击免费】先叠 +2 层点数，再消耗最多 8 层点数发射 5 发反弹账簿射线（每层 +22% 伤害与 +4 护盾）。",
+    "tags": [
+      "point_stack",
+      "law",
+      "bounce",
+      "burst",
+      "universal"
+    ],
+    "effects": {
+      "verdictCharge": {
+        "stacks": 2,
+        "multPerStack": 0.3
+      },
+      "spendPoints": {
+        "maxSpend": 8,
+        "minSpend": 1,
+        "damageMulPerPoint": 0.22,
+        "shieldPerPoint": 4
+      },
+      "fireProjectile": {
+        "count": 5,
+        "damageMul": 1.2,
+        "speed": 740,
+        "spreadDeg": 26,
+        "radius": 7,
+        "bounces": 2,
+        "pierce": 1,
+        "spriteId": "proj_point_ledger"
+      }
+    },
+    "overlimitScalable": true
   }
 ]

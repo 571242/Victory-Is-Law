@@ -95,6 +95,9 @@ export class ProceduralAudio {
 
     switch (ev.type) {
       case 'shoot': {
+        const weight = Math.max(0.5, Math.min(2.2, ev.caliberWeight ?? 0.9));
+        const heat = Math.max(0, Math.min(1, ev.heatRatio ?? 0));
+        const tier = Math.max(0, Math.min(3, ev.comboTier ?? 0));
         switch (ev.archetype) {
           case 'cascade':
             tone('sine', 760, 420, 0.055, 0.12);
@@ -109,10 +112,23 @@ export class ProceduralAudio {
             tone('sine', 720, 540, 0.07, 0.08);
             break;
           case 'barrage':
-          default:
-            tone('triangle', 600, 230, 0.055, 0.13);
-            tone('sine', 900, 440, 0.035, 0.06);
+          default: {
+            const pitchScale = (1 / Math.pow(weight, 0.55)) * (1 + heat * 0.12 + tier * 0.07);
+            const dur = 0.045 + weight * 0.026;
+            const vol = Math.min(0.24, 0.1 + weight * 0.045);
+            tone('triangle', 620 * pitchScale, 220 * pitchScale, dur, vol);
+            tone('sine', 920 * pitchScale, 420 * pitchScale, dur * 0.72, vol * 0.55);
+            if (weight >= 1.25) {
+              tone('sine', 135 / Math.sqrt(weight), 42, 0.11, Math.min(0.22, 0.11 * weight));
+            }
+            if (tier >= 2) {
+              tone('triangle', 880 + tier * 170, 1260 + tier * 190, 0.055, 0.085, 0.012);
+            }
+            if (heat >= 0.55) {
+              tone('sawtooth', 1450 + heat * 420, 900, 0.035, 0.045);
+            }
             break;
+          }
         }
         break;
       }

@@ -9,6 +9,7 @@ export interface GameEventPayloads {
     friendly: boolean;
     x: number;
     y: number;
+    fromOverdraw?: boolean;
   };
   onProjectileBounce: {
     projectileId: number;
@@ -25,11 +26,23 @@ export interface GameEventPayloads {
     resonanceCount: number;
   };
   onKill: { enemyId: string; defId: string; isBoss: boolean; x: number; y: number };
-  onCardPlay: { cardId: string; lifecycle: string; category: string; cost: number };
+  onCardPlay: {
+    cardId: string;
+    lifecycle: string;
+    category: string;
+    cost: number;
+    handSizeAfter: number;
+  };
   onCardGenerated: { cardId: string; source: string };
   onCardExhausted: { cardId: string; count: number };
   onCardExpired: { cardId: string; count: number };
   onCardDepleted: { cardId: string; count: number };
+  onCardOverdraw: {
+    cardId: string;
+    source: string;
+    count: number;
+    replacedCardId?: string;
+  };
   onCardSynthesized: {
     trigger: 'manual' | 'sequence';
     mode: 'recipe' | 'tag_pair';
@@ -87,6 +100,33 @@ export interface GameEventPayloads {
     tripletTriggered: boolean;
     tripletKind: 'matching' | 'distinct' | null;
     empowered: boolean;
+    damageMul: number;
+  };
+  onLastCardPlayed: {
+    cardId: string;
+    lifecycle: string;
+    category: string;
+    streak: number;
+    multiplier: number;
+  };
+  onHandEmpty: {
+    lastCardId: string;
+    streak: number;
+    roomLoopCount: number;
+    maxLoopsPerRoom: number;
+  };
+  onCardGrowth: {
+    cardId: string;
+    uid: string;
+    prevStacks: number;
+    newStacks: number;
+    gained: number;
+    source: string;
+  };
+  onPointsSpent: {
+    cardId: string;
+    spent: number;
+    remaining: number;
     damageMul: number;
   };
 }
