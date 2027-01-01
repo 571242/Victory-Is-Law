@@ -69,6 +69,14 @@ import {
   buildLawSwitchOptions
 } from './roomEvents.ts';
 import { RelicTriggerDispatcher } from './triggers.ts';
+import {
+  computeFusionPowerScale,
+  computeScaledDuration,
+  createForgedCardInstance,
+  findSynthesisPairsInHand,
+  resolveSynthesisMatch,
+  shouldSequenceAutoSynthesize
+} from './synthesis.ts';
 import type {
   ArchetypeId,
   AudioEvent,
@@ -90,7 +98,9 @@ import type {
   RoomNode,
   RunStats,
   SummonEntity,
-  SwarmLaserLink
+  SwarmLaserLink,
+  SynthesisMatchResult,
+  SynthesisPreviewPair
 } from './types.ts';
 
 export { BATTLEFIELD_LAW_PRESETS };
@@ -165,6 +175,9 @@ export class GameEngine {
     return this.relicTriggerDispatcher.totalFired;
   }
   public lastPlayedCardDefId: string | null = null;
+  public pendingSequenceCard: CardInstance | null = null;
+  public lastSynthesizedCardId: string | null = null;
+  public lastSynthesisFlashTimer = 0;
   private resolvingShieldBreakAuto = false;
   private resolvingLifecycleEffect = false;
   public activeBattlefieldLaw: BattlefieldLawSpec | null = null;
@@ -214,6 +227,7 @@ export class GameEngine {
       ephemeralGenerated: 0,
       ephemeralExpired: 0,
       standardDepleted: 0,
+      cardsSynthesized: 0,
       maxSingleHit: 0,
       peakProjectiles: 0,
       condensedMerges: 0,
@@ -248,6 +262,9 @@ export class GameEngine {
     this.bulletTimeWasActive = false;
     this.relicTriggerDispatcher.reset();
     this.lastPlayedCardDefId = null;
+    this.pendingSequenceCard = null;
+    this.lastSynthesizedCardId = null;
+    this.lastSynthesisFlashTimer = 0;
     this.resolvingShieldBreakAuto = false;
     this.resolvingLifecycleEffect = false;
     this.activeBattlefieldLaw = null;
@@ -688,6 +705,7 @@ export class GameEngine {
     this.bursts = [];
     this.relicTriggerDispatcher.resetRoomCaps();
     purgeEphemeralOnRoomExit(this.deck, this.rng, this.bus);
+    this.pendingSequenceCard = null;
 
     // Position player cleanly inside room away from doors
     if (enteredFrom === 'N') {
@@ -832,6 +850,105 @@ export class GameEngine {
     return this.executeCard(card, false);
   }
 
+  public getSynthesisPairs(): SynthesisPreviewPair[] {
+    return findSynthesisPairsInHand(this.deck.hand);
+  }
+
+  public previewSynthesis(
+    indexA: number,
+    indexB: number
+  ): SynthesisMatchResult | null {
+    if (indexA === indexB) return null;
+    const cardA = this.deck.hand[indexA];
+    const cardB = this.deck.hand[indexB];
+    if (!cardA || !cardB) return null;
+    return resolveSynthesisMatch(cardA, cardB);
+  }
+
+  public fuseHandCards(indexA: number, indexB: number): CardInstance | null {
+    if (this.phase !== 'playing') return null;
+    if (indexA === indexB) return null;
+    const cardA = this.deck.hand[indexA];
+    const cardB = this.deck.hand[indexB];
+    if (!cardA || !cardB) return null;
+
+    const match = resolveSynthesisMatch(cardA, cardB);
+    if (!match) return null;
+
+    // Remove higher index first so lower index stays valid
+    const hi = Math.max(indexA, indexB);
+    const lo = Math.min(indexA, indexB);
+    this.deck.hand.splice(hi, 1);
+    this.deck.hand.splice(lo, 1);
+
+    const forged = createForgedCardInstance(cardA, cardB, match);
+    this.placeForgedCardInHand(forged);
+    this.recordSynthesisEvent('manual', match, [cardA.defId, cardB.defId]);
+    return forged;
+  }
+
+  public quickFuseTopPair(): CardInstance | null {
+    if (this.phase !== 'playing') return null;
+    const pairs = this.getSynthesisPairs();
+    if (pairs.length === 0) return null;
+    return this.fuseHandCards(pairs[0].indexA, pairs[0].indexB);
+  }
+
+  private placeForgedCardInHand(forged: CardInstance): void {
+    if (this.deck.hand.length < this.deck.maxHandSize) {
+      this.deck.hand.push(forged);
+    } else {
+      const replaceIdx = this.deck.hand.findIndex(
+        (c) =>
+          getCardDef(c.defId).lifecycle === 'EPHEMERAL' &&
+          !getCardDef(c.defId).tags.includes('forged') &&
+          !c.isInterference
+      );
+      if (replaceIdx >= 0) {
+        this.deck.hand.splice(replaceIdx, 1);
+        this.deck.hand.push(forged);
+      } else {
+        this.deck.hand.push(forged);
+      }
+    }
+    this.deck.generatedCount += 1;
+    this.stats.ephemeralGenerated += 1;
+  }
+
+  private recordSynthesisEvent(
+    trigger: 'manual' | 'sequence',
+    match: SynthesisMatchResult,
+    inputCardIds: [string, string]
+  ): void {
+    this.stats.cardsSynthesized += 1;
+    this.lastSynthesizedCardId = match.resultCardId;
+    this.lastSynthesisFlashTimer = 1.6;
+    const resultDef = getCardDef(match.resultCardId);
+    this.pushAudio({ type: 'card_synth', combo: this.player.comboCount });
+    this.bursts.push({
+      x: this.player.x,
+      y: this.player.y,
+      radius: 92,
+      color: '#fde047',
+      age: 0,
+      maxAge: 0.42,
+      kind: 'ring'
+    });
+    this.showBanner(
+      `${trigger === 'manual' ? '手牌合成' : '连锁合成'} · ${resultDef.name} (时长×${match.durationScale.toFixed(2)})`,
+      1.6
+    );
+    this.bus.emit('onCardSynthesized', {
+      trigger,
+      mode: match.mode,
+      recipeId: match.recipeId,
+      inputCardIds,
+      resultCardId: match.resultCardId,
+      fusionTier: match.fusionTier,
+      durationScale: match.durationScale
+    });
+  }
+
   public canPlayCard(card: CardInstance, fromAnchored = false): boolean {
     if (this.phase !== 'playing') return false;
     const def = getCardDef(card.defId);
@@ -889,7 +1006,11 @@ export class GameEngine {
     }
 
     const st = this.getStats();
-    const levelScale = 1 + card.upgradeLevel * 0.28 + card.overlimitStacks * 0.45;
+    const fusionPower = computeFusionPowerScale(card.fusionTier);
+    const levelScale = safeMul(
+      1 + card.upgradeLevel * 0.28 + card.overlimitStacks * 0.45,
+      fusionPower
+    );
     const fx = def.effects;
     const repeatCount =
       def.lifecycle === 'SPECIAL' && def.specialRule === 'ECHO_REPEAT' ? 2 : 1;
@@ -914,6 +1035,29 @@ export class GameEngine {
     resolveCardPostPlay(this.deck, card, fromAnchored, this.bus);
     this.stats.cardsPlayed += 1;
     this.pushAudio({ type: 'card_play', combo: this.player.comboCount });
+
+    // Played-sequence auto-synthesis: resolves recipe/tag-pair when two compatible hand cards execute in sequence
+    if (!fromAnchored && !bypassChecks) {
+      const prevSeq = this.pendingSequenceCard;
+      if (prevSeq && shouldSequenceAutoSynthesize(prevSeq, card)) {
+        const seqMatch = resolveSynthesisMatch(prevSeq, card);
+        if (seqMatch) {
+          const forged = createForgedCardInstance(prevSeq, card, seqMatch);
+          this.placeForgedCardInHand(forged);
+          this.pendingSequenceCard = null;
+          this.recordSynthesisEvent('sequence', seqMatch, [prevSeq.defId, card.defId]);
+        } else if (!def.tags.includes('forged') && def.rarity !== 'curse' && !card.isInterference) {
+          this.pendingSequenceCard = { ...card };
+        }
+      } else if (
+        !def.tags.includes('forged') &&
+        def.rarity !== 'curse' &&
+        !card.isInterference &&
+        def.lifecycle !== 'ANCHORED'
+      ) {
+        this.pendingSequenceCard = { ...card };
+      }
+    }
 
     // Cascade archetype: INSTANT_CHAIN auto-dumps 0-cost ephemeral cards when chain buff active
     if (
@@ -998,21 +1142,24 @@ export class GameEngine {
         }
       }
 
+      const durationScale = card.durationScale ?? 1;
+
       if (fx.debuffEnemies) {
         const db = fx.debuffEnemies;
+        const scaledDur = computeScaledDuration(db.durationSec, durationScale);
         for (const e of this.enemies) {
           if (Math.hypot(e.x - this.player.aimX, e.y - this.player.aimY) <= db.radius ||
               Math.hypot(e.x - this.player.x, e.y - this.player.y) <= db.radius) {
             if (db.vulnerableMul) {
-              e.vulnerableSec = Math.max(e.vulnerableSec, db.durationSec);
+              e.vulnerableSec = Math.max(e.vulnerableSec, scaledDur);
               e.vulnerableMul = Math.max(e.vulnerableMul, db.vulnerableMul);
             }
             if (db.slowMul) {
-              e.slowSec = Math.max(e.slowSec, db.durationSec);
+              e.slowSec = Math.max(e.slowSec, scaledDur);
               e.slowMul = Math.min(e.slowMul, db.slowMul);
             }
             if (db.burnDps) {
-              e.burnSec = Math.max(e.burnSec, db.durationSec);
+              e.burnSec = Math.max(e.burnSec, scaledDur);
               e.burnDps = Math.max(e.burnDps, safeMul(db.burnDps, st.damageMul));
             }
           }
@@ -1029,19 +1176,22 @@ export class GameEngine {
       }
 
       if (fx.addAttackMod) {
+        const scaledDur = computeScaledDuration(fx.addAttackMod.durationSec, durationScale);
         this.player.activeMods.push({
           spec: {
             ...fx.addAttackMod,
+            durationSec: scaledDur,
             bonusProjectiles:
               (fx.addAttackMod.bonusProjectiles ?? 0) +
               Math.floor(card.overlimitStacks / 2)
           },
-          remaining: fx.addAttackMod.durationSec
+          remaining: scaledDur
         });
       }
 
       if (fx.addBuffLaw) {
         const b = fx.addBuffLaw;
+        const scaledDur = computeScaledDuration(b.durationSec, durationScale);
         if (b.shield) {
           this.player.shield = Math.min(
             this.player.maxHp * 1.5,
@@ -1054,14 +1204,21 @@ export class GameEngine {
             this.player.hp + Math.round(b.heal * levelScale)
           );
         }
-        this.player.activeBuffs.push({ spec: { ...b }, remaining: b.durationSec });
+        this.player.activeBuffs.push({
+          spec: { ...b, durationSec: scaledDur },
+          remaining: scaledDur
+        });
       }
 
       if (fx.spawnSummon) {
         const sp = fx.spawnSummon;
+        const scaledSp =
+          durationScale > 1
+            ? { ...sp, durationSec: computeScaledDuration(sp.durationSec, durationScale) }
+            : sp;
         const spawnCount = sp.count + Math.floor(card.overlimitStacks / 2);
         for (let i = 0; i < spawnCount; i++) {
-          this.spawnSummonUnit(sp, levelScale, i, spawnCount);
+          this.spawnSummonUnit(scaledSp, levelScale, i, spawnCount);
         }
       }
 
@@ -1457,6 +1614,9 @@ export class GameEngine {
     if (this.phase !== 'playing') return;
 
     if (this.bannerTimer > 0) this.bannerTimer = Math.max(0, this.bannerTimer - dt);
+    if (this.lastSynthesisFlashTimer > 0) {
+      this.lastSynthesisFlashTimer = Math.max(0, this.lastSynthesisFlashTimer - dt);
+    }
     if (this.shakeIntensity > 0) {
       this.shakeIntensity = Math.max(0, this.shakeIntensity * Math.pow(0.004, dt) - dt * 1.5);
     }
@@ -3545,6 +3705,25 @@ export class GameEngine {
       rewardCount: this.rewards.length,
       playerInLawZone: this.playerInLawZone,
       activeLawModName: this.activeLawMod?.name ?? null,
+      synthesis: (() => {
+        const pairs = this.getSynthesisPairs();
+        const first = pairs[0];
+        return {
+          availablePairCount: pairs.length,
+          topPair: first
+            ? {
+                indexA: first.indexA,
+                indexB: first.indexB,
+                cardIdA: this.deck.hand[first.indexA]?.defId ?? '',
+                cardIdB: this.deck.hand[first.indexB]?.defId ?? '',
+                match: first.match
+              }
+            : null,
+          pendingSequenceCardId: this.pendingSequenceCard?.defId ?? null,
+          totalSynthesized: this.stats.cardsSynthesized,
+          lastSynthesizedCardId: this.lastSynthesizedCardId
+        };
+      })(),
       stats: { ...this.stats }
     };
   }

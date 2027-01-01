@@ -47,6 +47,7 @@ export type GameEventName =
   | 'onCardExhausted'
   | 'onCardExpired'
   | 'onCardDepleted'
+  | 'onCardSynthesized'
   | 'onCascadeTier'
   | 'onSummonSpawn'
   | 'onSummonChainDetonate'
@@ -229,6 +230,71 @@ export interface CardInstance {
   playsUntilExpire: number | null;
   killCharge: number;
   isInterference?: boolean;
+  /** Synthesis tier for forged cards (1..MAX_FUSION_TIER). */
+  fusionTier?: number;
+  /** Safe duration multiplier applied to forged card effects. */
+  durationScale?: number;
+}
+
+export interface SynthesisRecipeDef {
+  id: string;
+  name: string;
+  inputs: [string, string];
+  resultCardId: string;
+  durationScale: number;
+  powerBonus?: number;
+  description?: string;
+}
+
+export interface TagSynthesisRuleDef {
+  id: string;
+  name: string;
+  tags: [string, string];
+  resultCardId: string;
+  durationScale: number;
+  powerBonus?: number;
+  priority?: number;
+}
+
+export interface SynthesisRecipesData {
+  recipes: SynthesisRecipeDef[];
+  tagRules: TagSynthesisRuleDef[];
+}
+
+export interface SynthesisMatchResult {
+  mode: 'recipe' | 'tag_pair';
+  recipeId: string;
+  recipeName: string;
+  resultCardId: string;
+  fusionTier: number;
+  durationScale: number;
+  inheritedUpgradeLevel: number;
+  inheritedOverlimitStacks: number;
+  estimatedPowerMul: number;
+}
+
+export interface SynthesisPreviewPair {
+  indexA: number;
+  indexB: number;
+  uidA: string;
+  uidB: string;
+  match: SynthesisMatchResult;
+}
+
+export interface SynthesisSnapshotPair {
+  indexA: number;
+  indexB: number;
+  cardIdA: string;
+  cardIdB: string;
+  match: SynthesisMatchResult;
+}
+
+export interface SynthesisSnapshotState {
+  availablePairCount: number;
+  topPair: SynthesisSnapshotPair | null;
+  pendingSequenceCardId: string | null;
+  totalSynthesized: number;
+  lastSynthesizedCardId: string | null;
 }
 
 export interface EnemyDef {
@@ -690,6 +756,7 @@ export interface RunStats {
   ephemeralGenerated: number;
   ephemeralExpired: number;
   standardDepleted: number;
+  cardsSynthesized: number;
   maxSingleHit: number;
   peakProjectiles: number;
   condensedMerges: number;
@@ -713,6 +780,7 @@ export interface AudioEvent {
     | 'kill'
     | 'card_play'
     | 'card_gen'
+    | 'card_synth'
     | 'bt_enter'
     | 'bt_exit'
     | 'bt_heartbeat'
@@ -781,5 +849,6 @@ export interface EngineSnapshot {
   rewardCount: number;
   playerInLawZone: boolean;
   activeLawModName: string | null;
+  synthesis: SynthesisSnapshotState;
   stats: RunStats;
 }

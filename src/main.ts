@@ -39,6 +39,14 @@ const hud = new GameHud({
     audio.unlock();
     engine.playHandCard(index);
   },
+  onFuseHandPair: (indexA, indexB) => {
+    audio.unlock();
+    return Boolean(engine.fuseHandCards(indexA, indexB));
+  },
+  onQuickFuse: () => {
+    audio.unlock();
+    return Boolean(engine.quickFuseTopPair());
+  },
   onPickReward: (index) => {
     engine.pickReward(index);
     canvas.focus();
@@ -116,10 +124,25 @@ window.addEventListener('keydown', (e) => {
     engine.playAnchoredCard(0);
   } else if (e.code === 'KeyE') {
     engine.playAnchoredCard(1);
+  } else if (e.code === 'KeyC') {
+    hud.toggleSynthesisMode();
+    hud.sync(engine);
+  } else if (e.code === 'KeyR') {
+    if (engine.quickFuseTopPair()) {
+      hud.clearSynthesisMode();
+      hud.sync(engine);
+    }
+  } else if (e.code === 'Escape' && hud.isSynthesisModeActive()) {
+    hud.clearSynthesisMode();
+    hud.sync(engine);
   } else if (e.code.startsWith('Digit')) {
     const num = Number(e.code.replace('Digit', ''));
     if (num >= 1 && num <= 7) {
-      engine.playHandCard(num - 1);
+      if (hud.handleSynthesisDigit(engine, num - 1)) {
+        hud.sync(engine);
+      } else {
+        engine.playHandCard(num - 1);
+      }
     }
   }
 });
@@ -172,6 +195,8 @@ export interface VictoryLawDebugApi {
   setBulletTime: (active: boolean) => void;
   playAnchored: (index: number) => boolean;
   playHand: (index: number) => boolean;
+  fuseHandPair: (indexA: number, indexB: number) => boolean;
+  quickFuse: () => boolean;
   pickReward: (index: number) => boolean;
   jumpToEndlessFloor: (floor: number) => EngineSnapshot;
   spawnStressProjectiles: (count: number) => EngineSnapshot;
@@ -210,6 +235,18 @@ window.__VICTORY_LAW__ = {
   },
   playAnchored: (index) => engine.playAnchoredCard(index),
   playHand: (index) => engine.playHandCard(index),
+  fuseHandPair: (indexA, indexB) => {
+    const forged = engine.fuseHandCards(indexA, indexB);
+    renderer.render(ctx, engine);
+    hud.sync(engine);
+    return Boolean(forged);
+  },
+  quickFuse: () => {
+    const forged = engine.quickFuseTopPair();
+    renderer.render(ctx, engine);
+    hud.sync(engine);
+    return Boolean(forged);
+  },
   pickReward: (index) => engine.pickReward(index),
   jumpToEndlessFloor: (floor) => {
     engine.mode = 'endless';

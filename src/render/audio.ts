@@ -138,6 +138,11 @@ export class ProceduralAudio {
       case 'card_gen':
         tone('triangle', 520 + comboStep * 42, 980 + comboStep * 46, 0.11, 0.17);
         break;
+      case 'card_synth':
+        tone('triangle', 440, 880, 0.15, 0.22);
+        tone('sine', 660, 1320, 0.18, 0.16, 0.04);
+        tone('triangle', 990, 1480, 0.14, 0.12, 0.08);
+        break;
       case 'bt_enter':
         tone('sine', 340, 88, 0.26, 0.26);
         tone('triangle', 170, 54, 0.28, 0.14);

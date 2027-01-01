@@ -1718,5 +1718,274 @@
         "spriteId": "proj_hex_shard"
       }
     }
+  },
+  {
+    "id": "synth_cat_prism_core",
+    "name": "棱镜催化核",
+    "nameEn": "Prism Catalyst Core",
+    "lifecycle": "STANDARD",
+    "category": "ATTACK_MOD",
+    "archetype": "barrage",
+    "rarity": "rare",
+    "cost": 1,
+    "maxUses": 6,
+    "spriteId": "card_synth_cat_prism",
+    "description": "【合成·催化】发射 3 发穿透光束并赋予 4 秒弹射修饰；与其他牌手牌合成或连续打出可锻造高阶折光牌。",
+    "tags": ["synthesis", "catalyst", "barrage", "pierce", "bounce"],
+    "overlimitScalable": true,
+    "effects": {
+      "fireProjectile": { "count": 3, "damageMul": 0.95, "speed": 720, "spreadDeg": 16, "radius": 5, "pierce": 1, "spriteId": "proj_prism" },
+      "addAttackMod": { "durationSec": 4.0, "bounceAdd": 1, "pierceAdd": 1 }
+    }
+  },
+  {
+    "id": "synth_cat_flux_resonator",
+    "name": "熵流共振器",
+    "nameEn": "Flux Resonator",
+    "lifecycle": "STANDARD",
+    "category": "GENERATOR",
+    "archetype": "cascade",
+    "rarity": "rare",
+    "cost": 1,
+    "maxUses": 6,
+    "spriteId": "card_synth_cat_flux",
+    "description": "【合成·催化】释放链式电弧并抽 1 张牌；与素材或爆发牌合成/连打可锻造爆发超新星。",
+    "tags": ["synthesis", "catalyst", "cascade", "burst", "draw"],
+    "overlimitScalable": true,
+    "effects": {
+      "directStrike": { "kind": "chain_lightning", "damageMul": 1.35, "radius": 240, "targets": 3 },
+      "drawCards": 1
+    }
+  },
+  {
+    "id": "synth_cat_hive_matrix",
+    "name": "蜂群熔炼矩阵",
+    "nameEn": "Hive Forge Matrix",
+    "lifecycle": "STANDARD",
+    "category": "SUMMON",
+    "archetype": "swarm",
+    "rarity": "rare",
+    "cost": 1,
+    "maxUses": 6,
+    "spriteId": "card_synth_cat_hive",
+    "description": "【合成·催化】部署 1 架共振无人机并强化召唤物 4 秒；与素材牌合成/连打可锻造蜂群要塞核。",
+    "tags": ["synthesis", "catalyst", "swarm", "summon", "buff"],
+    "overlimitScalable": true,
+    "effects": {
+      "spawnSummon": { "summonType": "drone", "count": 1, "hp": 60, "damageMul": 0.85, "fireInterval": 0.52, "durationSec": 11, "inheritMods": true, "spriteId": "summon_drone" },
+      "addAttackMod": { "durationSec": 4.0, "damageMul": 1.18, "inheritToSummons": true }
+    }
+  },
+  {
+    "id": "synth_cat_chrono_crucible",
+    "name": "时滞坩埚",
+    "nameEn": "Chrono Crucible",
+    "lifecycle": "STANDARD",
+    "category": "BUFF_LAW",
+    "archetype": "verdict",
+    "rarity": "rare",
+    "cost": 1,
+    "maxUses": 6,
+    "spriteId": "card_synth_cat_chrono",
+    "description": "【合成·催化】叠 2 层裁决蓄力并回复 16 点子弹时间；与增益/灼烧牌合成可锻造终焉奇点或时序圣域。",
+    "tags": ["synthesis", "catalyst", "verdict", "buff", "charge"],
+    "overlimitScalable": true,
+    "effects": {
+      "verdictCharge": { "stacks": 2, "multPerStack": 0.65 },
+      "gainBulletTime": 16,
+      "addBuffLaw": { "durationSec": 4.5, "critChanceAdd": 0.14 }
+    }
+  },
+  {
+    "id": "synth_mat_ember_shard",
+    "name": "炽焰碎晶",
+    "nameEn": "Ember Shard",
+    "lifecycle": "STANDARD",
+    "category": "CURSE_DEBUFF",
+    "archetype": "universal",
+    "rarity": "common",
+    "cost": 1,
+    "maxUses": 7,
+    "spriteId": "card_synth_mat_ember",
+    "description": "【合成·素材】射出 2 发炽热火弹并点燃 240 范围敌人 4 秒；极佳的灼烧爆发合成素材。",
+    "tags": ["synthesis", "material", "burn", "burst"],
+    "overlimitScalable": true,
+    "effects": {
+      "fireProjectile": { "count": 2, "damageMul": 1.0, "speed": 650, "spreadDeg": 14, "radius": 5.5, "spriteId": "proj_nova" },
+      "debuffEnemies": { "radius": 240, "burnDps": 14, "durationSec": 4.0 }
+    }
+  },
+  {
+    "id": "synth_mat_refract_lens",
+    "name": "折射晶镜",
+    "nameEn": "Refract Lens",
+    "lifecycle": "STANDARD",
+    "category": "ATTACK_MOD",
+    "archetype": "universal",
+    "rarity": "common",
+    "cost": 1,
+    "maxUses": 7,
+    "spriteId": "card_synth_mat_lens",
+    "description": "【合成·素材】4.5 秒内赋予攻击 +1 穿透与 +1 墙壁弹射；可与催化核合成永恒折光网。",
+    "tags": ["synthesis", "material", "pierce", "bounce"],
+    "overlimitScalable": true,
+    "effects": {
+      "addAttackMod": { "durationSec": 4.5, "pierceAdd": 1, "bounceAdd": 1 }
+    }
+  },
+  {
+    "id": "synth_mat_chrono_coil",
+    "name": "延时光圈",
+    "nameEn": "Chrono Coil",
+    "lifecycle": "STANDARD",
+    "category": "BUFF_LAW",
+    "archetype": "universal",
+    "rarity": "common",
+    "cost": 1,
+    "maxUses": 7,
+    "spriteId": "card_synth_mat_coil",
+    "description": "【合成·素材】获得 14 护盾、回 12 子弹时间并提升 4.5 秒射速；擅长延长锻造牌持续时间。",
+    "tags": ["synthesis", "material", "buff", "bullettime"],
+    "overlimitScalable": true,
+    "effects": {
+      "addBuffLaw": { "durationSec": 4.5, "shield": 14, "fireRateMul": 1.18 },
+      "gainBulletTime": 12
+    }
+  },
+  {
+    "id": "synth_mat_drone_chassis",
+    "name": "蜂巢机壳",
+    "nameEn": "Hive Chassis",
+    "lifecycle": "STANDARD",
+    "category": "SUMMON",
+    "archetype": "universal",
+    "rarity": "common",
+    "cost": 1,
+    "maxUses": 7,
+    "spriteId": "card_synth_mat_chassis",
+    "description": "【合成·素材】部署 1 座轻型微炮台（持续 10 秒）；与召唤或增益牌合成可升级为重装要塞核。",
+    "tags": ["synthesis", "material", "summon", "turret"],
+    "overlimitScalable": true,
+    "effects": {
+      "spawnSummon": { "summonType": "turret", "count": 1, "hp": 58, "damageMul": 0.78, "fireInterval": 0.58, "durationSec": 10, "inheritMods": true, "spriteId": "summon_turret" }
+    }
+  },
+  {
+    "id": "forged_supernova_volley",
+    "name": "锻造·超新星齐射",
+    "nameEn": "Forged Supernova Volley",
+    "lifecycle": "EPHEMERAL",
+    "category": "DIRECT_STRIKE",
+    "archetype": "universal",
+    "rarity": "epic",
+    "cost": 0,
+    "expireInPlays": 4,
+    "spriteId": "card_forged_supernova",
+    "description": "【锻造爆发】0 费齐射 5 发超新星爆裂弹并引爆范围陨星与长效灼烧（受锻造时长缩放）。",
+    "tags": ["synthesis", "forged", "burst", "burn"],
+    "overlimitScalable": true,
+    "effects": {
+      "fireProjectile": { "count": 5, "damageMul": 1.15, "speed": 700, "spreadDeg": 32, "radius": 6.5, "pierce": 1, "spriteId": "proj_forged_nova" },
+      "directStrike": { "kind": "meteor_aoe", "damageMul": 1.65, "radius": 180 },
+      "debuffEnemies": { "radius": 240, "burnDps": 18, "vulnerableMul": 1.2, "durationSec": 5.0 }
+    }
+  },
+  {
+    "id": "forged_prism_lattice",
+    "name": "锻造·永恒折光网",
+    "nameEn": "Forged Prism Lattice",
+    "lifecycle": "EPHEMERAL",
+    "category": "ATTACK_MOD",
+    "archetype": "universal",
+    "rarity": "epic",
+    "cost": 0,
+    "expireInPlays": 4,
+    "spriteId": "card_forged_prism",
+    "description": "【锻造长效】0 费射出 4 发折光棱弹，并赋予长效 +2 弹道、+2 弹射、+1 穿透与 +1 分裂。",
+    "tags": ["synthesis", "forged", "pierce", "bounce"],
+    "overlimitScalable": true,
+    "effects": {
+      "fireProjectile": { "count": 4, "damageMul": 1.05, "speed": 760, "spreadDeg": 24, "radius": 5.5, "pierce": 2, "bounces": 2, "spriteId": "proj_forged_prism" },
+      "addAttackMod": { "durationSec": 6.0, "bonusProjectiles": 2, "bounceAdd": 2, "pierceAdd": 1, "splitAdd": 1 }
+    }
+  },
+  {
+    "id": "forged_chrono_bastion",
+    "name": "锻造·时序圣域",
+    "nameEn": "Forged Chrono Bastion",
+    "lifecycle": "EPHEMERAL",
+    "category": "BUFF_LAW",
+    "archetype": "universal",
+    "rarity": "epic",
+    "cost": 0,
+    "expireInPlays": 4,
+    "spriteId": "card_forged_bastion",
+    "description": "【锻造长效】0 费获得 22 护盾与 18 子弹时间，并开启长效射速 ×1.28、暴击 +18% 与增伤律法。",
+    "tags": ["synthesis", "forged", "buff", "bullettime"],
+    "overlimitScalable": true,
+    "effects": {
+      "addBuffLaw": { "durationSec": 6.5, "shield": 22, "fireRateMul": 1.28, "critChanceAdd": 0.18, "damageMul": 1.22 },
+      "gainBulletTime": 18
+    }
+  },
+  {
+    "id": "forged_aegis_nexus",
+    "name": "锻造·蜂群要塞核",
+    "nameEn": "Forged Aegis Nexus",
+    "lifecycle": "EPHEMERAL",
+    "category": "SUMMON",
+    "archetype": "universal",
+    "rarity": "epic",
+    "cost": 0,
+    "expireInPlays": 4,
+    "spriteId": "card_forged_nexus",
+    "description": "【锻造长效】0 费部署重装要塞炮台（继承全部弹幕词条，持续时间受锻造倍率放大）并强化全军。",
+    "tags": ["synthesis", "forged", "summon", "buff"],
+    "overlimitScalable": true,
+    "effects": {
+      "spawnSummon": { "summonType": "turret", "count": 1, "hp": 92, "damageMul": 0.98, "fireInterval": 0.48, "durationSec": 14, "inheritMods": true, "spriteId": "summon_forged_nexus" },
+      "addAttackMod": { "durationSec": 5.5, "bonusProjectiles": 1, "damageMul": 1.15, "inheritToSummons": true }
+    }
+  },
+  {
+    "id": "forged_inferno_lance",
+    "name": "锻造·炽裂穿刺枪",
+    "nameEn": "Forged Inferno Lance",
+    "lifecycle": "EPHEMERAL",
+    "category": "ATTACK_MOD",
+    "archetype": "universal",
+    "rarity": "epic",
+    "cost": 0,
+    "expireInPlays": 4,
+    "spriteId": "card_forged_lance",
+    "description": "【锻造爆发】0 费发射 3 发高穿透炽裂光矛，施加易伤与灼烧，并赋予长效穿透增伤词条。",
+    "tags": ["synthesis", "forged", "pierce", "burn"],
+    "overlimitScalable": true,
+    "effects": {
+      "fireProjectile": { "count": 3, "damageMul": 1.35, "speed": 840, "spreadDeg": 12, "radius": 6, "pierce": 3, "spriteId": "proj_forged_lance" },
+      "debuffEnemies": { "radius": 260, "vulnerableMul": 1.28, "burnDps": 20, "durationSec": 5.5 },
+      "addAttackMod": { "durationSec": 5.5, "pierceAdd": 2, "damageMul": 1.2 }
+    }
+  },
+  {
+    "id": "forged_verdict_singularity",
+    "name": "锻造·终焉奇点斩",
+    "nameEn": "Forged Verdict Singularity",
+    "lifecycle": "EPHEMERAL",
+    "category": "DIRECT_STRIKE",
+    "archetype": "universal",
+    "rarity": "law",
+    "cost": 0,
+    "expireInPlays": 4,
+    "spriteId": "card_forged_singularity",
+    "description": "【锻造终结】0 费叠 3 层裁决蓄力、释放处决光束与追踪奇点弹，并赋予长效暴击律法。",
+    "tags": ["synthesis", "forged", "burst", "buff"],
+    "overlimitScalable": true,
+    "effects": {
+      "verdictCharge": { "stacks": 3, "multPerStack": 0.7 },
+      "directStrike": { "kind": "execute_beam", "damageMul": 1.9, "radius": 180 },
+      "fireProjectile": { "count": 2, "damageMul": 1.2, "speed": 740, "spreadDeg": 16, "radius": 6.5, "homing": 5, "pierce": 2, "spriteId": "proj_forged_singularity" },
+      "addBuffLaw": { "durationSec": 5.5, "critChanceAdd": 0.22, "critMulAdd": 0.35 }
+    }
   }
 ]

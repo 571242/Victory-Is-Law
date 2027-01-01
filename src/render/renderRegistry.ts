@@ -370,6 +370,9 @@ export class RenderRegistry {
     registerPlayerProj('proj_verdict', '#e879f9', '#c084fc');
     registerPlayerProj('proj_shatter_nova', '#f472b6', '#ec4899');
     registerPlayerProj('proj_hex_shard', '#a78bfa', '#8b5cf6');
+    registerPlayerProj('proj_forged_nova', '#fde047', '#f59e0b');
+    registerPlayerProj('proj_forged_prism', '#67e8f9', '#22d3ee');
+    registerPlayerProj('proj_forged_singularity', '#f0abfc', '#c084fc');
 
     this.registerVector('proj_verdict_arc', (ctx, p) => {
       ctx.translate(p.x, p.y);
@@ -416,6 +419,24 @@ export class RenderRegistry {
       ctx.lineTo(0, p.radius * 0.5);
       ctx.closePath();
       ctx.fill();
+    });
+
+    this.registerVector('proj_forged_lance', (ctx, p) => {
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.angle ?? 0);
+      ctx.shadowColor = '#f59e0b';
+      ctx.shadowBlur = 16;
+      ctx.fillStyle = '#fef08a';
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(p.radius * 2.6, 0);
+      ctx.lineTo(-p.radius * 1.1, -p.radius * 0.72);
+      ctx.lineTo(-p.radius * 0.4, 0);
+      ctx.lineTo(-p.radius * 1.1, p.radius * 0.72);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
     });
 
     this.registerVector('proj_laser', (ctx, p) => {
@@ -600,6 +621,31 @@ export class RenderRegistry {
       ctx.stroke();
       ctx.fillStyle = '#38bdf8';
       ctx.fillRect(-3, -p.radius * 0.7, 14, 6);
+    });
+
+    this.registerVector('summon_forged_nexus', (ctx, p) => {
+      ctx.translate(p.x, p.y);
+      const t = p.time ?? 0;
+      ctx.shadowColor = '#38bdf8';
+      ctx.shadowBlur = 18;
+      ctx.fillStyle = '#0f172a';
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      for (let i = 0; i < 6; i++) {
+        const a = t * 0.6 + (Math.PI * 2 * i) / 6;
+        const px = Math.cos(a) * (p.radius + 2.5);
+        const py = Math.sin(a) * (p.radius + 2.5);
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath();
+      ctx.arc(0, 0, Math.max(4, p.radius * 0.42), 0, Math.PI * 2);
+      ctx.fill();
     });
 
     // Regular & elite enemies

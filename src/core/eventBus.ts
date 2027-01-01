@@ -30,6 +30,15 @@ export interface GameEventPayloads {
   onCardExhausted: { cardId: string; count: number };
   onCardExpired: { cardId: string; count: number };
   onCardDepleted: { cardId: string; count: number };
+  onCardSynthesized: {
+    trigger: 'manual' | 'sequence';
+    mode: 'recipe' | 'tag_pair';
+    recipeId: string;
+    inputCardIds: [string, string];
+    resultCardId: string;
+    fusionTier: number;
+    durationScale: number;
+  };
   onCascadeTier: {
     tier: 1 | 2 | 3;
     streak: number;

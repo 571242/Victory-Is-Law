@@ -1,6 +1,11 @@
 import { formatBigNumber } from '../core/bignum.ts';
 import type { GameEngine } from '../core/engine.ts';
-import type { ArchetypeId, CardCategory, CardInstance, GameMode } from '../core/types.ts';
+import type {
+  ArchetypeId,
+  CardCategory,
+  CardInstance,
+  GameMode
+} from '../core/types.ts';
 import { ARCHETYPES, ARCHETYPE_LIST, RELIC_MAP, getCardDef } from '../data/index.ts';
 
 export const CARD_CATEGORY_LABELS: Record<CardCategory, string> = {
@@ -37,6 +42,8 @@ export interface HudCallbacks {
   onStartRun: (mode: GameMode, archetype: ArchetypeId) => void;
   onPlayAnchored: (index: number) => void;
   onPlayHand: (index: number) => void;
+  onFuseHandPair: (indexA: number, indexB: number) => boolean;
+  onQuickFuse: () => boolean;
   onPickReward: (index: number) => void;
   onSkipReward: () => void;
   onOpenShop: () => void;
@@ -57,7 +64,10 @@ export class GameHud {
   private isRebuildingCards = false;
   private cardDock = document.querySelector<HTMLElement>('.card-dock')!;
   private elArchetypeStrip!: HTMLElement;
+  private elSynthStrip!: HTMLElement;
   private elTooltip!: HTMLElement;
+  private synthesisMode = false;
+  private selectedSynthUid: string | null = null;
 
   private elModeBadge = document.getElementById('hud-mode-badge')!;
   private elArchBadge = document.getElementById('hud-archetype-badge')!;
@@ -111,6 +121,12 @@ export class GameHud {
     this.elArchetypeStrip.className = 'archetype-status-strip';
     this.elArchetypeStrip.setAttribute('aria-label', '流派实时状态');
     this.cardDock.prepend(this.elArchetypeStrip);
+
+    this.elSynthStrip = document.createElement('div');
+    this.elSynthStrip.id = 'synthesis-preview-strip';
+    this.elSynthStrip.className = 'synthesis-preview-strip';
+    this.elSynthStrip.setAttribute('aria-label', '卡牌双模式合成预览');
+    this.elArchetypeStrip.insertAdjacentElement('afterend', this.elSynthStrip);
 
     this.elTooltip = document.createElement('div');
     this.elTooltip.id = 'card-tooltip';
@@ -228,6 +244,58 @@ export class GameHud {
       this.shopDialog.open ||
       this.endDialog.open
     );
+  }
+
+  public isSynthesisModeActive(): boolean {
+    return this.synthesisMode;
+  }
+
+  public toggleSynthesisMode(): void {
+    this.synthesisMode = !this.synthesisMode;
+    this.selectedSynthUid = null;
+    this.lastDeckSig = '';
+  }
+
+  public clearSynthesisMode(): void {
+    if (!this.synthesisMode && !this.selectedSynthUid) return;
+    this.synthesisMode = false;
+    this.selectedSynthUid = null;
+    this.lastDeckSig = '';
+  }
+
+  public handleSynthesisDigit(engine: GameEngine, idx: number): boolean {
+    if (!this.synthesisMode) return false;
+    const card = engine.deck.hand[idx];
+    if (!card) return true;
+    this.handleSynthesisCardPick(engine, idx, card);
+    return true;
+  }
+
+  private handleSynthesisCardPick(
+    engine: GameEngine,
+    idx: number,
+    card: CardInstance
+  ): void {
+    if (this.selectedSynthUid === card.uid) {
+      this.selectedSynthUid = null;
+      this.lastDeckSig = '';
+      return;
+    }
+    if (this.selectedSynthUid) {
+      const selIdx = engine.deck.hand.findIndex((c) => c.uid === this.selectedSynthUid);
+      if (selIdx >= 0 && selIdx !== idx && engine.previewSynthesis(selIdx, idx)) {
+        const ok = this.callbacks.onFuseHandPair(selIdx, idx);
+        if (ok) {
+          this.synthesisMode = false;
+          this.selectedSynthUid = null;
+          this.lastDeckSig = '';
+          this.announce('手牌合成成功！锻造牌已加入手牌。');
+        }
+        return;
+      }
+    }
+    this.selectedSynthUid = card.uid;
+    this.lastDeckSig = '';
   }
 
   public setMutedVisual(muted: boolean): void {
@@ -433,6 +501,10 @@ export class GameHud {
     }
 
     const ready = engine.canPlayCard(card, fromAnchored);
+    const forgeLine =
+      card.fusionTier && card.fusionTier > 0
+        ? `<div class="tooltip-meta"><span class="tooltip-ready">⚒ 锻造阶位 T${card.fusionTier} · 持续时长 ×${(card.durationScale ?? 1).toFixed(2)}</span></div>`
+        : '';
     this.elTooltip.innerHTML = `
       <div class="tooltip-head">
         <strong class="tooltip-title">${def.name}${card.upgradeLevel > 0 ? ` +${card.upgradeLevel}` : ''}</strong>
@@ -443,6 +515,7 @@ export class GameHud {
         <span>${statusLine}</span>
         <span class="${ready ? 'tooltip-ready' : 'tooltip-blocked'}">${ready ? '可打出' : '条件未满'}</span>
       </div>
+      ${forgeLine}
       <p class="tooltip-desc">${def.description}</p>
     `;
     this.elTooltip.hidden = false;
@@ -525,26 +598,51 @@ export class GameHud {
   }
 
   private syncCards(engine: GameEngine): void {
+    if (
+      this.selectedSynthUid &&
+      !engine.deck.hand.some((c) => c.uid === this.selectedSynthUid)
+    ) {
+      this.selectedSynthUid = null;
+    }
+
     const eQuarter = Math.floor(engine.player.energy * 4);
+    const synthFlash = engine.lastSynthesisFlashTimer > 0 ? 1 : 0;
     const sig = [
       eQuarter,
       engine.player.bulletTimeActive ? 1 : 0,
       engine.deck.drawPile.length,
       engine.deck.discardPile.length,
       engine.deck.exhaustCount,
+      this.synthesisMode ? 1 : 0,
+      this.selectedSynthUid ?? '',
+      engine.pendingSequenceCard?.defId ?? '',
+      engine.stats.cardsSynthesized,
+      synthFlash,
       engine.deck.anchored
         .map((c) => `${c.uid}:${c.upgradeLevel}:${Math.ceil(c.cooldownRemaining * 5)}`)
         .join(','),
       engine.deck.hand
         .map(
           (c) =>
-            `${c.uid}:${c.upgradeLevel}:${c.remainingUses ?? 'inf'}:${c.playsUntilExpire ?? 'n'}:${c.killCharge}`
+            `${c.uid}:${c.upgradeLevel}:${c.remainingUses ?? 'inf'}:${c.playsUntilExpire ?? 'n'}:${c.killCharge}:${c.fusionTier ?? 0}:${c.durationScale ?? 1}`
         )
         .join(',')
     ].join('|');
 
     if (sig === this.lastDeckSig) return;
     this.lastDeckSig = sig;
+
+    const synthPairs = engine.getSynthesisPairs();
+    const pairUidSet = new Set<string>();
+    for (const p of synthPairs) {
+      pairUidSet.add(p.uidA);
+      pairUidSet.add(p.uidB);
+    }
+    const selectedIdx = this.selectedSynthUid
+      ? engine.deck.hand.findIndex((c) => c.uid === this.selectedSynthUid)
+      : -1;
+
+    this.renderSynthesisStrip(engine, synthPairs, selectedIdx);
 
     const activeEl = document.activeElement as HTMLElement | null;
     const focusedUid = activeEl?.dataset?.cardUid ?? null;
@@ -632,14 +730,26 @@ export class GameHud {
         (def.lifecycle === 'STANDARD' && card.remainingUses === 1) ||
         (def.lifecycle === 'EPHEMERAL' && card.playsUntilExpire === 1);
 
+      const isForged = Boolean(card.fusionTier && card.fusionTier > 0);
+      const isSynthSelected = this.synthesisMode && card.uid === this.selectedSynthUid;
+      const isSynthCompatible = this.synthesisMode
+        ? selectedIdx >= 0
+          ? selectedIdx !== idx && Boolean(engine.previewSynthesis(selectedIdx, idx))
+          : pairUidSet.has(card.uid)
+        : false;
+      const hasSynthPair = !this.synthesisMode && pairUidSet.has(card.uid);
+
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = `card-btn lifecycle-${def.lifecycle} rarity-${def.rarity}${lowWarn ? ' card-warn-low' : ''}`;
-      if (!playable) btn.setAttribute('aria-disabled', 'true');
+      btn.className = `card-btn lifecycle-${def.lifecycle} rarity-${def.rarity}${lowWarn ? ' card-warn-low' : ''}${isForged ? ' is-forged' : ''}${isSynthSelected ? ' synth-selected' : ''}${isSynthCompatible ? ' synth-compatible' : ''}${hasSynthPair ? ' has-synth-pair' : ''}`;
+      if (!playable && !this.synthesisMode) btn.setAttribute('aria-disabled', 'true');
 
       let tag = '普通';
       let badge = '';
-      if (def.lifecycle === 'STANDARD') {
+      if (isForged) {
+        tag = `⚒锻造T${card.fusionTier}`;
+        badge = `×${(card.durationScale ?? 1).toFixed(1)}时长 · 剩${card.playsUntilExpire ?? 0}次`;
+      } else if (def.lifecycle === 'STANDARD') {
         tag = `普通`;
         badge = `次 ${card.remainingUses ?? 0}/${card.maxUses ?? 6}`;
       } else if (def.lifecycle === 'EPHEMERAL') {
@@ -672,10 +782,15 @@ export class GameHud {
       btn.innerHTML = `
         <div class="card-head"><span class="card-key">[${idx + 1}] ${tag}</span><span class="card-cost">${costText}</span></div>
         <div class="card-name">${def.name}${card.upgradeLevel > 0 ? `+${card.upgradeLevel}` : ''}</div>
-        <div class="card-meta">${badge} · ${catLabel}</div>
+        <div class="card-meta">${badge} · ${catLabel}${hasSynthPair ? ' · ⚒' : ''}</div>
         <div class="card-progress-track" aria-hidden="true"><div class="card-progress-fill${playable ? ' ready' : ''}" style="width:${progressPct}%"></div></div>
       `;
       btn.addEventListener('click', () => {
+        if (this.synthesisMode) {
+          this.handleSynthesisCardPick(engine, idx, card);
+          this.syncCards(engine);
+          return;
+        }
         if (playable) this.callbacks.onPlayHand(idx);
       });
       attachCardInteractions(btn, card, false);
@@ -692,6 +807,73 @@ export class GameHud {
     } else if (preservedTooltipUid) {
       this.hideCardTooltip();
     }
+  }
+
+  private renderSynthesisStrip(
+    engine: GameEngine,
+    pairs: ReturnType<GameEngine['getSynthesisPairs']>,
+    selectedIdx: number
+  ): void {
+    const topPair = pairs[0] ?? null;
+    const flashActive = engine.lastSynthesisFlashTimer > 0 && Boolean(engine.lastSynthesizedCardId);
+    this.elSynthStrip.classList.toggle('is-active', this.synthesisMode);
+    this.elSynthStrip.classList.toggle('is-flashing', flashActive);
+
+    let previewHtml = '';
+    if (flashActive && engine.lastSynthesizedCardId) {
+      const forgedDef = getCardDef(engine.lastSynthesizedCardId);
+      previewHtml = `<span class="synth-flash-badge">✦ 锻造完成</span> <strong>${forgedDef.name}</strong> 已加入手牌（累计合成 ${engine.stats.cardsSynthesized}）`;
+    } else if (this.synthesisMode && selectedIdx >= 0) {
+      const selDef = getCardDef(engine.deck.hand[selectedIdx].defId);
+      const compatCount = engine.deck.hand.filter(
+        (_, i) => i !== selectedIdx && Boolean(engine.previewSynthesis(selectedIdx, i))
+      ).length;
+      previewHtml = `已选 <strong>${selDef.name}</strong> · ${
+        compatCount > 0
+          ? `点击高亮手牌（${compatCount} 张兼容）立即合成`
+          : '暂无兼容配对，点其他牌重新选择'
+      }`;
+    } else if (topPair) {
+      const defA = getCardDef(engine.deck.hand[topPair.indexA].defId);
+      const defB = getCardDef(engine.deck.hand[topPair.indexB].defId);
+      const resDef = getCardDef(topPair.match.resultCardId);
+      const modeTag = topPair.match.mode === 'recipe' ? '配方' : '标签融合';
+      previewHtml = `<span class="synth-mode-pill">${modeTag}</span> ${defA.name} + ${defB.name} → <strong>${resDef.name}</strong> <span class="synth-stats">威力×${topPair.match.estimatedPowerMul.toFixed(2)} · 时长×${topPair.match.durationScale.toFixed(2)}</span>`;
+    } else if (engine.pendingSequenceCard) {
+      const seqDef = getCardDef(engine.pendingSequenceCard.defId);
+      previewHtml = `<span class="synth-mode-pill">连锁待机</span> 已蓄能 <strong>${seqDef.name}</strong>，打出下一张兼容牌将自动合成`;
+    } else {
+      previewHtml = `双模式合成：按 <strong>[C]</strong> 选两张手牌锻造，或连续打出兼容牌触发自动合成`;
+    }
+
+    this.elSynthStrip.innerHTML = `
+      <div class="synth-controls">
+        <button id="btn-synth-toggle" type="button" class="synth-btn${this.synthesisMode ? ' active' : ''}" aria-pressed="${String(this.synthesisMode)}">
+          ${this.synthesisMode ? '[C] 退出合成' : '[C] 合成模式'}
+        </button>
+        <button id="btn-synth-quick" type="button" class="synth-btn synth-btn-quick" ${topPair ? '' : 'disabled'}>
+          [R] 快捷合成${pairs.length > 0 ? ` (${pairs.length})` : ''}
+        </button>
+      </div>
+      <div id="synth-preview-text" class="synth-preview-text">${previewHtml}</div>
+    `;
+
+    const toggleBtn = this.elSynthStrip.querySelector<HTMLButtonElement>('#btn-synth-toggle');
+    toggleBtn?.addEventListener('click', () => {
+      this.toggleSynthesisMode();
+      this.syncCards(engine);
+    });
+
+    const quickBtn = this.elSynthStrip.querySelector<HTMLButtonElement>('#btn-synth-quick');
+    quickBtn?.addEventListener('click', () => {
+      if (this.callbacks.onQuickFuse()) {
+        this.synthesisMode = false;
+        this.selectedSynthUid = null;
+        this.lastDeckSig = '';
+        this.syncCards(engine);
+        this.announce('快捷合成成功！锻造牌已加入手牌。');
+      }
+    });
   }
 
   private syncModals(engine: GameEngine): void {
