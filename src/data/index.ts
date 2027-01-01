@@ -117,8 +117,8 @@ export const ARCHETYPES: Record<ArchetypeId, ArchetypeStarter> = {
       'bullet_purge_wave'
     ],
     starterRelicId: 'relic_hive_crown',
-    baseHp: 118,
-    baseDamage: 22.5,
+    baseHp: 122,
+    baseDamage: 24.8,
     fireInterval: 0.25
   },
   verdict: {
@@ -139,8 +139,8 @@ export const ARCHETYPES: Record<ArchetypeId, ArchetypeStarter> = {
       'bullet_purge_wave'
     ],
     starterRelicId: 'relic_chrono_heart',
-    baseHp: 114,
-    baseDamage: 17.8,
+    baseHp: 110,
+    baseDamage: 17.0,
     fireInterval: 0.24
   }
 };

@@ -115,6 +115,20 @@ export interface GameEventPayloads {
     roomLoopCount: number;
     maxLoopsPerRoom: number;
   };
+  onCardGrowth: {
+    cardId: string;
+    uid: string;
+    prevStacks: number;
+    newStacks: number;
+    gained: number;
+    source: string;
+  };
+  onPointsSpent: {
+    cardId: string;
+    spent: number;
+    remaining: number;
+    damageMul: number;
+  };
 }
 
 export type EventHandler<K extends GameEventName> = (

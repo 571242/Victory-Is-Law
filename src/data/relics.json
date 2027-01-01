@@ -831,5 +831,280 @@
         }
       }
     ]
+  },
+  {
+    "id": "relic_brass_salvage_drum",
+    "name": "余壳回收鼓",
+    "nameEn": "Brass Salvage Drum",
+    "spriteId": "relic_brass_salvage_drum",
+    "archetype": "universal",
+    "subArchetype": "discard",
+    "overlimit": false,
+    "description": "【次级流派·弃牌】全伤害 ×1.08；每次弃牌时回复 +0.4 能量、获得 6 护盾并齐射 2 发追踪弹（冷却 0.6s）。",
+    "stats": {
+      "damageMul": 1.08,
+      "critChanceAdd": 0.05
+    },
+    "triggers": [
+      {
+        "id": "discard_salvage",
+        "event": "onCardDiscarded",
+        "cooldownSec": 0.6,
+        "maxPerRoom": 14,
+        "effect": {
+          "gainEnergy": 0.4,
+          "gainShield": 6,
+          "fireHomingBolt": {
+            "count": 2,
+            "damageMul": 0.85,
+            "spriteId": "proj_player_bolt"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "relic_chamber_indexer",
+    "name": "弹膛校准仪",
+    "nameEn": "Chamber Indexer",
+    "spriteId": "relic_chamber_indexer",
+    "archetype": "barrage",
+    "subArchetype": "swap",
+    "hybridArchetypes": [
+      "barrage",
+      "cascade"
+    ],
+    "overlimit": false,
+    "description": "【次级流派·换牌】暴击率 +8%；每次交换或旋转膛位时，获得 3s +1 穿透与 +6 子弹时间（冷却 0.7s）。",
+    "stats": {
+      "critChanceAdd": 0.08,
+      "damageMul": 1.06
+    },
+    "triggers": [
+      {
+        "id": "swap_index_boost",
+        "event": "onChamberSwapped",
+        "cooldownSec": 0.7,
+        "maxPerRoom": 12,
+        "effect": {
+          "gainBulletTime": 6,
+          "addAttackMod": {
+            "durationSec": 3,
+            "pierceAdd": 1,
+            "damageMul": 1.12
+          }
+        }
+      },
+      {
+        "id": "rotate_index_boost",
+        "event": "onChamberRotated",
+        "cooldownSec": 0.7,
+        "maxPerRoom": 12,
+        "effect": {
+          "gainBulletTime": 5,
+          "gainEnergy": 0.35
+        }
+      }
+    ]
+  },
+  {
+    "id": "relic_living_codex",
+    "name": "活体成长法典",
+    "nameEn": "Living Growth Codex",
+    "spriteId": "relic_living_codex",
+    "archetype": "universal",
+    "subArchetype": "growth",
+    "overlimit": false,
+    "description": "【次级流派·成长】最大生命 +15、全伤害 ×1.08；每当卡牌触发永久成长时，永久基础攻击 +0.35 并获得 5 护盾（冷却 0.5s）。",
+    "stats": {
+      "maxHpAdd": 15,
+      "damageMul": 1.08
+    },
+    "triggers": [
+      {
+        "id": "growth_codex_payoff",
+        "event": "onCardGrowth",
+        "cooldownSec": 0.5,
+        "maxPerRoom": 12,
+        "effect": {
+          "baseDamageAdd": 0.35,
+          "gainShield": 5
+        }
+      }
+    ]
+  },
+  {
+    "id": "relic_verdict_capacitor",
+    "name": "点数蓄能电容",
+    "nameEn": "Point Stack Capacitor",
+    "spriteId": "relic_verdict_capacitor",
+    "archetype": "universal",
+    "subArchetype": "point_stack",
+    "overlimit": false,
+    "description": "【次级流派·蓄点】子弹时间上限 +20；每次消耗点数时返还 +1 层点数、回复 +0.45 能量并释放 2 发追踪弹（冷却 0.8s）。",
+    "stats": {
+      "btMaxAdd": 20,
+      "critChanceAdd": 0.06
+    },
+    "triggers": [
+      {
+        "id": "points_spent_refund",
+        "event": "onPointsSpent",
+        "cooldownSec": 0.8,
+        "maxPerRoom": 12,
+        "effect": {
+          "gainVerdictStacks": 1,
+          "gainEnergy": 0.45,
+          "fireHomingBolt": {
+            "count": 2,
+            "damageMul": 0.9,
+            "spriteId": "proj_point_prism"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "relic_soul_reclaimer",
+    "name": "幽魂回收核",
+    "nameEn": "Soul Reclaimer Core",
+    "spriteId": "relic_soul_reclaimer",
+    "archetype": "swarm",
+    "subArchetype": "resurrect",
+    "hybridArchetypes": [
+      "swarm",
+      "verdict"
+    ],
+    "overlimit": false,
+    "description": "【次级流派·苏生】召唤上限 +2、全伤害 ×1.08；击杀敌人时 30% 概率获得 6 护盾并回复 +0.4 能量（冷却 0.9s）。",
+    "stats": {
+      "summonCapAdd": 2,
+      "damageMul": 1.08
+    },
+    "triggers": [
+      {
+        "id": "soul_kill_harvest",
+        "event": "onKill",
+        "cooldownSec": 0.9,
+        "maxPerRoom": 12,
+        "chance": 0.3,
+        "effect": {
+          "gainShield": 6,
+          "gainEnergy": 0.4,
+          "gainBulletTime": 5
+        }
+      }
+    ]
+  },
+  {
+    "id": "relic_arsenal_gyro",
+    "name": "武器姿态陀螺仪",
+    "nameEn": "Arsenal Stance Gyro",
+    "spriteId": "relic_arsenal_gyro",
+    "archetype": "barrage",
+    "subArchetype": "weapon",
+    "hybridArchetypes": [
+      "barrage",
+      "verdict"
+    ],
+    "overlimit": false,
+    "description": "【次级流派·武器姿态】弹道 +1、穿透 +1、全伤害 ×1.10；打出攻击牌时 25% 概率获得 2.5s 暴击 +12%（冷却 1.2s）。",
+    "stats": {
+      "bonusProjectiles": 1,
+      "pierceAdd": 1,
+      "damageMul": 1.1
+    },
+    "triggers": [
+      {
+        "id": "weapon_stance_tempo",
+        "event": "onCardPlay",
+        "cooldownSec": 1.2,
+        "maxPerRoom": 10,
+        "chance": 0.25,
+        "filter": {
+          "category": "ATTACK_MOD"
+        },
+        "effect": {
+          "addBuffLaw": {
+            "durationSec": 2.5,
+            "critChanceAdd": 0.12,
+            "fireRateMul": 1.1
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "relic_shadow_compass",
+    "name": "背刺影针罗盘",
+    "nameEn": "Shadow Flank Compass",
+    "spriteId": "relic_shadow_compass",
+    "archetype": "verdict",
+    "subArchetype": "backstab",
+    "hybridArchetypes": [
+      "verdict",
+      "barrage"
+    ],
+    "overlimit": false,
+    "description": "【次级流派·背刺】暴击率 +10%、暴击倍率 +0.25x；闪避冲刺时赋予 3s 移速 ×1.15 并齐射 2 发追踪背刺弹（冷却 1.0s）。",
+    "stats": {
+      "critChanceAdd": 0.1,
+      "critMulAdd": 0.25
+    },
+    "triggers": [
+      {
+        "id": "flank_dodge_strike",
+        "event": "onDodge",
+        "cooldownSec": 1,
+        "maxPerRoom": 12,
+        "effect": {
+          "addBuffLaw": {
+            "durationSec": 3,
+            "moveSpeedMul": 1.15,
+            "critChanceAdd": 0.1
+          },
+          "fireHomingBolt": {
+            "count": 2,
+            "damageMul": 0.95,
+            "spriteId": "proj_blindspot_bolt"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "relic_cadence_metronome",
+    "name": "顺序连锁节拍器",
+    "nameEn": "Cadence Chain Metronome",
+    "spriteId": "relic_cadence_metronome",
+    "archetype": "cascade",
+    "subArchetype": "chain",
+    "hybridArchetypes": [
+      "cascade",
+      "barrage"
+    ],
+    "overlimit": false,
+    "description": "【次级流派·连锁】连携触发 +1、能量恢复 ×1.12；每次触发顺序连击时回复 +0.35 能量并释放 2 目标连锁电弧（冷却 0.8s）。",
+    "stats": {
+      "chainTriggerBonus": 1,
+      "energyRegenMul": 1.12
+    },
+    "triggers": [
+      {
+        "id": "sequence_combo_arc",
+        "event": "onSequenceCombo",
+        "cooldownSec": 0.8,
+        "maxPerRoom": 12,
+        "effect": {
+          "gainEnergy": 0.35,
+          "directStrike": {
+            "kind": "chain_lightning",
+            "damageMul": 0.75,
+            "radius": 220,
+            "targets": 2
+          }
+        }
+      }
+    ]
   }
 ]

@@ -1373,6 +1373,63 @@ export class RenderRegistry {
     registerEmblem('relic_empty_mag_capacitor', '#34d399', '#22d3ee');
     registerEmblem('relic_final_round_seal', '#c084fc', '#fbbf24');
 
+    // Growth & Point-Stack projectiles (sub-archetype gap-fill)
+    const registerNeonBolt = (
+      spriteId: string,
+      outer: string,
+      core: string,
+      lengthMul: number
+    ): void => {
+      this.registerVector(spriteId, (ctx, p) => {
+        ctx.translate(p.x, p.y);
+        if (p.angle) ctx.rotate(p.angle);
+        ctx.shadowColor = outer;
+        ctx.shadowBlur = 10;
+        ctx.fillStyle = outer;
+        ctx.beginPath();
+        ctx.moveTo(p.radius * lengthMul, 0);
+        ctx.lineTo(-p.radius * 0.9, -p.radius * 0.72);
+        ctx.lineTo(-p.radius * 0.45, 0);
+        ctx.lineTo(-p.radius * 0.9, p.radius * 0.72);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = core;
+        ctx.beginPath();
+        ctx.arc(p.radius * 0.15, 0, Math.max(2, p.radius * 0.42), 0, Math.PI * 2);
+        ctx.fill();
+      });
+    };
+    registerNeonBolt('proj_growth_seed', '#4ade80', '#ecfdf5', 1.7);
+    registerNeonBolt('proj_growth_thorn', '#22c55e', '#bbf7d0', 2.0);
+    registerNeonBolt('proj_growth_bloom', '#10b981', '#fde047', 1.85);
+    registerNeonBolt('proj_point_prism', '#c084fc', '#faf5ff', 1.8);
+    registerNeonBolt('proj_point_surge', '#a855f7', '#fde047', 2.2);
+    registerNeonBolt('proj_point_ledger', '#e879f9', '#38bdf8', 1.9);
+
+    // Growth & Point-Stack card icons
+    registerCardSigil('card_growth_ember_seed', '#4ade80', '#fde047', 6);
+    registerCardSigil('card_growth_blood_temper', '#22c55e', '#f43f5e', 5);
+    registerCardSigil('card_growth_kill_bloom', '#10b981', '#fbbf24', 8);
+    registerCardSigil('card_growth_iron_bark', '#34d399', '#38bdf8', 6);
+    registerCardSigil('card_growth_echo_sprout', '#4ade80', '#67e8f9', 5);
+    registerCardSigil('card_growth_law_of_evolution', '#22c55e', '#fef08a', 8);
+    registerCardSigil('card_point_focus_prism', '#c084fc', '#38bdf8', 4);
+    registerCardSigil('card_point_overcharge_surge', '#a855f7', '#fde047', 6);
+    registerCardSigil('card_point_aegis_convert', '#c084fc', '#34d399', 6);
+    registerCardSigil('card_point_kinetic_refund', '#d946ef', '#67e8f9', 5);
+    registerCardSigil('card_point_growth_infuse', '#c084fc', '#4ade80', 7);
+    registerCardSigil('card_point_law_of_ledger', '#e879f9', '#facc15', 8);
+
+    // Sub-archetype relic icons (all 8 secondary playstyles)
+    registerEmblem('relic_brass_salvage_drum', '#fb923c', '#fde047');
+    registerEmblem('relic_chamber_indexer', '#22d3ee', '#c4b5fd');
+    registerEmblem('relic_living_codex', '#4ade80', '#fde047');
+    registerEmblem('relic_verdict_capacitor', '#c084fc', '#38bdf8');
+    registerEmblem('relic_soul_reclaimer', '#34d399', '#a78bfa');
+    registerEmblem('relic_arsenal_gyro', '#38bdf8', '#fbbf24');
+    registerEmblem('relic_shadow_compass', '#a855f7', '#f43f5e');
+    registerEmblem('relic_cadence_metronome', '#34d399', '#22d3ee');
+
     // Fallback node
     this.registerVector('fallback_node', (ctx, p) => {
       ctx.fillStyle = '#38bdf8';

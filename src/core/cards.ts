@@ -41,6 +41,7 @@ export function createCardInstance(
     maxUses,
     playsUntilExpire,
     killCharge: 0,
+    growthStacks: 0,
     isInterference
   };
 }
