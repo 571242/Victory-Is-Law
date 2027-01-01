@@ -2,11 +2,19 @@ import type { GameEngine } from '../core/engine.ts';
 import { formatBigNumber } from '../core/bignum.ts';
 import { ARENA_H, ARENA_W, WALL_PAD } from '../core/levelGen.ts';
 import { ARCHETYPES } from '../data/index.ts';
-import { RenderRegistry } from './renderRegistry.ts';
+import { RenderRegistry, type DrawParams } from './renderRegistry.ts';
 
 export class CanvasRenderer {
   public readonly registry: RenderRegistry;
   public reducedMotion = false;
+  private readonly projDrawParams: DrawParams = {
+    x: 0,
+    y: 0,
+    radius: 5,
+    angle: 0,
+    time: 0,
+    condensedCount: 1
+  };
 
   constructor(registry = new RenderRegistry()) {
     this.registry = registry;
@@ -313,30 +321,42 @@ export class CanvasRenderer {
     engine: GameEngine,
     t: number
   ): void {
-    for (const p of engine.projectiles.activeItems) {
+    const items = engine.projectiles.activeItems;
+    if (items.length === 0) return;
+    const params = this.projDrawParams;
+    params.time = t;
+    ctx.save();
+    for (let i = 0; i < items.length; i++) {
+      const p = items[i];
       if (!p.active) continue;
-      this.registry.draw(ctx, p.spriteId, {
-        x: p.x,
-        y: p.y,
-        radius: p.radius,
-        angle: Math.atan2(p.vy, p.vx),
-        time: t,
-        condensedCount: p.condensedCount
-      });
+      params.x = p.x;
+      params.y = p.y;
+      params.radius = p.radius;
+      params.angle = Math.atan2(p.vy, p.vx);
+      params.condensedCount = p.condensedCount;
+      this.registry.draw(ctx, p.spriteId, params);
     }
+    ctx.restore();
   }
 
   private drawParticles(ctx: CanvasRenderingContext2D, engine: GameEngine): void {
-    for (const pt of engine.particles.activeItems) {
+    const items = engine.particles.activeItems;
+    if (items.length === 0) return;
+    ctx.save();
+    let lastColor = '';
+    for (let i = 0; i < items.length; i++) {
+      const pt = items[i];
       if (!pt.active) continue;
-      ctx.save();
+      if (pt.color !== lastColor) {
+        ctx.fillStyle = pt.color;
+        lastColor = pt.color;
+      }
       ctx.globalAlpha = pt.alpha;
-      ctx.fillStyle = pt.color;
       ctx.beginPath();
       ctx.arc(pt.x, pt.y, pt.radius, 0, Math.PI * 2);
       ctx.fill();
-      ctx.restore();
     }
+    ctx.restore();
   }
 
   private drawDamageNumbers(

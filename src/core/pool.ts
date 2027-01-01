@@ -65,6 +65,8 @@ export class ProjectilePool {
         target.radius = Math.min(20, 6 + Math.log2(target.condensedCount + 1) * 2.4);
         target.pierceLeft = Math.max(target.pierceLeft, init.pierceLeft);
         target.bouncesLeft = Math.max(target.bouncesLeft, init.bouncesLeft);
+        target.splitCount = Math.max(target.splitCount, init.splitCount);
+        target.homing = Math.max(target.homing, init.homing);
         target.isCrit = target.isCrit || init.isCrit;
         this.condensedMerges += 1;
         return target;
@@ -82,6 +84,11 @@ export class ProjectilePool {
           fallback.damage = safeAdd(fallback.damage, init.damage);
           fallback.condensedCount += 1;
           fallback.radius = Math.min(20, fallback.radius + 0.5);
+          fallback.pierceLeft = Math.max(fallback.pierceLeft, init.pierceLeft);
+          fallback.bouncesLeft = Math.max(fallback.bouncesLeft, init.bouncesLeft);
+          fallback.splitCount = Math.max(fallback.splitCount, init.splitCount);
+          fallback.homing = Math.max(fallback.homing, init.homing);
+          fallback.isCrit = fallback.isCrit || init.isCrit;
           this.condensedMerges += 1;
           return fallback;
         }

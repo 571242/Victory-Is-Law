@@ -20,7 +20,13 @@ import {
   tickAnchoredCooldowns,
   upgradeRandomCards
 } from './cards.ts';
-import { clampToArena, computePlayerStats, spawnEnemyEntity } from './combat.ts';
+import {
+  clampToArena,
+  computePlayerStats,
+  spawnEnemyEntity,
+  type ArenaPoint,
+  type ComputedPlayerStats
+} from './combat.ts';
 import { GameEventBus } from './eventBus.ts';
 import {
   ARENA_H,
@@ -60,6 +66,8 @@ export interface ActiveVisualBurst {
   kind: 'ring' | 'slash' | 'blackhole';
   angle?: number;
 }
+
+const EMPTY_HAND: readonly CardInstance[] = [];
 
 export class GameEngine {
   public rng: SeededRng;
@@ -110,6 +118,28 @@ export class GameEngine {
   private currentSpeedScale = 1;
   private currentAffixes: EnemyEntity['affixes'] = [];
   private bulletTimeWasActive = false;
+  private readonly statsScratch: ComputedPlayerStats = {
+    damageMul: 1,
+    critChance: 0.14,
+    critMul: 1.75,
+    bonusProjectiles: 0,
+    bounceAdd: 0,
+    pierceAdd: 0,
+    splitAdd: 0,
+    summonCap: 5,
+    fireRateMul: 1,
+    moveSpeedMul: 1,
+    btDrainMul: 1,
+    btGainMul: 1,
+    energyRegenMul: 1,
+    lifesteal: 0,
+    exhaustToDamage: 0,
+    genCardBonus: 0,
+    chainTriggerBonus: 0,
+    verdictMultBonus: 0,
+    autoChainNext: false
+  };
+  private readonly clampScratch: ArenaPoint = { x: 0, y: 0 };
 
   constructor(seed = 20270101) {
     this.rng = new SeededRng(seed);
@@ -301,13 +331,14 @@ export class GameEngine {
     return this.player.maxBulletTime + extra;
   }
 
-  public getStats() {
+  public getStats(): ComputedPlayerStats {
     const law = this.chapter.lawMod;
     return computePlayerStats(
       this.player,
-      this.deck?.hand ?? [],
+      this.deck?.hand ?? EMPTY_HAND,
       law?.critBonus ?? 0,
-      law?.cardGenBonus ?? 0
+      law?.cardGenBonus ?? 0,
+      this.statsScratch
     );
   }
 
@@ -785,14 +816,17 @@ export class GameEngine {
     const clamped = clampToArena(
       anchorX + Math.cos(angle) * offset,
       anchorY + Math.sin(angle) * offset,
-      14
+      14,
+      this.clampScratch
     );
+    const summonX = clamped.x;
+    const summonY = clamped.y;
 
     const summon: SummonEntity = {
       id: `sum_${this.summonUidSeq++}`,
       summonType: sp.summonType,
-      x: clamped.x,
-      y: clamped.y,
+      x: summonX,
+      y: summonY,
       vx: 0,
       vy: 0,
       radius: sp.summonType === 'kamikaze' ? 10 : 14,
@@ -829,10 +863,13 @@ export class GameEngine {
       const dest = clampToArena(
         startX + Math.cos(angle) * dist,
         startY + Math.sin(angle) * dist,
-        this.player.radius
+        this.player.radius,
+        this.clampScratch
       );
-      this.player.x = dest.x;
-      this.player.y = dest.y;
+      const destX = dest.x;
+      const destY = dest.y;
+      this.player.x = destX;
+      this.player.y = destY;
       this.player.invulnTimer = Math.max(this.player.invulnTimer, 0.32);
       const dmg = safeMul(
         safeMul(this.player.baseDamage * tac.power, levelScale),
@@ -840,16 +877,16 @@ export class GameEngine {
       );
       for (const e of [...this.enemies]) {
         const midDist = Math.hypot(
-          e.x - (startX + dest.x) * 0.5,
-          e.y - (startY + dest.y) * 0.5
+          e.x - (startX + destX) * 0.5,
+          e.y - (startY + destY) * 0.5
         );
         if (midDist <= tac.radius) {
           this.applyDamageToEnemy(e, dmg, true, Math.cos(angle), Math.sin(angle));
         }
       }
       this.bursts.push({
-        x: dest.x,
-        y: dest.y,
+        x: destX,
+        y: destY,
         radius: tac.radius,
         color: '#c084fc',
         age: 0,
@@ -1171,7 +1208,8 @@ export class GameEngine {
     const next = clampToArena(
       this.player.x + this.player.vx * dt,
       this.player.y + this.player.vy * dt,
-      this.player.radius
+      this.player.radius,
+      this.clampScratch
     );
     this.player.x = next.x;
     this.player.y = next.y;
@@ -1244,7 +1282,8 @@ export class GameEngine {
           const moved = clampToArena(
             this.player.x + h.dirX * 145 * dt,
             this.player.y + h.dirY * 145 * dt,
-            this.player.radius
+            this.player.radius,
+            this.clampScratch
           );
           this.player.x = moved.x;
           this.player.y = moved.y;
@@ -1467,7 +1506,8 @@ export class GameEngine {
       const nextPos = clampToArena(
         e.x + Math.cos(moveAngle) * e.speed * berserkMul * e.slowMul * eDt,
         e.y + Math.sin(moveAngle) * e.speed * berserkMul * e.slowMul * eDt,
-        e.radius
+        e.radius,
+        this.clampScratch
       );
       e.x = nextPos.x;
       e.y = nextPos.y;
@@ -1875,7 +1915,12 @@ export class GameEngine {
 
     // Knockback
     const kb = e.role === 'boss' ? 2.5 : 11;
-    const pushed = clampToArena(e.x + knockX * kb, e.y + knockY * kb, e.radius);
+    const pushed = clampToArena(
+      e.x + knockX * kb,
+      e.y + knockY * kb,
+      e.radius,
+      this.clampScratch
+    );
     e.x = pushed.x;
     e.y = pushed.y;
 
