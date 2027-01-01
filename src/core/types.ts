@@ -73,7 +73,105 @@ export interface ProjectileEffectSpec {
   orbitSec?: number;
   delayDetonateSec?: number;
   isLaser?: boolean;
+  maxAge?: number;
+  aoeRadius?: number;
+  flankCurve?: boolean;
+  applyRearVulnerableMul?: number;
+  applyRearVulnerableSec?: number;
   spriteId: string;
+}
+
+export type WeaponStanceId =
+  | 'shotgun'
+  | 'railgun'
+  | 'gatling'
+  | 'sniper'
+  | 'plasma_cannon'
+  | 'blade_gun'
+  | 'ricochet_carbine'
+  | 'mortar';
+
+export interface WeaponStanceSpec {
+  stanceId: WeaponStanceId;
+  name: string;
+  projectileCount: number;
+  damageMul: number;
+  speed: number;
+  spreadDeg: number;
+  progressiveSpreadDeg?: number;
+  maxProgressiveSpreadDeg?: number;
+  radius: number;
+  fireIntervalMul: number;
+  recoilImpulse: number;
+  pierce?: number;
+  bounces?: number;
+  splitCount?: number;
+  homing?: number;
+  critChanceAdd?: number;
+  critMulAdd?: number;
+  maxAge?: number;
+  delayDetonateSec?: number;
+  aoeRadius?: number;
+  isLaser?: boolean;
+  hybridSlashRadius?: number;
+  hybridSlashDamageMul?: number;
+  spriteId: string;
+}
+
+export interface ActiveWeaponStance {
+  spec: WeaponStanceSpec;
+  sustainedShots: number;
+  idleTimer: number;
+}
+
+export interface BackstabEffectSpec {
+  kind:
+    | 'blink_behind'
+    | 'spine_rend'
+    | 'cloak_pivot'
+    | 'ambush_mark';
+  radius: number;
+  power: number;
+  durationSec?: number;
+  vulnerableMul?: number;
+  slowMul?: number;
+  chainDamageMul?: number;
+}
+
+export interface ReviveSummonEffectSpec {
+  kind:
+    | 'necro_rebuild'
+    | 'martyr_detonate'
+    | 'soul_link'
+    | 'phantom_turret'
+    | 'graveyard_rally'
+    | 'drone_resurgence'
+    | 'echo_harvest'
+    | 'undying_swarm';
+  maxRevive?: number;
+  damageMul?: number;
+  hpMul?: number;
+  radius?: number;
+  durationSec?: number;
+  energyPerEcho?: number;
+  bulletTimePerEcho?: number;
+  fireRatePerEcho?: number;
+  charges?: number;
+  spriteId?: string;
+}
+
+export interface FallenSummonRecord {
+  summonType: SummonEntity['summonType'];
+  maxHp: number;
+  damageMul: number;
+  fireInterval: number;
+  maxTtl: number;
+  inheritMods: boolean;
+  spriteId: string;
+  x: number;
+  y: number;
+  fallenAtSec: number;
+  reason: 'expired' | 'destroyed' | 'detonated';
 }
 
 export interface AttackModEffectSpec {
@@ -125,10 +223,14 @@ export interface BuffLawEffectSpec {
   lifesteal?: number;
   exhaustToDamage?: number;
   autoChainNext?: boolean;
+  rearCritGuaranteed?: boolean;
+  rearCritMulAdd?: number;
+  nextRearVolleyMul?: number;
+  soulLinkPerEchoMul?: number;
 }
 
 export interface SummonEffectSpec {
-  summonType: 'turret' | 'kamikaze' | 'drone' | 'mirror_clone';
+  summonType: 'turret' | 'kamikaze' | 'drone' | 'mirror_clone' | 'decoy';
   count: number;
   hp: number;
   damageMul: number;
@@ -185,6 +287,9 @@ export interface CardEffectBundle {
   tactical?: TacticalEffectSpec;
   verdictCharge?: VerdictChargeEffectSpec;
   selfDamage?: number;
+  setWeaponStance?: WeaponStanceSpec;
+  backstabAction?: BackstabEffectSpec;
+  reviveSummon?: ReviveSummonEffectSpec;
 }
 
 export interface CardDef {
@@ -475,6 +580,10 @@ export interface Projectile {
   orbitRadius?: number;
   delayDetonateSec?: number;
   isLaser?: boolean;
+  aoeRadius?: number;
+  flankCurve?: boolean;
+  applyRearVulnerableMul?: number;
+  applyRearVulnerableSec?: number;
   condensedCount: number;
   resonanceCount: number;
   spriteId: string;
@@ -492,7 +601,7 @@ export interface SwarmLaserLink {
 
 export interface SummonEntity {
   id: string;
-  summonType: 'turret' | 'kamikaze' | 'drone' | 'mirror_clone';
+  summonType: 'turret' | 'kamikaze' | 'drone' | 'mirror_clone' | 'decoy';
   x: number;
   y: number;
   vx: number;
@@ -538,7 +647,10 @@ export interface EnemyEntity {
   phaseTimer: number;
   telegraphSec: number;
   telegraphAngle: number;
+  facingAngle?: number;
   shieldAngle?: number;
+  ambushMarkSec?: number;
+  ambushMarkBonus?: number;
   invulnSec: number;
   vulnerableSec: number;
   vulnerableMul: number;
@@ -667,6 +779,7 @@ export interface PlayerState {
   activeBuffs: Array<{ spec: BuffLawEffectSpec; remaining: number }>;
   relics: Array<{ id: string; stacks: number }>;
   afterimages: Array<{ x: number; y: number; alpha: number }>;
+  weaponStance?: ActiveWeaponStance | null;
 }
 
 export interface DeckState {
