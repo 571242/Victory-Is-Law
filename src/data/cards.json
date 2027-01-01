@@ -2785,7 +2785,8 @@
         "pierce": 1,
         "spriteId": "proj_brass_shrapnel"
       }
-    }
+    },
+    "subArchetype": "discard"
   },
   {
     "id": "discard_vent_capacitor",
@@ -2813,7 +2814,8 @@
         "shield": 10
       },
       "gainBulletTime": 10
-    }
+    },
+    "subArchetype": "discard"
   },
   {
     "id": "shell_recycler_loader",
@@ -2846,7 +2848,8 @@
         "radius": 5,
         "spriteId": "proj_brass_shrapnel"
       }
-    }
+    },
+    "subArchetype": "discard"
   },
   {
     "id": "scrap_salvo_primer",
@@ -2879,7 +2882,8 @@
         "homing": 5.2,
         "spriteId": "proj_brass_shrapnel"
       }
-    }
+    },
+    "subArchetype": "discard"
   },
   {
     "id": "hot_brass_overload",
@@ -2916,7 +2920,8 @@
         "radius": 5.5,
         "spriteId": "proj_brass_shrapnel"
       }
-    }
+    },
+    "subArchetype": "discard"
   },
   {
     "id": "ejection_magnet_coil",
@@ -2950,7 +2955,8 @@
         "vulnerableMul": 1.3,
         "durationSec": 4
       }
-    }
+    },
+    "subArchetype": "discard"
   },
   {
     "id": "jettison_rail_slug",
@@ -2984,7 +2990,8 @@
         "isLaser": true,
         "spriteId": "proj_rail_slug"
       }
-    }
+    },
+    "subArchetype": "discard"
   },
   {
     "id": "law_of_spent_brass",
@@ -3014,7 +3021,8 @@
         "critChanceAdd": 0.08
       },
       "drawCards": 1
-    }
+    },
+    "subArchetype": "discard"
   },
   {
     "id": "tactical_slide_swap",
@@ -3046,7 +3054,8 @@
         "radius": 5,
         "spriteId": "proj_cadence_bolt"
       }
-    }
+    },
+    "subArchetype": "swap"
   },
   {
     "id": "chamber_index_pulse",
@@ -3081,7 +3090,8 @@
         "radius": 4.5,
         "spriteId": "proj_cadence_bolt"
       }
-    }
+    },
+    "subArchetype": "swap"
   },
   {
     "id": "parity_flip_barrel",
@@ -3110,7 +3120,8 @@
         "bonusProjectiles": 1,
         "critChanceAdd": 0.08
       }
-    }
+    },
+    "subArchetype": "swap"
   },
   {
     "id": "kinetic_rack_shift",
@@ -3143,7 +3154,8 @@
         "bounces": 1,
         "spriteId": "proj_cadence_bolt"
       }
-    }
+    },
+    "subArchetype": "swap"
   },
   {
     "id": "twin_chamber_sync",
@@ -3176,7 +3188,8 @@
         "spriteId": "proj_cadence_bolt"
       },
       "gainBulletTime": 8
-    }
+    },
+    "subArchetype": "swap"
   },
   {
     "id": "revolver_spin_gambit",
@@ -3208,7 +3221,8 @@
         "radius": 5,
         "spriteId": "proj_cadence_bolt"
       }
-    }
+    },
+    "subArchetype": "swap"
   },
   {
     "id": "breach_order_breaker",
@@ -3241,7 +3255,8 @@
         "pierce": 4,
         "spriteId": "proj_rail_slug"
       }
-    }
+    },
+    "subArchetype": "swap"
   },
   {
     "id": "law_of_chamber_order",
@@ -3274,7 +3289,8 @@
         "durationSec": 8,
         "bounceAdd": 1
       }
-    }
+    },
+    "subArchetype": "swap"
   },
   {
     "id": "seq_spark_relay",
@@ -3306,7 +3322,8 @@
         "radius": 4.5,
         "spriteId": "proj_cadence_bolt"
       }
-    }
+    },
+    "subArchetype": "chain"
   },
   {
     "id": "cadence_link_bolt",
@@ -3339,7 +3356,8 @@
         "bounces": 1,
         "spriteId": "proj_cadence_bolt"
       }
-    }
+    },
+    "subArchetype": "chain"
   },
   {
     "id": "triad_resonance_arc",
@@ -3371,7 +3389,8 @@
         "radius": 5.5,
         "spriteId": "proj_triad_arc"
       }
-    }
+    },
+    "subArchetype": "chain"
   },
   {
     "id": "odd_chamber_amplifier",
@@ -3403,7 +3422,8 @@
         "radius": 5,
         "spriteId": "proj_cadence_bolt"
       }
-    }
+    },
+    "subArchetype": "chain"
   },
   {
     "id": "even_chamber_stabilizer",
@@ -3438,7 +3458,8 @@
         "radius": 5,
         "spriteId": "proj_cadence_bolt"
       }
-    }
+    },
+    "subArchetype": "chain"
   },
   {
     "id": "domino_tracer_round",
@@ -3476,7 +3497,8 @@
         "count": 1,
         "toHand": true
       }
-    }
+    },
+    "subArchetype": "chain"
   },
   {
     "id": "crescendo_rail_finale",
@@ -3510,7 +3532,8 @@
         "isLaser": true,
         "spriteId": "proj_rail_slug"
       }
-    }
+    },
+    "subArchetype": "chain"
   },
   {
     "id": "law_of_unbroken_cadence",
@@ -3544,7 +3567,8 @@
         "count": 1,
         "toHand": true
       }
-    }
+    },
+    "subArchetype": "chain"
   },
   {
     "id": "weapon_shotgun_stance",
@@ -3579,7 +3603,8 @@
         "maxAge": 0.55,
         "spriteId": "proj_buckshot"
       }
-    }
+    },
+    "subArchetype": "weapon"
   },
   {
     "id": "weapon_railgun_stance",
@@ -3619,7 +3644,8 @@
         "stacks": 2,
         "multPerStack": 0.65
       }
-    }
+    },
+    "subArchetype": "weapon"
   },
   {
     "id": "weapon_gatling_stance",
@@ -3655,7 +3681,8 @@
         "recoilImpulse": 5,
         "spriteId": "proj_gatling_round"
       }
-    }
+    },
+    "subArchetype": "weapon"
   },
   {
     "id": "weapon_sniper_stance",
@@ -3694,7 +3721,8 @@
         "spriteId": "proj_sniper_round"
       },
       "gainBulletTime": 15
-    }
+    },
+    "subArchetype": "weapon"
   },
   {
     "id": "weapon_plasma_cannon_stance",
@@ -3729,7 +3757,8 @@
         "aoeRadius": 96,
         "spriteId": "proj_plasma_orb"
       }
-    }
+    },
+    "subArchetype": "weapon"
   },
   {
     "id": "weapon_blade_gun_stance",
@@ -3771,7 +3800,8 @@
         "toHand": true
       },
       "drawCards": 1
-    }
+    },
+    "subArchetype": "weapon"
   },
   {
     "id": "weapon_ricochet_carbine_stance",
@@ -3806,7 +3836,8 @@
         "bounces": 3,
         "spriteId": "proj_ricochet_carbine"
       }
-    }
+    },
+    "subArchetype": "weapon"
   },
   {
     "id": "weapon_mortar_stance",
@@ -3843,7 +3874,8 @@
         "splitCount": 3,
         "spriteId": "proj_mortar_shell"
       }
-    }
+    },
+    "subArchetype": "weapon"
   },
   {
     "id": "flank_blink_behind",
@@ -3874,7 +3906,8 @@
       "statSurvive": {
         "shield": 10
       }
-    }
+    },
+    "subArchetype": "backstab"
   },
   {
     "id": "flank_shadow_decoy",
@@ -3906,7 +3939,8 @@
         "inheritMods": false,
         "spriteId": "summon_shadow_decoy"
       }
-    }
+    },
+    "subArchetype": "backstab"
   },
   {
     "id": "flank_rear_crit_law",
@@ -3936,7 +3970,8 @@
         "rearCritMulAdd": 0.85
       },
       "gainBulletTime": 14
-    }
+    },
+    "subArchetype": "backstab"
   },
   {
     "id": "flank_silent_chamber",
@@ -3970,7 +4005,8 @@
       },
       "drawCards": 1,
       "gainBulletTime": 10
-    }
+    },
+    "subArchetype": "backstab"
   },
   {
     "id": "flank_spine_rend",
@@ -4002,7 +4038,8 @@
       "statSurvive": {
         "shield": 14
       }
-    }
+    },
+    "subArchetype": "backstab"
   },
   {
     "id": "flank_blindspot_volley",
@@ -4034,7 +4071,8 @@
         "flankCurve": true,
         "spriteId": "proj_blindspot_bolt"
       }
-    }
+    },
+    "subArchetype": "backstab"
   },
   {
     "id": "flank_cloak_pivot",
@@ -4072,7 +4110,8 @@
         "toHand": true
       },
       "drawCards": 1
-    }
+    },
+    "subArchetype": "backstab"
   },
   {
     "id": "flank_ambush_mark",
@@ -4101,7 +4140,8 @@
         "chainDamageMul": 0.65,
         "durationSec": 7
       }
-    }
+    },
+    "subArchetype": "backstab"
   },
   {
     "id": "revive_necro_rebuild",
@@ -4130,7 +4170,8 @@
         "hpMul": 1.2,
         "spriteId": "summon_necro_echo"
       }
-    }
+    },
+    "subArchetype": "resurrect"
   },
   {
     "id": "revive_martyr_detonate",
@@ -4157,7 +4198,8 @@
         "radius": 155,
         "damageMul": 2.25
       }
-    }
+    },
+    "subArchetype": "resurrect"
   },
   {
     "id": "revive_soul_link",
@@ -4186,7 +4228,8 @@
       "reviveSummon": {
         "kind": "soul_link"
       }
-    }
+    },
+    "subArchetype": "resurrect"
   },
   {
     "id": "revive_phantom_turret",
@@ -4215,7 +4258,8 @@
         "hpMul": 1,
         "spriteId": "summon_phantom_turret"
       }
-    }
+    },
+    "subArchetype": "resurrect"
   },
   {
     "id": "revive_graveyard_rally",
@@ -4244,7 +4288,8 @@
         "damageMul": 1.1,
         "hpMul": 1.15
       }
-    }
+    },
+    "subArchetype": "resurrect"
   },
   {
     "id": "revive_drone_resurgence",
@@ -4273,7 +4318,8 @@
         "hpMul": 1,
         "spriteId": "summon_resurgent_drone"
       }
-    }
+    },
+    "subArchetype": "resurrect"
   },
   {
     "id": "revive_echo_harvest",
@@ -4303,7 +4349,8 @@
         "fireRatePerEcho": 0.14,
         "durationSec": 5.5
       }
-    }
+    },
+    "subArchetype": "resurrect"
   },
   {
     "id": "revive_undying_swarm",
@@ -4330,7 +4377,8 @@
         "kind": "undying_swarm",
         "charges": 1
       }
-    }
+    },
+    "subArchetype": "resurrect"
   },
   {
     "id": "mag_tracer_primer",
@@ -6265,5 +6313,451 @@
         "critMulAdd": 0.35
       }
     }
+  },
+  {
+    "id": "growth_ember_seed",
+    "name": "余烬生长弹",
+    "nameEn": "Ember Growth Seed",
+    "lifecycle": "STANDARD",
+    "category": "ATTACK_MOD",
+    "archetype": "universal",
+    "subArchetype": "growth",
+    "rarity": "common",
+    "cost": 1,
+    "maxUses": 12,
+    "recoilWeight": 0.14,
+    "spriteId": "card_growth_ember_seed",
+    "description": "发射 2 发追踪生长弹；每次打出永久为本卡叠加 +1 成长层（上限 30 层，每层 +12% 独立倍率）。",
+    "tags": [
+      "growth",
+      "projectile",
+      "scaling",
+      "universal"
+    ],
+    "effects": {
+      "fireProjectile": {
+        "count": 2,
+        "damageMul": 1.05,
+        "speed": 620,
+        "spreadDeg": 10,
+        "radius": 6,
+        "homing": 3.2,
+        "spriteId": "proj_growth_seed"
+      },
+      "cardGrowth": {
+        "target": "self",
+        "stacks": 1,
+        "maxStacks": 30
+      }
+    },
+    "overlimitScalable": true
+  },
+  {
+    "id": "growth_blood_temper",
+    "name": "淬锋成长刺",
+    "nameEn": "Tempered Growth Thorn",
+    "lifecycle": "STANDARD",
+    "category": "DIRECT_STRIKE",
+    "archetype": "barrage",
+    "subArchetype": "growth",
+    "rarity": "rare",
+    "cost": 2,
+    "maxUses": 10,
+    "recoilWeight": 0.28,
+    "spriteId": "card_growth_blood_temper",
+    "description": "发射 3 发穿透荆棘弹；每次打出永久使本卡 +2 成长层，并令全手牌 +1 成长层。",
+    "tags": [
+      "growth",
+      "barrage",
+      "pierce",
+      "scaling"
+    ],
+    "effects": {
+      "fireProjectile": {
+        "count": 3,
+        "damageMul": 1.22,
+        "speed": 740,
+        "spreadDeg": 14,
+        "radius": 6,
+        "pierce": 2,
+        "spriteId": "proj_growth_thorn"
+      },
+      "cardGrowth": {
+        "target": "hand_all",
+        "stacks": 1,
+        "maxStacks": 30
+      }
+    },
+    "overlimitScalable": true
+  },
+  {
+    "id": "growth_kill_bloom",
+    "name": "狩猎绽放印",
+    "nameEn": "Hunter Bloom Sigil",
+    "lifecycle": "STANDARD",
+    "category": "DIRECT_STRIKE",
+    "archetype": "universal",
+    "subArchetype": "growth",
+    "rarity": "rare",
+    "cost": 2,
+    "maxUses": 10,
+    "recoilWeight": 0.26,
+    "spriteId": "card_growth_kill_bloom",
+    "description": "在手牌中时每击杀 1 名敌人永久 +1 成长层（Boss +2）；打出时释放 4 发分裂绽放弹并自身 +1 成长层。",
+    "tags": [
+      "growth",
+      "kill_charge",
+      "split",
+      "universal"
+    ],
+    "effects": {
+      "fireProjectile": {
+        "count": 4,
+        "damageMul": 1.15,
+        "speed": 650,
+        "spreadDeg": 22,
+        "radius": 7,
+        "splitCount": 2,
+        "spriteId": "proj_growth_bloom"
+      },
+      "cardGrowth": {
+        "target": "self",
+        "stacks": 1,
+        "growOnKill": 1,
+        "maxStacks": 30
+      }
+    },
+    "overlimitScalable": true
+  },
+  {
+    "id": "growth_iron_bark",
+    "name": "铁木甲壳阵",
+    "nameEn": "Ironbark Growth Shell",
+    "lifecycle": "STANDARD",
+    "category": "STAT_SURVIVE",
+    "archetype": "swarm",
+    "subArchetype": "growth",
+    "rarity": "common",
+    "cost": 1,
+    "maxUses": 10,
+    "recoilWeight": 0.16,
+    "spriteId": "card_growth_iron_bark",
+    "description": "获得 16 护盾与每层成长额外 +4 护盾；永久使本卡 +1 成长层并抽 1 张牌。",
+    "tags": [
+      "growth",
+      "swarm",
+      "shield",
+      "survive"
+    ],
+    "effects": {
+      "statSurvive": {
+        "shield": 16
+      },
+      "drawCards": 1,
+      "cardGrowth": {
+        "target": "self",
+        "stacks": 1,
+        "shieldPerStack": 4,
+        "maxStacks": 30
+      }
+    }
+  },
+  {
+    "id": "growth_echo_sprout",
+    "name": "回响催芽炉",
+    "nameEn": "Echo Sprout Catalyst",
+    "lifecycle": "STANDARD",
+    "category": "GENERATOR",
+    "archetype": "cascade",
+    "subArchetype": "growth",
+    "rarity": "rare",
+    "cost": 1,
+    "maxUses": 8,
+    "recoilWeight": 0.15,
+    "spriteId": "card_growth_echo_sprout",
+    "description": "随机令牌库中 1 张非临时牌永久 +2 成长层，并衍生 1 张 0 费临时裂片弹与回复 +0.6 能量。",
+    "tags": [
+      "growth",
+      "cascade",
+      "generator",
+      "scaling"
+    ],
+    "effects": {
+      "generateCard": {
+        "cardId": "temp_shard_bolt",
+        "count": 1,
+        "toHand": true
+      },
+      "gainEnergy": 0.6,
+      "cardGrowth": {
+        "target": "deck_random",
+        "stacks": 2,
+        "maxStacks": 30
+      }
+    }
+  },
+  {
+    "id": "growth_law_of_evolution",
+    "name": "法则·永续进化",
+    "nameEn": "Law of Perpetual Growth",
+    "lifecycle": "SPECIAL",
+    "category": "BUFF_LAW",
+    "archetype": "universal",
+    "subArchetype": "growth",
+    "rarity": "law",
+    "cost": 2,
+    "maxUses": 6,
+    "specialRule": "ECHO_REPEAT",
+    "recoilWeight": 0.34,
+    "spriteId": "card_growth_law_of_evolution",
+    "description": "【回响重复】触发两次：令牌库中所有成长标签牌永久 +1 成长层，获得 6 秒全伤害 ×1.18 与 +12 子弹时间。",
+    "tags": [
+      "growth",
+      "law",
+      "buff",
+      "scaling",
+      "universal"
+    ],
+    "effects": {
+      "addBuffLaw": {
+        "durationSec": 6,
+        "damageMul": 1.18,
+        "critChanceAdd": 0.1
+      },
+      "gainBulletTime": 12,
+      "cardGrowth": {
+        "target": "growth_tagged",
+        "stacks": 1,
+        "maxStacks": 30
+      }
+    }
+  },
+  {
+    "id": "point_focus_prism",
+    "name": "蓄点棱镜弹",
+    "nameEn": "Point Focus Prism",
+    "lifecycle": "STANDARD",
+    "category": "ATTACK_MOD",
+    "archetype": "universal",
+    "subArchetype": "point_stack",
+    "rarity": "common",
+    "cost": 1,
+    "maxUses": 10,
+    "recoilWeight": 0.16,
+    "spriteId": "card_point_focus_prism",
+    "description": "发射 2 发追踪棱镜弹，叠加 +2 层可消耗裁决点数并回复 +10 子弹时间。",
+    "tags": [
+      "point_stack",
+      "charge",
+      "projectile",
+      "universal"
+    ],
+    "effects": {
+      "fireProjectile": {
+        "count": 2,
+        "damageMul": 1,
+        "speed": 660,
+        "spreadDeg": 10,
+        "radius": 6,
+        "homing": 3.5,
+        "spriteId": "proj_point_prism"
+      },
+      "verdictCharge": {
+        "stacks": 2,
+        "multPerStack": 0.25
+      },
+      "gainBulletTime": 10
+    },
+    "overlimitScalable": true
+  },
+  {
+    "id": "point_overcharge_surge",
+    "name": "点数倾泻炮",
+    "nameEn": "Point Overcharge Surge",
+    "lifecycle": "STANDARD",
+    "category": "DIRECT_STRIKE",
+    "archetype": "universal",
+    "subArchetype": "point_stack",
+    "rarity": "rare",
+    "cost": 2,
+    "maxUses": 8,
+    "recoilWeight": 0.34,
+    "spriteId": "card_point_overcharge_surge",
+    "description": "消耗最多 6 层点数，每消耗 1 层使本次 3 发穿透光束伤害 +24%；未蓄点时仍发射基础光束。",
+    "tags": [
+      "point_stack",
+      "burst",
+      "pierce",
+      "universal"
+    ],
+    "effects": {
+      "spendPoints": {
+        "maxSpend": 6,
+        "minSpend": 1,
+        "damageMulPerPoint": 0.24
+      },
+      "fireProjectile": {
+        "count": 3,
+        "damageMul": 1.25,
+        "speed": 820,
+        "spreadDeg": 12,
+        "radius": 7,
+        "pierce": 3,
+        "isLaser": true,
+        "spriteId": "proj_point_surge"
+      }
+    },
+    "overlimitScalable": true
+  },
+  {
+    "id": "point_aegis_convert",
+    "name": "点数转盾律",
+    "nameEn": "Point Aegis Converter",
+    "lifecycle": "STANDARD",
+    "category": "STAT_SURVIVE",
+    "archetype": "universal",
+    "subArchetype": "point_stack",
+    "rarity": "common",
+    "cost": 1,
+    "maxUses": 8,
+    "recoilWeight": 0.14,
+    "spriteId": "card_point_aegis_convert",
+    "description": "获得 12 基础护盾；消耗最多 4 层点数，每层额外转化为 9 护盾并每 2 层抽 1 张牌。",
+    "tags": [
+      "point_stack",
+      "shield",
+      "survive",
+      "draw",
+      "universal"
+    ],
+    "effects": {
+      "statSurvive": {
+        "shield": 12
+      },
+      "spendPoints": {
+        "maxSpend": 4,
+        "minSpend": 1,
+        "shieldPerPoint": 9,
+        "drawPerPoints": 2
+      }
+    }
+  },
+  {
+    "id": "point_kinetic_refund",
+    "name": "点数回能阀",
+    "nameEn": "Point Kinetic Refund",
+    "lifecycle": "STANDARD",
+    "category": "TACTICAL",
+    "archetype": "cascade",
+    "subArchetype": "point_stack",
+    "rarity": "rare",
+    "cost": 1,
+    "maxUses": 8,
+    "recoilWeight": 0.12,
+    "spriteId": "card_point_kinetic_refund",
+    "description": "消耗最多 4 层点数，每层返还 +0.55 能量并每 2 层抽 1 张牌；触发一次小型连锁雷击。",
+    "tags": [
+      "point_stack",
+      "cascade",
+      "energy",
+      "draw",
+      "tactical"
+    ],
+    "effects": {
+      "spendPoints": {
+        "maxSpend": 4,
+        "minSpend": 1,
+        "energyPerPoint": 0.55,
+        "drawPerPoints": 2,
+        "damageMulPerPoint": 0.15
+      },
+      "directStrike": {
+        "kind": "chain_lightning",
+        "damageMul": 1.05,
+        "radius": 260,
+        "targets": 3
+      }
+    }
+  },
+  {
+    "id": "point_growth_infuse",
+    "name": "点数灌注炉",
+    "nameEn": "Point Growth Infuser",
+    "lifecycle": "STANDARD",
+    "category": "BUFF_LAW",
+    "archetype": "verdict",
+    "subArchetype": "point_stack",
+    "rarity": "epic",
+    "cost": 1,
+    "maxUses": 6,
+    "recoilWeight": 0.2,
+    "spriteId": "card_point_growth_infuse",
+    "description": "【跨流派·蓄点×成长】消耗最多 4 层点数，每层向随机手牌永久灌注 +1 成长层，并赋予 5 秒暴击率 +15%。",
+    "tags": [
+      "point_stack",
+      "growth",
+      "verdict",
+      "buff",
+      "scaling"
+    ],
+    "effects": {
+      "spendPoints": {
+        "maxSpend": 4,
+        "minSpend": 1,
+        "growthPerPoint": 1
+      },
+      "addBuffLaw": {
+        "durationSec": 5,
+        "critChanceAdd": 0.15,
+        "damageMul": 1.15
+      }
+    }
+  },
+  {
+    "id": "point_law_of_ledger",
+    "name": "法则·清算账簿",
+    "nameEn": "Law of the Point Ledger",
+    "lifecycle": "SPECIAL",
+    "category": "DIRECT_STRIKE",
+    "archetype": "universal",
+    "subArchetype": "point_stack",
+    "rarity": "law",
+    "cost": 2,
+    "maxUses": 6,
+    "specialRule": "STREAK_FREE",
+    "streakRequired": 3,
+    "recoilWeight": 0.36,
+    "spriteId": "card_point_law_of_ledger",
+    "description": "【连击免费】先叠 +2 层点数，再消耗最多 8 层点数发射 5 发反弹账簿射线（每层 +22% 伤害与 +4 护盾）。",
+    "tags": [
+      "point_stack",
+      "law",
+      "bounce",
+      "burst",
+      "universal"
+    ],
+    "effects": {
+      "verdictCharge": {
+        "stacks": 2,
+        "multPerStack": 0.3
+      },
+      "spendPoints": {
+        "maxSpend": 8,
+        "minSpend": 1,
+        "damageMulPerPoint": 0.22,
+        "shieldPerPoint": 4
+      },
+      "fireProjectile": {
+        "count": 5,
+        "damageMul": 1.2,
+        "speed": 740,
+        "spreadDeg": 26,
+        "radius": 7,
+        "bounces": 2,
+        "pierce": 1,
+        "spriteId": "proj_point_ledger"
+      }
+    },
+    "overlimitScalable": true
   }
 ]
