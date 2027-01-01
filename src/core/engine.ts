@@ -167,6 +167,13 @@ export class GameEngine {
   public lastPlayedCardDefId: string | null = null;
   private resolvingShieldBreakAuto = false;
   private resolvingLifecycleEffect = false;
+  private resolvingOverdrawEffect = false;
+  private overdrawGenFrameCount = 0;
+  private overdrawGenWindowTimes: number[] = [];
+  private overdrawDetonateFrameCount = 0;
+  private overdrawDetonateWindowTimes: number[] = [];
+  private onHitGenCooldownRemaining = 0;
+  public overdrawFlashTimer = 0;
   public activeBattlefieldLaw: BattlefieldLawSpec | null = null;
   public activeLawMod: BattlefieldLawSpec | null = null;
   public playerInLawZone = false;
@@ -190,7 +197,9 @@ export class GameEngine {
     genCardBonus: 0,
     chainTriggerBonus: 0,
     verdictMultBonus: 0,
-    autoChainNext: false
+    autoChainNext: false,
+    onHitGenerateSpecs: [],
+    volatileOverdrawDamageMul: 0
   };
   private readonly clampScratch: ArenaPoint = { x: 0, y: 0 };
 
@@ -214,6 +223,7 @@ export class GameEngine {
       ephemeralGenerated: 0,
       ephemeralExpired: 0,
       standardDepleted: 0,
+      cardsOverdrawn: 0,
       maxSingleHit: 0,
       peakProjectiles: 0,
       condensedMerges: 0,
@@ -250,6 +260,13 @@ export class GameEngine {
     this.lastPlayedCardDefId = null;
     this.resolvingShieldBreakAuto = false;
     this.resolvingLifecycleEffect = false;
+    this.resolvingOverdrawEffect = false;
+    this.overdrawGenFrameCount = 0;
+    this.overdrawGenWindowTimes = [];
+    this.overdrawDetonateFrameCount = 0;
+    this.overdrawDetonateWindowTimes = [];
+    this.onHitGenCooldownRemaining = 0;
+    this.overdrawFlashTimer = 0;
     this.activeBattlefieldLaw = null;
     this.btHeartbeatTimer = 0;
     this.mode = mode;
@@ -445,6 +462,162 @@ export class GameEngine {
           this.addShake(6);
         } finally {
           this.resolvingLifecycleEffect = false;
+        }
+      }
+    });
+
+    this.bus.on('onProjectileHit', ({ friendly, fromOverdraw }) => {
+      if (!friendly || fromOverdraw || this.resolvingOverdrawEffect) return;
+      if (this.onHitGenCooldownRemaining > 0) return;
+
+      const st = this.getStats();
+      const hitGenSpecs = st.onHitGenerateSpecs;
+      if (!hitGenSpecs || hitGenSpecs.length === 0) return;
+
+      const now = this.stats.elapsedSec;
+      while (
+        this.overdrawGenWindowTimes.length > 0 &&
+        now - this.overdrawGenWindowTimes[0] >= 1.0
+      ) {
+        this.overdrawGenWindowTimes.shift();
+      }
+      if (
+        this.overdrawGenFrameCount >= 2 ||
+        this.overdrawGenWindowTimes.length >= 6
+      ) {
+        return;
+      }
+
+      // Copy specs before emitting nested card generation / overdraw events that reuse statsScratch
+      const specs = hitGenSpecs.slice();
+      for (const spec of specs) {
+        if (
+          this.overdrawGenFrameCount >= 2 ||
+          this.overdrawGenWindowTimes.length >= 6
+        ) {
+          break;
+        }
+        if (spec.chance < 1 && this.rng.next() >= spec.chance) continue;
+
+        const remainingFrame = 2 - this.overdrawGenFrameCount;
+        const remainingSec = 6 - this.overdrawGenWindowTimes.length;
+        const allowed = Math.min(spec.count, remainingFrame, remainingSec);
+        if (allowed <= 0) break;
+
+        this.overdrawGenFrameCount += allowed;
+        for (let k = 0; k < allowed; k++) {
+          this.overdrawGenWindowTimes.push(now);
+        }
+        if (spec.cooldownSec > 0) {
+          this.onHitGenCooldownRemaining = Math.max(
+            this.onHitGenCooldownRemaining,
+            spec.cooldownSec
+          );
+        }
+
+        const created = generateEphemeralCard(
+          this.deck,
+          spec.cardId,
+          allowed,
+          this.bus,
+          'on_hit_generate'
+        );
+        this.stats.ephemeralGenerated += created.length;
+        if (created.length > 0) {
+          this.pushAudio({ type: 'card_gen', combo: this.player.comboCount });
+        }
+      }
+    });
+
+    this.bus.on('onCardOverdraw', ({ cardId }) => {
+      this.stats.cardsOverdrawn += 1;
+      this.overdrawFlashTimer = 0.45;
+      if (this.resolvingOverdrawEffect) return;
+
+      const now = this.stats.elapsedSec;
+      while (
+        this.overdrawDetonateWindowTimes.length > 0 &&
+        now - this.overdrawDetonateWindowTimes[0] >= 1.0
+      ) {
+        this.overdrawDetonateWindowTimes.shift();
+      }
+      if (
+        this.overdrawDetonateFrameCount >= 2 ||
+        this.overdrawDetonateWindowTimes.length >= 8
+      ) {
+        return;
+      }
+
+      const def = CARD_MAP.get(cardId);
+      const st = this.getStats();
+
+      if (def?.onOverdrawEffects) {
+        this.overdrawDetonateFrameCount += 1;
+        this.overdrawDetonateWindowTimes.push(now);
+        this.resolvingOverdrawEffect = true;
+        try {
+          const synthetic = createCardInstance(cardId);
+          this.applyCardEffectBundle(
+            synthetic,
+            def,
+            def.onOverdrawEffects,
+            st,
+            1,
+            true,
+            true
+          );
+          this.spawnExplosionParticles(this.player.x, this.player.y, 12, '#fb923c');
+          this.addShake(3.2);
+        } finally {
+          this.resolvingOverdrawEffect = false;
+        }
+      } else if ((st.volatileOverdrawDamageMul ?? 0) > 0 && this.enemies.length > 0) {
+        const target = this.findNearestEnemy(this.player.x, this.player.y);
+        if (target) {
+          this.overdrawDetonateFrameCount += 1;
+          this.overdrawDetonateWindowTimes.push(now);
+          this.resolvingOverdrawEffect = true;
+          try {
+            const angle = Math.atan2(target.y - this.player.y, target.x - this.player.x);
+            const isCrit = this.rng.next() < st.critChance;
+            let dmg = safeMul(
+              safeMul(this.player.baseDamage, st.volatileOverdrawDamageMul ?? 0),
+              st.damageMul
+            );
+            if (isCrit) dmg = safeMul(dmg, st.critMul);
+            dmg = Math.max(1, safeNum(dmg, 1));
+            this.projectiles.spawn({
+              friendly: true,
+              x: this.player.x,
+              y: this.player.y,
+              vx: Math.cos(angle) * 740,
+              vy: Math.sin(angle) * 740,
+              radius: 7,
+              damage: dmg,
+              isCrit,
+              pierceLeft: 1,
+              bouncesLeft: 0,
+              splitCount: 0,
+              homing: 9,
+              age: 0,
+              maxAge: 2.0,
+              fromOverdraw: true,
+              spriteId: 'proj_overdraw_blast'
+            });
+            this.bursts.push({
+              x: this.player.x,
+              y: this.player.y,
+              radius: 56,
+              color: '#fb923c',
+              age: 0,
+              maxAge: 0.28,
+              kind: 'ring'
+            });
+            this.spawnExplosionParticles(this.player.x, this.player.y, 10, '#fbbf24');
+            this.addShake(2.8);
+          } finally {
+            this.resolvingOverdrawEffect = false;
+          }
         }
       }
     });
@@ -856,7 +1029,7 @@ export class GameEngine {
   }
 
   private drawAndTriggerAutoCards(count: number): void {
-    const drawn = drawCards(this.deck, count, this.rng);
+    const drawn = drawCards(this.deck, count, this.rng, this.bus);
     for (const c of drawn) {
       const def = getCardDef(c.defId);
       if (def.lifecycle === 'SPECIAL' && def.specialRule === 'AUTO_ON_DRAW') {
@@ -946,7 +1119,8 @@ export class GameEngine {
     fx: CardEffectBundle,
     st: ReturnType<GameEngine['getStats']>,
     levelScale: number,
-    skipSelfDamage: boolean
+    skipSelfDamage: boolean,
+    fromOverdraw = false
   ): void {
       if (fx.fireProjectile) {
         const bonus = def.overlimitScalable ? st.bonusProjectiles : 0;
@@ -967,12 +1141,13 @@ export class GameEngine {
             bounces: (fx.fireProjectile.bounces ?? 0) + st.bounceAdd,
             splitCount: (fx.fireProjectile.splitCount ?? 0) + st.splitAdd
           },
-          'player'
+          'player',
+          fromOverdraw
         );
       }
 
       if (fx.directStrike) {
-        this.resolveDirectStrike(fx.directStrike, levelScale);
+        this.resolveDirectStrike(fx.directStrike, levelScale, fromOverdraw);
       }
 
       if (fx.statSurvive) {
@@ -1110,7 +1285,7 @@ export class GameEngine {
         );
       }
       if (fx.tactical) {
-        this.resolveTacticalEffect(fx.tactical, levelScale);
+        this.resolveTacticalEffect(fx.tactical, levelScale, fromOverdraw);
       }
       if (!skipSelfDamage && fx.selfDamage && fx.selfDamage > 0) {
         this.damagePlayer(fx.selfDamage, true);
@@ -1119,7 +1294,8 @@ export class GameEngine {
 
   private resolveDirectStrike(
     ds: NonNullable<ReturnType<typeof getCardDef>['effects']['directStrike']>,
-    levelScale: number
+    levelScale: number,
+    fromOverdraw = false
   ): void {
     const st = this.getStats();
     const isCrit = this.rng.next() < st.critChance;
@@ -1136,7 +1312,7 @@ export class GameEngine {
         .slice(0, ds.targets ?? 4);
       for (const e of targets) {
         if (Math.hypot(e.x - this.player.x, e.y - this.player.y) <= ds.radius * 1.4) {
-          this.applyDamageToEnemy(e, dmg, isCrit, 0, 0);
+          this.applyDamageToEnemy(e, dmg, isCrit, 0, 0, fromOverdraw);
           this.bursts.push({
             x: e.x,
             y: e.y,
@@ -1152,7 +1328,7 @@ export class GameEngine {
     } else if (ds.kind === 'meteor_aoe') {
       for (const e of [...this.enemies]) {
         if (Math.hypot(e.x - this.player.aimX, e.y - this.player.aimY) <= ds.radius) {
-          this.applyDamageToEnemy(e, dmg, true, 0, 0);
+          this.applyDamageToEnemy(e, dmg, true, 0, 0, fromOverdraw);
         }
       }
       this.bursts.push({
@@ -1169,7 +1345,7 @@ export class GameEngine {
     } else if (ds.kind === 'execute_beam') {
       for (const e of [...this.enemies]) {
         if (Math.hypot(e.x - this.player.x, e.y - this.player.y) <= ds.radius) {
-          this.applyDamageToEnemy(e, dmg, true, 0, 0);
+          this.applyDamageToEnemy(e, dmg, true, 0, 0, fromOverdraw);
         }
       }
       this.bursts.push({
@@ -1241,7 +1417,8 @@ export class GameEngine {
 
   private resolveTacticalEffect(
     tac: NonNullable<ReturnType<typeof getCardDef>['effects']['tactical']>,
-    levelScale: number
+    levelScale: number,
+    fromOverdraw = false
   ): void {
     const st = this.getStats();
     if (tac.kind === 'blink_slash') {
@@ -1272,7 +1449,7 @@ export class GameEngine {
           e.y - (startY + destY) * 0.5
         );
         if (midDist <= tac.radius) {
-          this.applyDamageToEnemy(e, dmg, true, Math.cos(angle), Math.sin(angle));
+          this.applyDamageToEnemy(e, dmg, true, Math.cos(angle), Math.sin(angle), fromOverdraw);
         }
       }
       this.bursts.push({
@@ -1299,7 +1476,7 @@ export class GameEngine {
           const pull = e.role === 'boss' ? 0.22 : 0.68;
           e.x += (cx - e.x) * pull;
           e.y += (cy - e.y) * pull;
-          this.applyDamageToEnemy(e, dmg, false, 0, 0);
+          this.applyDamageToEnemy(e, dmg, false, 0, 0, fromOverdraw);
         }
       }
       this.bursts.push({
@@ -1397,7 +1574,8 @@ export class GameEngine {
     tx: number,
     ty: number,
     spec: NonNullable<ReturnType<typeof getCardDef>['effects']['fireProjectile']>,
-    source: 'player' | 'summon'
+    source: 'player' | 'summon',
+    fromOverdraw = false
   ): void {
     const st = this.getStats();
     const lawSpeedMul = this.getEffectiveLawProjectileSpeedMul(true);
@@ -1432,6 +1610,7 @@ export class GameEngine {
         orbitRadius: spec.orbitSec ? 64 : undefined,
         delayDetonateSec: spec.delayDetonateSec,
         isLaser: spec.isLaser,
+        fromOverdraw,
         spriteId: spec.spriteId
       });
     }
@@ -1455,6 +1634,15 @@ export class GameEngine {
   public step(rawDt: number): void {
     const dt = Math.max(0, Math.min(0.05, rawDt));
     if (this.phase !== 'playing') return;
+
+    this.overdrawGenFrameCount = 0;
+    this.overdrawDetonateFrameCount = 0;
+    if (this.onHitGenCooldownRemaining > 0) {
+      this.onHitGenCooldownRemaining = Math.max(0, this.onHitGenCooldownRemaining - dt);
+    }
+    if (this.overdrawFlashTimer > 0) {
+      this.overdrawFlashTimer = Math.max(0, this.overdrawFlashTimer - dt);
+    }
 
     if (this.bannerTimer > 0) this.bannerTimer = Math.max(0, this.bannerTimer - dt);
     if (this.shakeIntensity > 0) {
@@ -2683,7 +2871,8 @@ export class GameEngine {
               finalDmg,
               p.isCrit,
               p.vx / speed,
-              p.vy / speed
+              p.vy / speed,
+              Boolean(p.fromOverdraw)
             );
 
             // Reflect affix fires back occasionally
@@ -2784,7 +2973,8 @@ export class GameEngine {
     rawDamage: number,
     isCrit: boolean,
     knockX: number,
-    knockY: number
+    knockY: number,
+    fromOverdraw = false
   ): void {
     if (e.invulnSec > 0) return;
     const vulnMul = e.vulnerableSec > 0 ? e.vulnerableMul : 1;
@@ -2853,7 +3043,8 @@ export class GameEngine {
       isCrit,
       friendly: true,
       x: e.x,
-      y: e.y
+      y: e.y,
+      fromOverdraw
     });
 
     if (e.hp <= 0) {
@@ -3545,6 +3736,8 @@ export class GameEngine {
       rewardCount: this.rewards.length,
       playerInLawZone: this.playerInLawZone,
       activeLawModName: this.activeLawMod?.name ?? null,
+      cardsOverdrawn: this.stats.cardsOverdrawn,
+      overdrawFlashActive: this.overdrawFlashTimer > 0,
       stats: { ...this.stats }
     };
   }

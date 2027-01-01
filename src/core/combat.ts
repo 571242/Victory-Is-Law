@@ -9,6 +9,13 @@ import type {
   PlayerState
 } from './types.ts';
 
+export interface OnHitGenerateStatSpec {
+  cardId: string;
+  chance: number;
+  count: number;
+  cooldownSec: number;
+}
+
 export interface ComputedPlayerStats {
   damageMul: number;
   critChance: number;
@@ -29,6 +36,8 @@ export interface ComputedPlayerStats {
   chainTriggerBonus: number;
   verdictMultBonus: number;
   autoChainNext: boolean;
+  onHitGenerateSpecs?: OnHitGenerateStatSpec[];
+  volatileOverdrawDamageMul?: number;
 }
 
 export interface ArenaPoint {
@@ -65,6 +74,9 @@ export function computePlayerStats(
   let chainTriggerBonus = 0;
   let verdictMultBonus = lawVerdictBonus;
   let autoChainNext = false;
+  let volatileOverdrawDamageMul = 0;
+  const onHitGenerateSpecs: OnHitGenerateStatSpec[] = out?.onHitGenerateSpecs ?? [];
+  onHitGenerateSpecs.length = 0;
 
   for (const r of player.relics) {
     const def = RELIC_MAP.get(r.id);
@@ -124,6 +136,20 @@ export function computePlayerStats(
     if (sp.lifesteal) lifesteal += sp.lifesteal;
     if (sp.exhaustToDamage) exhaustToDamage = safeAdd(exhaustToDamage, sp.exhaustToDamage);
     if (sp.autoChainNext) autoChainNext = true;
+    if (sp.onHitGenerate) {
+      onHitGenerateSpecs.push({
+        cardId: sp.onHitGenerate.cardId,
+        chance: Math.max(0, Math.min(1, safeNum(sp.onHitGenerate.chance ?? 1, 1))),
+        count: Math.max(1, Math.min(2, Math.floor(safeNum(sp.onHitGenerate.count ?? 1, 1)))),
+        cooldownSec: Math.max(0, safeNum(sp.onHitGenerate.cooldownSec ?? 0, 0))
+      });
+    }
+    if (sp.volatileOverdrawDamageMul) {
+      volatileOverdrawDamageMul = safeAdd(
+        volatileOverdrawDamageMul,
+        safeNum(sp.volatileOverdrawDamageMul, 0)
+      );
+    }
   }
 
   if (critChance > 1) {
@@ -151,7 +177,9 @@ export function computePlayerStats(
     genCardBonus: 0,
     chainTriggerBonus: 0,
     verdictMultBonus: 0,
-    autoChainNext: false
+    autoChainNext: false,
+    onHitGenerateSpecs,
+    volatileOverdrawDamageMul: 0
   };
   target.damageMul = safeNum(damageMul, 1);
   target.critChance = Math.max(0, Math.min(1, critChance));
@@ -172,6 +200,8 @@ export function computePlayerStats(
   target.chainTriggerBonus = Math.min(6, chainTriggerBonus);
   target.verdictMultBonus = verdictMultBonus;
   target.autoChainNext = autoChainNext;
+  target.onHitGenerateSpecs = onHitGenerateSpecs;
+  target.volatileOverdrawDamageMul = Math.min(8, Math.max(0, safeNum(volatileOverdrawDamageMul, 0)));
   return target;
 }
 

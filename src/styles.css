@@ -348,6 +348,30 @@ body {
   border: 1px solid var(--border-subtle);
   border-radius: 10px;
   padding: 10px 12px;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.card-dock.overdraw-flash {
+  border-color: #fb923c;
+  box-shadow: 0 0 0 2px rgba(251, 146, 60, 0.45), 0 0 22px rgba(249, 115, 22, 0.55);
+  animation: overdrawDockPulse 380ms ease-out;
+}
+
+@keyframes overdrawDockPulse {
+  0% {
+    box-shadow: 0 0 0 3px rgba(253, 224, 71, 0.72), 0 0 30px rgba(249, 115, 22, 0.78);
+  }
+  100% {
+    box-shadow: 0 0 0 2px rgba(251, 146, 60, 0.4), 0 0 18px rgba(249, 115, 22, 0.45);
+  }
+}
+
+.strip-overdraw.is-active {
+  color: #fdba74;
+}
+
+.strip-overdraw.is-active strong {
+  color: #fde047;
 }
 
 .archetype-status-strip {

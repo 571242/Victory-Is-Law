@@ -9,6 +9,7 @@ export interface GameEventPayloads {
     friendly: boolean;
     x: number;
     y: number;
+    fromOverdraw?: boolean;
   };
   onProjectileBounce: {
     projectileId: number;
@@ -30,6 +31,12 @@ export interface GameEventPayloads {
   onCardExhausted: { cardId: string; count: number };
   onCardExpired: { cardId: string; count: number };
   onCardDepleted: { cardId: string; count: number };
+  onCardOverdraw: {
+    cardId: string;
+    source: string;
+    count: number;
+    replacedCardId?: string;
+  };
   onCascadeTier: {
     tier: 1 | 2 | 3;
     streak: number;

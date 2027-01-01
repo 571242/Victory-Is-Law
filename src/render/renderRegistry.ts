@@ -370,6 +370,8 @@ export class RenderRegistry {
     registerPlayerProj('proj_verdict', '#e879f9', '#c084fc');
     registerPlayerProj('proj_shatter_nova', '#f472b6', '#ec4899');
     registerPlayerProj('proj_hex_shard', '#a78bfa', '#8b5cf6');
+    registerPlayerProj('proj_overdraw_blast', '#fb923c', '#f97316');
+    registerPlayerProj('proj_overdraw_shrapnel', '#fde047', '#f59e0b');
 
     this.registerVector('proj_verdict_arc', (ctx, p) => {
       ctx.translate(p.x, p.y);
@@ -925,6 +927,51 @@ export class RenderRegistry {
       ctx.lineTo(0, 12);
       ctx.stroke();
     });
+
+    // Overdraw & infinite-fire card vector icons
+    const registerCardSigil = (
+      spriteId: string,
+      stroke: string,
+      core: string,
+      sides: number
+    ): void => {
+      this.registerVector(spriteId, (ctx, p) => {
+        ctx.translate(p.x, p.y);
+        ctx.shadowColor = stroke;
+        ctx.shadowBlur = 10;
+        ctx.fillStyle = '#0f172a';
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (let i = 0; i < sides; i++) {
+          const a = (Math.PI * 2 * i) / sides - Math.PI / 2;
+          const px = Math.cos(a) * p.radius;
+          const py = Math.sin(a) * p.radius;
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = core;
+        ctx.beginPath();
+        ctx.arc(0, 0, Math.max(3, p.radius * 0.36), 0, Math.PI * 2);
+        ctx.fill();
+      });
+    };
+
+    registerCardSigil('card_temp_volatile_ember', '#fb923c', '#fde047', 5);
+    registerCardSigil('card_overdraw_spark_conduit', '#34d399', '#fde047', 6);
+    registerCardSigil('card_overdraw_arc_capacitor', '#38bdf8', '#fb923c', 6);
+    registerCardSigil('card_overdraw_shrapnel_shell', '#fbbf24', '#f97316', 4);
+    registerCardSigil('card_overdraw_magazine_surge', '#22d3ee', '#fb923c', 6);
+    registerCardSigil('card_overdraw_hex_canister', '#a78bfa', '#fb923c', 5);
+    registerCardSigil('card_overdraw_volatile_payload', '#f97316', '#fef08a', 8);
+    registerCardSigil('card_overdraw_rapid_feeder', '#34d399', '#38bdf8', 5);
+    registerCardSigil('card_overdraw_chain_detonator', '#fb923c', '#f43f5e', 6);
+    registerCardSigil('card_overdraw_storm_core', '#38bdf8', '#fef08a', 8);
+    registerCardSigil('card_spec_overdraw_singularity', '#c084fc', '#fb923c', 7);
+    registerCardSigil('card_law_infinite_overdrive', '#fde047', '#f97316', 8);
 
     // Fallback node
     this.registerVector('fallback_node', (ctx, p) => {

@@ -1718,5 +1718,441 @@
         "spriteId": "proj_hex_shard"
       }
     }
+  },
+  {
+    "id": "temp_volatile_ember",
+    "name": "爆燃余烬弹",
+    "nameEn": "Volatile Ember",
+    "lifecycle": "EPHEMERAL",
+    "expireInPlays": 2,
+    "category": "DIRECT_STRIKE",
+    "archetype": "cascade",
+    "rarity": "common",
+    "cost": 0,
+    "spriteId": "card_temp_volatile_ember",
+    "description": "【临时·爆牌引爆】打出射出 1 枚追踪爆燃弹；手牌满溢爆牌时自动发射 2 枚高能追踪爆燃弹轰击敌人！",
+    "tags": ["ephemeral", "overdraw", "volatile", "infinite_fire"],
+    "overlimitScalable": true,
+    "effects": {
+      "fireProjectile": {
+        "count": 1,
+        "damageMul": 0.72,
+        "speed": 720,
+        "spreadDeg": 0,
+        "radius": 5.5,
+        "homing": 7,
+        "spriteId": "proj_overdraw_blast"
+      }
+    },
+    "onOverdrawEffects": {
+      "fireProjectile": {
+        "count": 2,
+        "damageMul": 0.95,
+        "speed": 760,
+        "spreadDeg": 24,
+        "radius": 6.5,
+        "homing": 9,
+        "spriteId": "proj_overdraw_blast"
+      }
+    }
+  },
+  {
+    "id": "overdraw_spark_conduit",
+    "name": "命中生卡导管",
+    "nameEn": "On-Hit Spark Conduit",
+    "lifecycle": "STANDARD",
+    "maxUses": 6,
+    "category": "BUFF_LAW",
+    "archetype": "cascade",
+    "rarity": "common",
+    "cost": 1,
+    "spriteId": "card_overdraw_spark_conduit",
+    "description": "开启 6 秒过载导管：提升射速，且友方弹幕命中敌人时有概率衍生【爆燃余烬弹】填满手牌。",
+    "tags": ["buff", "on_hit_generate", "overdraw", "infinite_fire"],
+    "overlimitScalable": false,
+    "effects": {
+      "addBuffLaw": {
+        "durationSec": 6.0,
+        "fireRateMul": 1.18,
+        "onHitGenerate": {
+          "cardId": "temp_volatile_ember",
+          "chance": 0.45,
+          "count": 1,
+          "cooldownSec": 0.25
+        }
+      },
+      "generateCard": {
+        "cardId": "temp_volatile_ember",
+        "count": 1
+      }
+    }
+  },
+  {
+    "id": "overdraw_arc_capacitor",
+    "name": "盈满电弧电容",
+    "nameEn": "Overdraw Arc Capacitor",
+    "lifecycle": "STANDARD",
+    "maxUses": 6,
+    "category": "GENERATOR",
+    "archetype": "cascade",
+    "rarity": "common",
+    "cost": 1,
+    "spriteId": "card_overdraw_arc_capacitor",
+    "description": "射出 2 枚电弧弹并衍生 2 张【爆燃余烬弹】；手牌满溢爆牌时自动释放 3 目标连锁闪电！",
+    "tags": ["generator", "overdraw", "volatile", "lightning"],
+    "overlimitScalable": true,
+    "effects": {
+      "fireProjectile": {
+        "count": 2,
+        "damageMul": 0.78,
+        "speed": 690,
+        "spreadDeg": 16,
+        "radius": 5,
+        "spriteId": "proj_overdraw_shrapnel"
+      },
+      "generateCard": {
+        "cardId": "temp_volatile_ember",
+        "count": 2
+      }
+    },
+    "onOverdrawEffects": {
+      "directStrike": {
+        "kind": "chain_lightning",
+        "damageMul": 1.15,
+        "radius": 260,
+        "targets": 3
+      }
+    }
+  },
+  {
+    "id": "overdraw_shrapnel_shell",
+    "name": "溢流破片弹壳",
+    "nameEn": "Overdraw Shrapnel Shell",
+    "lifecycle": "STANDARD",
+    "maxUses": 6,
+    "category": "DIRECT_STRIKE",
+    "archetype": "universal",
+    "rarity": "common",
+    "cost": 1,
+    "spriteId": "card_overdraw_shrapnel_shell",
+    "description": "发射 3 枚破片弹；若在满手牌时被爆牌，自动炸裂出 4 枚可弹射破片弹横扫附近敌人！",
+    "tags": ["strike", "overdraw", "volatile", "shrapnel"],
+    "overlimitScalable": true,
+    "effects": {
+      "fireProjectile": {
+        "count": 3,
+        "damageMul": 0.75,
+        "speed": 670,
+        "spreadDeg": 28,
+        "radius": 5,
+        "spriteId": "proj_overdraw_shrapnel"
+      }
+    },
+    "onOverdrawEffects": {
+      "fireProjectile": {
+        "count": 4,
+        "damageMul": 0.85,
+        "speed": 720,
+        "spreadDeg": 120,
+        "radius": 5.5,
+        "bounces": 1,
+        "homing": 4,
+        "spriteId": "proj_overdraw_shrapnel"
+      }
+    }
+  },
+  {
+    "id": "overdraw_magazine_surge",
+    "name": "弹匣溢流增压",
+    "nameEn": "Magazine Overdraw Surge",
+    "lifecycle": "STANDARD",
+    "maxUses": 5,
+    "category": "BUFF_LAW",
+    "archetype": "barrage",
+    "rarity": "rare",
+    "cost": 2,
+    "spriteId": "card_overdraw_magazine_surge",
+    "description": "7 秒内大幅加速射击，弹幕命中可衍生【碎片飞弹】，且任意卡牌爆牌时均会自动引爆追踪爆燃弹！",
+    "tags": ["buff", "on_hit_generate", "overdraw", "barrage"],
+    "overlimitScalable": false,
+    "effects": {
+      "addBuffLaw": {
+        "durationSec": 7.0,
+        "fireRateMul": 1.22,
+        "volatileOverdrawDamageMul": 0.95,
+        "onHitGenerate": {
+          "cardId": "temp_shard_bolt",
+          "chance": 0.4,
+          "count": 1,
+          "cooldownSec": 0.28
+        }
+      }
+    }
+  },
+  {
+    "id": "overdraw_hex_canister",
+    "name": "蚀毒溢爆罐",
+    "nameEn": "Volatile Hex Canister",
+    "lifecycle": "STANDARD",
+    "maxUses": 5,
+    "category": "CURSE_DEBUFF",
+    "archetype": "universal",
+    "rarity": "rare",
+    "cost": 1,
+    "spriteId": "card_overdraw_hex_canister",
+    "description": "施加范围易伤与减速并射出 2 枚蚀影弹；爆牌时立即引爆大范围易伤灼烧毒雾并发射 2 枚追踪爆燃弹！",
+    "tags": ["debuff", "overdraw", "volatile", "burn"],
+    "overlimitScalable": true,
+    "effects": {
+      "debuffEnemies": {
+        "radius": 260,
+        "vulnerableMul": 1.25,
+        "slowMul": 0.78,
+        "durationSec": 4.5
+      },
+      "fireProjectile": {
+        "count": 2,
+        "damageMul": 0.82,
+        "speed": 690,
+        "spreadDeg": 16,
+        "radius": 5.5,
+        "spriteId": "proj_hex_shard"
+      }
+    },
+    "onOverdrawEffects": {
+      "debuffEnemies": {
+        "radius": 300,
+        "vulnerableMul": 1.32,
+        "burnDps": 12,
+        "durationSec": 5.0
+      },
+      "fireProjectile": {
+        "count": 2,
+        "damageMul": 0.85,
+        "speed": 740,
+        "spreadDeg": 30,
+        "radius": 6,
+        "homing": 8,
+        "spriteId": "proj_overdraw_blast"
+      }
+    }
+  },
+  {
+    "id": "overdraw_volatile_payload",
+    "name": "高爆装药载荷",
+    "nameEn": "Volatile Meteor Payload",
+    "lifecycle": "STANDARD",
+    "maxUses": 5,
+    "category": "DIRECT_STRIKE",
+    "archetype": "cascade",
+    "rarity": "rare",
+    "cost": 1,
+    "spriteId": "card_overdraw_volatile_payload",
+    "description": "在瞄准点引爆陨星冲击并抽 1 张牌；若在满手牌时爆牌，自动触发高范围陨星爆裂并获得护盾！",
+    "tags": ["strike", "overdraw", "volatile", "aoe"],
+    "overlimitScalable": true,
+    "effects": {
+      "directStrike": {
+        "kind": "meteor_aoe",
+        "damageMul": 1.45,
+        "radius": 150
+      },
+      "drawCards": 1
+    },
+    "onOverdrawEffects": {
+      "directStrike": {
+        "kind": "meteor_aoe",
+        "damageMul": 1.65,
+        "radius": 180
+      },
+      "statSurvive": {
+        "shield": 10
+      }
+    }
+  },
+  {
+    "id": "overdraw_rapid_feeder",
+    "name": "高速供弹机",
+    "nameEn": "Rapid Overdraw Feeder",
+    "lifecycle": "STANDARD",
+    "maxUses": 5,
+    "category": "GENERATOR",
+    "archetype": "cascade",
+    "rarity": "rare",
+    "cost": 1,
+    "spriteId": "card_overdraw_rapid_feeder",
+    "description": "瞬间衍生 2 张【爆燃余烬弹】、抽 2 张牌并回复 1 能量；爆牌时自动发射 3 枚追踪爆燃弹并补充子弹时间！",
+    "tags": ["generator", "draw", "overdraw", "infinite_fire"],
+    "overlimitScalable": false,
+    "effects": {
+      "generateCard": {
+        "cardId": "temp_volatile_ember",
+        "count": 2
+      },
+      "drawCards": 2,
+      "gainEnergy": 1
+    },
+    "onOverdrawEffects": {
+      "fireProjectile": {
+        "count": 3,
+        "damageMul": 0.9,
+        "speed": 760,
+        "spreadDeg": 45,
+        "radius": 6,
+        "homing": 9,
+        "spriteId": "proj_overdraw_blast"
+      },
+      "gainBulletTime": 8
+    }
+  },
+  {
+    "id": "overdraw_chain_detonator",
+    "name": "连锁爆牌引信",
+    "nameEn": "Overdraw Chain Detonator",
+    "lifecycle": "STANDARD",
+    "maxUses": 4,
+    "category": "BUFF_LAW",
+    "archetype": "cascade",
+    "rarity": "epic",
+    "cost": 2,
+    "spriteId": "card_overdraw_chain_detonator",
+    "description": "获得护盾并开启 8 秒爆牌引信：命中高速衍生【爆燃余烬弹】，且所有爆牌都将触发高倍追踪爆燃轰击！",
+    "tags": ["buff", "on_hit_generate", "overdraw", "volatile"],
+    "overlimitScalable": false,
+    "effects": {
+      "addBuffLaw": {
+        "durationSec": 8.0,
+        "shield": 16,
+        "volatileOverdrawDamageMul": 1.35,
+        "onHitGenerate": {
+          "cardId": "temp_volatile_ember",
+          "chance": 0.55,
+          "count": 1,
+          "cooldownSec": 0.22
+        }
+      }
+    }
+  },
+  {
+    "id": "overdraw_storm_core",
+    "name": "雷暴溢流核心",
+    "nameEn": "Overdraw Storm Core",
+    "lifecycle": "STANDARD",
+    "maxUses": 4,
+    "category": "DIRECT_STRIKE",
+    "archetype": "universal",
+    "rarity": "epic",
+    "cost": 2,
+    "spriteId": "card_overdraw_storm_core",
+    "description": "召唤 5 目标雷暴连锁闪电并抽 2 张牌；爆牌时自动释放强化雷暴闪电并对周围敌人施加易伤！",
+    "tags": ["strike", "lightning", "overdraw", "volatile"],
+    "overlimitScalable": true,
+    "effects": {
+      "directStrike": {
+        "kind": "chain_lightning",
+        "damageMul": 1.8,
+        "radius": 300,
+        "targets": 5
+      },
+      "drawCards": 2
+    },
+    "onOverdrawEffects": {
+      "directStrike": {
+        "kind": "chain_lightning",
+        "damageMul": 1.9,
+        "radius": 320,
+        "targets": 5
+      },
+      "debuffEnemies": {
+        "radius": 280,
+        "vulnerableMul": 1.28,
+        "durationSec": 4.5
+      }
+    }
+  },
+  {
+    "id": "spec_overdraw_singularity",
+    "name": "奇点爆牌引力阱",
+    "nameEn": "Overdraw Singularity Trap",
+    "lifecycle": "SPECIAL",
+    "specialRule": "STREAK_FREE",
+    "streakRequired": 3,
+    "category": "TACTICAL",
+    "archetype": "cascade",
+    "rarity": "epic",
+    "cost": 1,
+    "spriteId": "card_spec_overdraw_singularity",
+    "description": "【特殊·连杀免耗】在瞄准点张开黑洞聚怪并衍生 2 张【爆燃余烬弹】；爆牌时自动张开奇点黑洞并齐射 3 枚追踪爆燃弹！",
+    "tags": ["special", "tactical", "overdraw", "volatile"],
+    "overlimitScalable": true,
+    "effects": {
+      "tactical": {
+        "kind": "black_hole",
+        "radius": 220,
+        "power": 1.35
+      },
+      "generateCard": {
+        "cardId": "temp_volatile_ember",
+        "count": 2
+      }
+    },
+    "onOverdrawEffects": {
+      "tactical": {
+        "kind": "black_hole",
+        "radius": 240,
+        "power": 1.5
+      },
+      "fireProjectile": {
+        "count": 3,
+        "damageMul": 1.0,
+        "speed": 750,
+        "spreadDeg": 60,
+        "radius": 6.5,
+        "homing": 9,
+        "spriteId": "proj_overdraw_blast"
+      }
+    }
+  },
+  {
+    "id": "law_infinite_overdrive",
+    "name": "无限火力超限律",
+    "nameEn": "Law of Infinite Overdrive",
+    "lifecycle": "STANDARD",
+    "maxUses": 4,
+    "category": "BUFF_LAW",
+    "archetype": "cascade",
+    "rarity": "law",
+    "cost": 2,
+    "spriteId": "card_law_infinite_overdrive",
+    "description": "【律法】10 秒内进入无限火力：命中高频衍生【爆燃余烬弹】、自动串联 0 费牌、大幅提升射速且任意爆牌触发追踪爆燃；自身爆牌时触发 4 目标雷暴并返还 1 能量！",
+    "tags": ["law", "buff", "on_hit_generate", "overdraw", "infinite_fire"],
+    "overlimitScalable": true,
+    "effects": {
+      "addBuffLaw": {
+        "durationSec": 10.0,
+        "fireRateMul": 1.28,
+        "autoChainNext": true,
+        "volatileOverdrawDamageMul": 1.5,
+        "onHitGenerate": {
+          "cardId": "temp_volatile_ember",
+          "chance": 0.65,
+          "count": 1,
+          "cooldownSec": 0.18
+        }
+      },
+      "generateCard": {
+        "cardId": "temp_volatile_ember",
+        "count": 2
+      }
+    },
+    "onOverdrawEffects": {
+      "directStrike": {
+        "kind": "chain_lightning",
+        "damageMul": 1.75,
+        "radius": 320,
+        "targets": 4
+      },
+      "gainEnergy": 1
+    }
   }
 ]

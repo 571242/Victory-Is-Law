@@ -42,6 +42,7 @@ export class ProjectilePool {
       maxAge: 2,
       condensedCount: 1,
       resonanceCount: 0,
+      fromOverdraw: false,
       spriteId: 'proj_player_bolt',
       hitIds: new Set<string>()
     };
@@ -52,6 +53,7 @@ export class ProjectilePool {
       const p = this.activeItems.pop()!;
       p.active = false;
       p.resonanceCount = 0;
+      p.fromOverdraw = false;
       p.hitIds.clear();
       this.freeList.push(p);
     }
@@ -134,6 +136,7 @@ export class ProjectilePool {
     slot.isLaser = init.isLaser;
     slot.condensedCount = 1;
     slot.resonanceCount = initResonance;
+    slot.fromOverdraw = Boolean(init.fromOverdraw);
     slot.spriteId = init.spriteId;
     slot.hitIds.clear();
     this.activeItems.push(slot);
@@ -145,6 +148,7 @@ export class ProjectilePool {
     if (!p.active) return;
     p.active = false;
     p.resonanceCount = 0;
+    p.fromOverdraw = false;
     p.hitIds.clear();
     const idx = this.activeItems.indexOf(p);
     if (idx >= 0) {

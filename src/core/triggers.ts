@@ -19,6 +19,7 @@ export const CORE_RELIC_TRIGGER_EVENTS: readonly GameEventName[] = [
   'onCardExhausted',
   'onCardExpired',
   'onCardDepleted',
+  'onCardOverdraw',
   'onSummonSpawn',
   'onDodge',
   'onBulletTimeEnter',

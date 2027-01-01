@@ -63,6 +63,7 @@ export function createInitialDeck(
     depletedCount: 0,
     generatedCount: 0,
     playedCount: 0,
+    overdrawCount: 0,
     maxHandSize: 7
   };
 
@@ -73,11 +74,11 @@ export function createInitialDeck(
 export function drawCards(
   deck: DeckState,
   count: number,
-  rng: SeededRng
+  rng: SeededRng,
+  bus?: GameEventBus
 ): CardInstance[] {
   const drawn: CardInstance[] = [];
   for (let i = 0; i < count; i++) {
-    if (deck.hand.length >= deck.maxHandSize) break;
     if (deck.drawPile.length === 0) {
       if (deck.discardPile.length === 0) break;
       deck.drawPile.push(...deck.discardPile);
@@ -86,6 +87,16 @@ export function drawCards(
     }
     const next = deck.drawPile.pop();
     if (!next) break;
+    if (deck.hand.length >= deck.maxHandSize) {
+      deck.discardPile.push(next);
+      deck.overdrawCount += 1;
+      bus?.emit('onCardOverdraw', {
+        cardId: next.defId,
+        source: 'draw',
+        count: deck.overdrawCount
+      });
+      continue;
+    }
     deck.hand.push(next);
     drawn.push(next);
   }
@@ -107,22 +118,41 @@ export function generateEphemeralCard(
     const inst = createCardInstance(defId, upgradeBonus, isInterference);
     if (deck.hand.length < deck.maxHandSize) {
       deck.hand.push(inst);
+      deck.generatedCount += 1;
+      created.push(inst);
+      bus.emit('onCardGenerated', { cardId: defId, source });
     } else if (def.lifecycle === 'EPHEMERAL') {
       const replaceIdx = deck.hand.findIndex(
         (c) => getCardDef(c.defId).lifecycle === 'EPHEMERAL' && !c.isInterference
       );
+      deck.overdrawCount += 1;
+      let replacedCardId: string | undefined;
       if (replaceIdx >= 0) {
+        replacedCardId = deck.hand[replaceIdx].defId;
         deck.hand.splice(replaceIdx, 1);
         deck.hand.push(inst);
-      } else {
-        continue;
+        deck.generatedCount += 1;
+        created.push(inst);
+        bus.emit('onCardGenerated', { cardId: defId, source });
       }
+      bus.emit('onCardOverdraw', {
+        cardId: defId,
+        source,
+        count: deck.overdrawCount,
+        replacedCardId
+      });
     } else {
       deck.drawPile.push(inst);
+      deck.generatedCount += 1;
+      deck.overdrawCount += 1;
+      created.push(inst);
+      bus.emit('onCardGenerated', { cardId: defId, source });
+      bus.emit('onCardOverdraw', {
+        cardId: defId,
+        source,
+        count: deck.overdrawCount
+      });
     }
-    deck.generatedCount += 1;
-    created.push(inst);
-    bus.emit('onCardGenerated', { cardId: defId, source });
   }
   return created;
 }

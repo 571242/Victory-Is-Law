@@ -53,6 +53,8 @@ export class GameHud {
   private lastMinimapSig = '';
   private lastStatusSig = '';
   private lastPhase = '';
+  private lastOverdrawCount = 0;
+  private overdrawFlashUntil = 0;
   private activeTooltipUid: string | null = null;
   private isRebuildingCards = false;
   private cardDock = document.querySelector<HTMLElement>('.card-dock')!;
@@ -340,7 +342,8 @@ export class GameHud {
     this.elSummary.textContent = `${this.elModeBadge.textContent}，${this.elRoomLabel.textContent}，剩余敌人 ${engine.enemies.length}，生命 ${Math.round(p.hp)}。`;
 
     this.syncMinimap(engine);
-    this.syncArchetypeStrip(engine);
+    this.syncOverdrawFlash(snap.cardsOverdrawn, snap.overdrawFlashActive);
+    this.syncArchetypeStrip(engine, snap.cardsOverdrawn);
     this.syncCards(engine);
     this.syncModals(engine);
     if (this.isAnyModalOpen() || engine.phase !== 'playing') {
@@ -348,7 +351,20 @@ export class GameHud {
     }
   }
 
-  private syncArchetypeStrip(engine: GameEngine): void {
+  private syncOverdrawFlash(cardsOverdrawn: number, flashActive: boolean): void {
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (cardsOverdrawn < this.lastOverdrawCount) {
+      this.lastOverdrawCount = cardsOverdrawn;
+      this.overdrawFlashUntil = 0;
+    } else if (cardsOverdrawn > this.lastOverdrawCount) {
+      this.lastOverdrawCount = cardsOverdrawn;
+      this.overdrawFlashUntil = now + 450;
+    }
+    const showFlash = flashActive || now < this.overdrawFlashUntil;
+    this.cardDock.classList.toggle('overdraw-flash', showFlash);
+  }
+
+  private syncArchetypeStrip(engine: GameEngine, cardsOverdrawn = engine.stats.cardsOverdrawn): void {
     const p = engine.player;
     const st = engine.getStats();
     const arch = ARCHETYPES[p.archetype];
@@ -358,9 +374,11 @@ export class GameHud {
     const verdictPreview =
       p.archetype === 'verdict' ? Math.round(engine.estimateVerdictSlashDamage()) : 0;
 
-    const sig = `${p.archetype}|${p.comboCount}|${p.activeMods.length}|${st.bonusProjectiles}|${st.bounceAdd}|${ephCount}|${engine.stats.ephemeralGenerated}|${engine.summons.length}|${st.summonCap}|${p.verdictStacks}|${verdictPreview}`;
+    const sig = `${p.archetype}|${p.comboCount}|${p.activeMods.length}|${st.bonusProjectiles}|${st.bounceAdd}|${ephCount}|${engine.stats.ephemeralGenerated}|${cardsOverdrawn}|${engine.summons.length}|${st.summonCap}|${p.verdictStacks}|${verdictPreview}`;
     if (sig === this.lastStatusSig) return;
     this.lastStatusSig = sig;
+
+    const overdrawMetric = `<span class="strip-metric strip-overdraw${cardsOverdrawn > 0 ? ' is-active' : ''}" id="hud-overdraw-metric">爆牌 <strong>${cardsOverdrawn}</strong></span>`;
 
     if (p.archetype === 'barrage') {
       this.elArchetypeStrip.innerHTML = `
@@ -368,6 +386,7 @@ export class GameHud {
         <span class="strip-metric">连击 <strong>${p.comboCount}</strong></span>
         <span class="strip-metric">活跃改装 <strong>${p.activeMods.length}</strong></span>
         <span class="strip-metric">额外弹道 <strong>+${st.bonusProjectiles}</strong> / 弹射 <strong>+${st.bounceAdd}</strong></span>
+        ${overdrawMetric}
       `;
     } else if (p.archetype === 'cascade') {
       this.elArchetypeStrip.innerHTML = `
@@ -375,6 +394,7 @@ export class GameHud {
         <span class="strip-metric">连击 <strong>${p.comboCount}</strong></span>
         <span class="strip-metric">手中临时牌 <strong>${ephCount}</strong> 张</span>
         <span class="strip-metric">累计衍生 <strong>${engine.stats.ephemeralGenerated}</strong></span>
+        ${overdrawMetric}
       `;
     } else if (p.archetype === 'swarm') {
       const cap = Math.max(1, st.summonCap);
@@ -386,6 +406,7 @@ export class GameHud {
           <span class="strip-bar-track" aria-hidden="true"><span class="strip-bar-fill" style="width:${pct}%"></span></span>
         </span>
         <span class="strip-metric">连击 <strong>${p.comboCount}</strong></span>
+        ${overdrawMetric}
       `;
     } else {
       const readySlash = p.verdictStacks >= 2;
@@ -396,6 +417,7 @@ export class GameHud {
           拔刀斩预估 <strong>${formatBigNumber(verdictPreview)}</strong>${readySlash ? ' · 退出慢放即斩' : ''}
         </span>
         <span class="strip-metric">连击 <strong>${p.comboCount}</strong></span>
+        ${overdrawMetric}
       `;
     }
   }

@@ -47,6 +47,7 @@ export type GameEventName =
   | 'onCardExhausted'
   | 'onCardExpired'
   | 'onCardDepleted'
+  | 'onCardOverdraw'
   | 'onCascadeTier'
   | 'onSummonSpawn'
   | 'onSummonChainDetonate'
@@ -125,6 +126,13 @@ export interface BuffLawEffectSpec {
   lifesteal?: number;
   exhaustToDamage?: number;
   autoChainNext?: boolean;
+  onHitGenerate?: {
+    cardId: string;
+    chance?: number;
+    count?: number;
+    cooldownSec?: number;
+  };
+  volatileOverdrawDamageMul?: number;
 }
 
 export interface SummonEffectSpec {
@@ -215,6 +223,8 @@ export interface CardDef {
   onDepleteEffects?: CardEffectBundle;
   /** Optional fallback effect bundle fired when TRIGGER_ON_EXPIRE card expires via play countdown. */
   onExpireEffects?: CardEffectBundle;
+  /** Optional volatile payload bundle fired when this card is overdrawn at full hand capacity. */
+  onOverdrawEffects?: CardEffectBundle;
   overlimitScalable?: boolean;
 }
 
@@ -477,6 +487,7 @@ export interface Projectile {
   isLaser?: boolean;
   condensedCount: number;
   resonanceCount: number;
+  fromOverdraw?: boolean;
   spriteId: string;
   hitIds: Set<string>;
 }
@@ -679,6 +690,7 @@ export interface DeckState {
   depletedCount: number;
   generatedCount: number;
   playedCount: number;
+  overdrawCount: number;
   maxHandSize: number;
 }
 
@@ -690,6 +702,7 @@ export interface RunStats {
   ephemeralGenerated: number;
   ephemeralExpired: number;
   standardDepleted: number;
+  cardsOverdrawn: number;
   maxSingleHit: number;
   peakProjectiles: number;
   condensedMerges: number;
@@ -781,5 +794,7 @@ export interface EngineSnapshot {
   rewardCount: number;
   playerInLawZone: boolean;
   activeLawModName: string | null;
+  cardsOverdrawn: number;
+  overdrawFlashActive: boolean;
   stats: RunStats;
 }
