@@ -1,4 +1,4 @@
-import { safeMul, safeNum } from './bignum.ts';
+import { safeAdd, safeMul, safeNum } from './bignum.ts';
 import { clampToArena } from './combat.ts';
 import type {
   ArchetypeId,
@@ -14,17 +14,17 @@ import type {
  */
 export const ARCHETYPE_MECHANICS_CONFIG = {
   barrage: {
-    maxResonance: 8,
+    maxResonance: 6,
     radiusPerResonance: 1.15,
     maxResonantRadius: 16,
-    critChancePerResonance: 0.08,
-    damageMulPerResonance: 1.07
+    critChancePerResonance: 0.05,
+    damageMulPerResonance: 1.04
   },
   cascade: {
     tier1Threshold: 3,
     tier2Threshold: 6,
     tier3Threshold: 10,
-    chainArcDamageMul: 1.05,
+    chainArcDamageMul: 0.85,
     chainArcTargets: 3,
     chainArcRadius: 340,
     freeDrawCount: 1,
@@ -42,7 +42,9 @@ export const ARCHETYPE_MECHANICS_CONFIG = {
     kamikazeBlastRadius: 95,
     kamikazeChainRadius: 125,
     kamikazeMaxChainDepth: 4,
-    kamikazeChainDamageMul: 1.15
+    kamikazeChainDamageMul: 1.15,
+    summonSynergyPerUnit: 0.06,
+    summonSynergyMaxBonusStacks: 5
   },
   verdict: {
     nearMissRingRadius: 88,
@@ -230,6 +232,18 @@ export function computeDronePosition(
 }
 
 /**
+ * Computes a bounded damage synergy multiplier based on active summon count.
+ */
+export function computeSwarmSynergyMul(activeSummonCount: number): number {
+  const cfg = ARCHETYPE_MECHANICS_CONFIG.swarm;
+  const extraUnits = Math.min(
+    cfg.summonSynergyMaxBonusStacks,
+    Math.max(0, Math.floor(safeNum(activeSummonCount, 0)) - 1)
+  );
+  return safeAdd(1, safeMul(extraUnits, cfg.summonSynergyPerUnit));
+}
+
+/**
  * Computes active turret-drone laser links into a caller-supplied array (zero allocation churn).
  */
 export function computeTurretDroneLinks(
@@ -347,11 +361,16 @@ export function estimateVerdictSlashDamage(
   verdictMultBonus: number,
   damageMul: number,
   critMul: number,
-  basePower = ARCHETYPE_MECHANICS_CONFIG.verdict.defaultExitSlashPower
+  basePower: number = ARCHETYPE_MECHANICS_CONFIG.verdict.defaultExitSlashPower
 ): number {
   if (verdictStacks <= 0) return 0;
-  const stacks = Math.max(1, verdictStacks);
-  const stackMult = 1 + stacks * (verdictMult + verdictMultBonus) * 0.72;
+  const rawStacks = Math.max(1, verdictStacks);
+  const effectiveStacks =
+    rawStacks <= 10
+      ? rawStacks
+      : safeAdd(10, safeMul(rawStacks - 10, 0.4));
+  const perStack = safeAdd(verdictMult, verdictMultBonus);
+  const stackMult = Math.min(9, safeAdd(1, safeMul(safeMul(effectiveStacks, perStack), 0.72)));
   return safeMul(
     safeMul(safeMul(safeMul(baseDamage, basePower), stackMult), damageMul),
     critMul
