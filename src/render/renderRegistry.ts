@@ -374,6 +374,87 @@ export class RenderRegistry {
     registerPlayerProj('proj_rail_slug', '#f8fafc', '#38bdf8');
     registerPlayerProj('proj_cadence_bolt', '#34d399', '#22d3ee');
     registerPlayerProj('proj_triad_arc', '#c084fc', '#38bdf8');
+    registerPlayerProj('proj_buckshot', '#fb923c', '#f97316');
+    registerPlayerProj('proj_gatling_round', '#fde047', '#f59e0b');
+    registerPlayerProj('proj_sniper_round', '#f0f9ff', '#38bdf8');
+    registerPlayerProj('proj_blade_bolt', '#67e8f9', '#06b6d4');
+    registerPlayerProj('proj_ricochet_carbine', '#34d399', '#10b981');
+    registerPlayerProj('proj_blindspot_bolt', '#e879f9', '#a855f7');
+
+    this.registerVector('proj_railgun_slug', (ctx, p) => {
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.angle ?? 0);
+      ctx.shadowColor = '#38bdf8';
+      ctx.shadowBlur = 18;
+      ctx.fillStyle = '#e0f2fe';
+      ctx.fillRect(-p.radius * 3.0, -p.radius * 0.42, p.radius * 6.0, p.radius * 0.84);
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(-p.radius * 2.4, -p.radius * 0.18, p.radius * 4.8, p.radius * 0.36);
+    });
+    this.registerProjectileStamp('proj_railgun_slug', 136, 64, 'angle', false, (ctx) => {
+      const r = STAMP_BASE_RADIUS;
+      ctx.shadowColor = '#38bdf8';
+      ctx.shadowBlur = 18;
+      ctx.fillStyle = '#e0f2fe';
+      ctx.fillRect(-r * 3.0, -r * 0.42, r * 6.0, r * 0.84);
+    });
+
+    this.registerVector('proj_plasma_orb', (ctx, p) => {
+      ctx.translate(p.x, p.y);
+      ctx.shadowColor = '#22d3ee';
+      ctx.shadowBlur = 20;
+      ctx.fillStyle = 'rgba(56,189,248,0.45)';
+      ctx.beginPath();
+      ctx.arc(0, 0, p.radius * 1.25, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#e0f2fe';
+      ctx.beginPath();
+      ctx.arc(0, 0, p.radius * 0.65, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    this.registerProjectileStamp('proj_plasma_orb', 104, 104, 'none', false, (ctx) => {
+      const r = STAMP_BASE_RADIUS;
+      ctx.shadowColor = '#22d3ee';
+      ctx.shadowBlur = 18;
+      ctx.fillStyle = 'rgba(56,189,248,0.5)';
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 1.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#e0f2fe';
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.62, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    this.registerVector('proj_mortar_shell', (ctx, p) => {
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.angle ?? 0);
+      ctx.shadowColor = '#f97316';
+      ctx.shadowBlur = 16;
+      ctx.fillStyle = '#fb923c';
+      ctx.beginPath();
+      ctx.arc(0, 0, p.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#fef08a';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, p.radius * 1.22, 0, Math.PI * 2);
+      ctx.stroke();
+    });
+    this.registerProjectileStamp('proj_mortar_shell', 96, 96, 'none', false, (ctx) => {
+      const r = STAMP_BASE_RADIUS;
+      ctx.shadowColor = '#f97316';
+      ctx.shadowBlur = 16;
+      ctx.fillStyle = '#fb923c';
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#fef08a';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 1.2, 0, Math.PI * 2);
+      ctx.stroke();
+    });
 
     this.registerVector('proj_verdict_arc', (ctx, p) => {
       ctx.translate(p.x, p.y);
@@ -604,6 +685,89 @@ export class RenderRegistry {
       ctx.stroke();
       ctx.fillStyle = '#38bdf8';
       ctx.fillRect(-3, -p.radius * 0.7, 14, 6);
+    });
+
+    this.registerVector('summon_shadow_decoy', (ctx, p) => {
+      ctx.translate(p.x, p.y);
+      ctx.rotate((p.time ?? 0) * 1.8);
+      ctx.shadowColor = '#a855f7';
+      ctx.shadowBlur = 16;
+      ctx.strokeStyle = '#e879f9';
+      ctx.fillStyle = 'rgba(168,85,247,0.24)';
+      ctx.lineWidth = 2.2;
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      ctx.arc(0, 0, p.radius * 1.05, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = '#f5d0fe';
+      ctx.beginPath();
+      ctx.moveTo(p.radius * 0.7, 0);
+      ctx.lineTo(-p.radius * 0.5, -p.radius * 0.55);
+      ctx.lineTo(-p.radius * 0.5, p.radius * 0.55);
+      ctx.closePath();
+      ctx.fill();
+    });
+
+    this.registerVector('summon_phantom_turret', (ctx, p) => {
+      ctx.translate(p.x, p.y);
+      ctx.shadowColor = '#2dd4bf';
+      ctx.shadowBlur = 16;
+      ctx.strokeStyle = '#5eead4';
+      ctx.fillStyle = 'rgba(45,212,191,0.22)';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      for (let i = 0; i < 6; i++) {
+        const a = (Math.PI * 2 * i) / 6;
+        const px = Math.cos(a) * p.radius;
+        const py = Math.sin(a) * p.radius;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#ccfbf1';
+      ctx.beginPath();
+      ctx.arc(0, 0, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    this.registerVector('summon_resurgent_drone', (ctx, p) => {
+      ctx.translate(p.x, p.y);
+      ctx.rotate((p.time ?? 0) * 5.2);
+      ctx.shadowColor = '#34d399';
+      ctx.shadowBlur = 14;
+      ctx.strokeStyle = '#6ee7b7';
+      ctx.fillStyle = 'rgba(52,211,153,0.24)';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(0, -p.radius);
+      ctx.lineTo(p.radius * 0.85, 0);
+      ctx.lineTo(0, p.radius);
+      ctx.lineTo(-p.radius * 0.85, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    });
+
+    this.registerVector('summon_necro_echo', (ctx, p) => {
+      ctx.translate(p.x, p.y);
+      ctx.rotate(-(p.time ?? 0) * 2.5);
+      ctx.shadowColor = '#c084fc';
+      ctx.shadowBlur = 16;
+      ctx.strokeStyle = '#34d399';
+      ctx.fillStyle = 'rgba(192,132,252,0.26)';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.arc(0, 0, p.radius * 0.95, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#a7f3d0';
+      ctx.beginPath();
+      ctx.arc(0, 0, 4, 0, Math.PI * 2);
+      ctx.fill();
     });
 
     // Regular & elite enemies
