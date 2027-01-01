@@ -479,7 +479,15 @@ export class GameEngine {
       this.player.comboCount += 1;
       this.player.comboTimer = 3.5;
       chargeKillSpecialCards(this.deck, isBoss ? 4 : 1);
-      growHandCardsOnKill(this.deck, isBoss, this.bus);
+      const killGrown = growHandCardsOnKill(this.deck, isBoss, this.bus);
+      if (killGrown > 0) {
+        this.pushAudio({
+          type: 'card_growth',
+          combo: this.player.comboCount,
+          intensity: Math.min(1.5, 0.8 + killGrown * 0.2)
+        });
+        this.tactile.recordCardGrowth(this.player.x, this.player.y, killGrown);
+      }
       const st = this.getStats();
       this.player.bulletTime = Math.min(
         this.getMaxBulletTime(),
@@ -1113,7 +1121,8 @@ export class GameEngine {
     if (this.deck.hand.length === 0) {
       this.drawAndTriggerAutoCards(1);
     }
-    this.pushAudio({ type: 'card_play', combo: this.player.comboCount, intensity: 0.7 });
+    this.pushAudio({ type: 'card_discard', combo: this.player.comboCount, intensity: 0.85 });
+    this.tactile.recordCardDiscard(this.player.x, this.player.y);
     return true;
   }
 
@@ -1122,6 +1131,10 @@ export class GameEngine {
     const swapped = swapMagazineSlots(this.deck, indexA, indexB, this.bus);
     if (!swapped) return false;
     this.sequenceCombo.recordSwapOrRotate(indexA === 0 || indexB === 0);
+    this.pushAudio({
+      type: 'chamber_click',
+      comboTier: this.player.magazine.comboTier
+    });
     return true;
   }
 
@@ -2069,7 +2082,7 @@ export class GameEngine {
             this.drawAndTriggerAutoCards(spendOutcome.drawCount);
           }
           if (spendOutcome.growthStacksToInfuse > 0) {
-            applyCardGrowthTargets(
+            const infused = applyCardGrowthTargets(
               this.deck,
               card,
               { target: 'hand_random', stacks: spendOutcome.growthStacksToInfuse },
@@ -2077,6 +2090,9 @@ export class GameEngine {
               this.bus,
               `${card.defId}:spend_points`
             );
+            if (infused.length > 0) {
+              this.tactile.recordCardGrowth(this.player.x, this.player.y, infused.length);
+            }
           }
           this.bus.emit('onPointsSpent', {
             cardId: card.defId,
@@ -2084,6 +2100,11 @@ export class GameEngine {
             remaining: spendOutcome.remaining,
             damageMul: spendOutcome.damageMul
           });
+          this.pushAudio({
+            type: 'point_spend',
+            intensity: Math.min(1.8, 0.75 + spendOutcome.spent * 0.12)
+          });
+          this.tactile.recordPointSpend(this.player.x, this.player.y, spendOutcome.spent);
           this.bursts.push({
             x: this.player.x,
             y: this.player.y,
@@ -2347,6 +2368,16 @@ export class GameEngine {
           idleTimer: 0
         };
         this.player.fireCooldown = Math.min(this.player.fireCooldown, 0.08);
+        this.pushAudio({
+          type: 'stance_swap',
+          stanceId: fx.setWeaponStance.stanceId,
+          intensity: 1
+        });
+        this.tactile.recordStanceSwap(
+          this.player.x,
+          this.player.y,
+          fx.setWeaponStance.stanceId
+        );
         this.bursts.push({
           x: this.player.x,
           y: this.player.y,
@@ -2380,6 +2411,12 @@ export class GameEngine {
           card.defId
         );
         if (grown.length > 0) {
+          this.pushAudio({
+            type: 'card_growth',
+            combo: this.player.comboCount,
+            intensity: Math.min(1.5, 0.8 + grown.length * 0.2)
+          });
+          this.tactile.recordCardGrowth(this.player.x, this.player.y, grown.length);
           this.bursts.push({
             x: this.player.x,
             y: this.player.y,
@@ -2646,8 +2683,10 @@ export class GameEngine {
         this.player.y = dest.y;
         this.player.invulnTimer = Math.max(this.player.invulnTimer, 0.48);
         const slashAngle = Math.atan2(target.y - dest.y, target.x - dest.x);
+        let hitCount = 0;
         for (const e of [...this.enemies]) {
           if (Math.hypot(e.x - target.x, e.y - target.y) <= act.radius) {
+            hitCount += 1;
             this.applyDamageToEnemy(
               e,
               dmg,
@@ -2657,6 +2696,10 @@ export class GameEngine {
               { originX: dest.x, originY: dest.y }
             );
           }
+        }
+        if (hitCount === 0) {
+          this.pushAudio({ type: 'backstab_crit', intensity: 0.95 });
+          this.tactile.recordBackstabCrit(target.x, target.y, slashAngle, act.radius);
         }
         this.bursts.push({
           x: target.x,
@@ -2739,6 +2782,14 @@ export class GameEngine {
         );
         this.player.x = dest.x;
         this.player.y = dest.y;
+        const pivotAngle = Math.atan2(target.y - dest.y, target.x - dest.x);
+        this.pushAudio({ type: 'backstab_crit', intensity: 0.9 });
+        this.tactile.recordBackstabCrit(
+          target.x,
+          target.y,
+          pivotAngle,
+          Math.max(36, target.radius + 22)
+        );
       }
       this.bursts.push({
         x: this.player.x,
@@ -2765,6 +2816,14 @@ export class GameEngine {
         }
       }
       if (marked > 0 && nearest) {
+        const markAngle = Math.atan2(nearest.y - this.player.y, nearest.x - this.player.x);
+        this.pushAudio({ type: 'backstab_crit', intensity: 0.95 });
+        this.tactile.recordBackstabCrit(
+          nearest.x,
+          nearest.y,
+          markAngle,
+          Math.max(38, nearest.radius + 24)
+        );
         this.bursts.push({
           x: nearest.x,
           y: nearest.y,
@@ -2829,6 +2888,13 @@ export class GameEngine {
       summonId: summon.id,
       summonType: summon.summonType
     });
+    this.tactile.recordSummonRevive(
+      this.player.x,
+      this.player.y,
+      summon.x,
+      summon.y,
+      total
+    );
     return summon;
   }
 
@@ -2838,8 +2904,10 @@ export class GameEngine {
     upgradeLevel: number
   ): void {
     const st = this.getStats();
+    let reviveCueCount = 0;
     if (rv.kind === 'necro_rebuild') {
       const popped = popFallenSummons(this.summonGraveyard, rv.maxRevive ?? 2);
+      reviveCueCount = popped.length;
       for (let i = 0; i < popped.length; i++) {
         this.spawnRevivedSummonFromRecord(
           popped[i],
@@ -2889,9 +2957,14 @@ export class GameEngine {
         this.spawnExplosionParticles(s.x, s.y, 10, '#f97316');
       }
       if (activeList.length > 0) {
+        reviveCueCount = activeList.length;
         this.addShake(Math.min(10, 4 + activeList.length * 1.5));
       }
     } else if (rv.kind === 'soul_link') {
+      reviveCueCount = Math.max(1, this.summons.length);
+      for (const s of this.summons) {
+        this.tactile.recordSummonRevive(this.player.x, this.player.y, s.x, s.y, this.summons.length);
+      }
       this.bursts.push({
         x: this.player.x,
         y: this.player.y,
@@ -2903,6 +2976,7 @@ export class GameEngine {
       });
     } else if (rv.kind === 'phantom_turret') {
       const popped = popFallenSummons(this.summonGraveyard, rv.maxRevive ?? 2);
+      reviveCueCount = popped.length;
       for (let i = 0; i < popped.length; i++) {
         this.spawnRevivedSummonFromRecord(
           popped[i],
@@ -2921,6 +2995,7 @@ export class GameEngine {
         s.ttl = Math.min(s.maxTtl * 1.4, s.ttl + (rv.durationSec ?? 6));
       }
       const popped = popFallenSummons(this.summonGraveyard, rv.maxRevive ?? 1);
+      reviveCueCount = popped.length + (this.summons.length > 0 ? 1 : 0);
       for (let i = 0; i < popped.length; i++) {
         this.spawnRevivedSummonFromRecord(
           popped[i],
@@ -2953,6 +3028,7 @@ export class GameEngine {
         const extra = popFallenSummons(this.summonGraveyard, maxCount - popped.length);
         popped = popped.concat(extra);
       }
+      reviveCueCount = popped.length;
       const nearest = this.findNearestEnemy(this.player.aimX, this.player.aimY);
       for (let i = 0; i < popped.length; i++) {
         const spawned = this.spawnRevivedSummonFromRecord(
@@ -2990,6 +3066,7 @@ export class GameEngine {
       const popped = popFallenSummons(this.summonGraveyard, rv.maxRevive ?? 4);
       const count = popped.length;
       if (count > 0) {
+        reviveCueCount = count;
         const energyGain = safeMul(count, rv.energyPerEcho ?? 0.65);
         const btGain = safeMul(count, rv.bulletTimePerEcho ?? 9);
         const frMul = Math.min(2.2, safeAdd(1, safeMul(count, rv.fireRatePerEcho ?? 0.14)));
@@ -3005,6 +3082,13 @@ export class GameEngine {
           spec: { durationSec: rv.durationSec ?? 5.5, fireRateMul: frMul },
           remaining: rv.durationSec ?? 5.5
         });
+        this.tactile.recordSummonRevive(
+          this.player.x + 24,
+          this.player.y - 18,
+          this.player.x,
+          this.player.y,
+          count
+        );
         this.bursts.push({
           x: this.player.x,
           y: this.player.y,
@@ -3016,7 +3100,9 @@ export class GameEngine {
         });
       }
     } else if (rv.kind === 'undying_swarm') {
-      this.undyingSwarmCharges += Math.max(1, (rv.charges ?? 1) + Math.floor(upgradeLevel));
+      const addedCharges = Math.max(1, (rv.charges ?? 1) + Math.floor(upgradeLevel));
+      this.undyingSwarmCharges += addedCharges;
+      reviveCueCount = addedCharges;
       this.bursts.push({
         x: this.player.x,
         y: this.player.y,
@@ -3025,6 +3111,12 @@ export class GameEngine {
         age: 0,
         maxAge: 0.36,
         kind: 'ring'
+      });
+    }
+    if (reviveCueCount > 0) {
+      this.pushAudio({
+        type: 'summon_revive',
+        intensity: Math.min(1.6, 0.85 + reviveCueCount * 0.2)
       });
     }
   }
@@ -4030,6 +4122,12 @@ export class GameEngine {
         autoReviveQueue.length
       );
     }
+    if (autoReviveQueue.length > 0) {
+      this.pushAudio({
+        type: 'summon_revive',
+        intensity: Math.min(1.5, 0.9 + autoReviveQueue.length * 0.2)
+      });
+    }
 
     // Swarm turret-drone synergy laser links
     computeTurretDroneLinks(this.summons, this.swarmLinks);
@@ -4851,6 +4949,16 @@ export class GameEngine {
     );
     let effectiveCrit = backstabRes.isCrit;
     if (backstabRes.triggeredBackstab) {
+      const originX = opts?.originX ?? this.player.x;
+      const originY = opts?.originY ?? this.player.y;
+      const ambushAngle =
+        e.x === originX && e.y === originY ? 0 : Math.atan2(e.y - originY, e.x - originX);
+      this.tactile.recordBackstabCrit(
+        e.x,
+        e.y,
+        ambushAngle,
+        Math.max(36, e.radius + 26)
+      );
       if ((st.nextRearVolleyMul ?? 1) > 1) {
         for (let bi = this.player.activeBuffs.length - 1; bi >= 0; bi--) {
           if (this.player.activeBuffs[bi].spec.nextRearVolleyMul) {
@@ -4921,7 +5029,16 @@ export class GameEngine {
       tier
     );
 
-    if (effectiveCrit || tier === 'overlimit') {
+    if (backstabRes.triggeredBackstab) {
+      this.pushAudio({
+        type: 'backstab_crit',
+        intensity: tier === 'overlimit' ? 1.45 : 1.05
+      });
+      if (effectiveCrit || tier === 'overlimit') {
+        this.triggerHitstop(tier === 'overlimit' ? 0.042 : 0.025);
+        this.addShake(tier === 'overlimit' ? 6.5 : 3.2);
+      }
+    } else if (effectiveCrit || tier === 'overlimit') {
       this.pushAudio({ type: 'crit' });
       this.triggerHitstop(tier === 'overlimit' ? 0.042 : 0.025);
       this.addShake(tier === 'overlimit' ? 6.5 : 3.2);

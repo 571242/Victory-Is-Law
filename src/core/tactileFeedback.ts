@@ -1,4 +1,4 @@
-import type { CardDef, CardInstance, EnemyEntity } from './types.ts';
+import type { CardDef, CardInstance, EnemyEntity, WeaponStanceId } from './types.ts';
 
 export type RecoilBand = 'stable' | 'kick' | 'overload';
 
@@ -43,6 +43,64 @@ export interface MagazineComboLink {
   tier: 'synergy' | 'chain';
 }
 
+export interface StanceAuraPulse {
+  active: boolean;
+  x: number;
+  y: number;
+  stanceId: WeaponStanceId;
+  color: string;
+  accentColor: string;
+  age: number;
+  maxAge: number;
+}
+
+export interface ReviveBeam {
+  active: boolean;
+  fromX: number;
+  fromY: number;
+  toX: number;
+  toY: number;
+  color: string;
+  accentColor: string;
+  age: number;
+  maxAge: number;
+}
+
+export interface GrowthPulse {
+  active: boolean;
+  x: number;
+  y: number;
+  stacks: number;
+  color: string;
+  accentColor: string;
+  age: number;
+  maxAge: number;
+}
+
+export interface PointDischargeWave {
+  active: boolean;
+  x: number;
+  y: number;
+  spent: number;
+  maxRadius: number;
+  color: string;
+  accentColor: string;
+  age: number;
+  maxAge: number;
+}
+
+export interface AmbushSlashCue {
+  active: boolean;
+  x: number;
+  y: number;
+  angle: number;
+  radius: number;
+  color: string;
+  accentColor: string;
+  age: number;
+  maxAge: number;
+}
+
 export interface TactileEvent {
   kind:
     | 'chamber_advance'
@@ -52,7 +110,13 @@ export interface TactileEvent {
     | 'reload_complete'
     | 'sequence_combo'
     | 'overflow_shockwave'
-    | 'synth_fuse';
+    | 'synth_fuse'
+    | 'stance_swap'
+    | 'backstab_crit'
+    | 'summon_revive'
+    | 'card_growth'
+    | 'point_spend'
+    | 'card_discard';
   intensity: number;
   x?: number;
   y?: number;
@@ -61,6 +125,11 @@ export interface TactileEvent {
 
 const MAX_CASINGS = 48;
 const MAX_SHOCKWAVES = 12;
+const MAX_STANCE_PULSES = 6;
+const MAX_REVIVE_BEAMS = 12;
+const MAX_GROWTH_PULSES = 8;
+const MAX_POINT_DISCHARGES = 8;
+const MAX_AMBUSH_SLASHES = 10;
 const MAX_TACTILE_EVENTS = 24;
 
 /**
@@ -180,9 +249,18 @@ export class TactileFeedbackController {
   public lastBulletFlashSec = 0;
   public comboPulseSec = 0;
   public chamberClickCooldown = 0;
+  public stanceSwapFlashSec = 0;
+  public growthPulseTimer = 0;
+  public pointDischargeTimer = 0;
+  public backstabFlashSec = 0;
 
   public readonly casings: CasingParticle[] = [];
   public readonly shockwaves: OverflowShockwave[] = [];
+  public readonly stancePulses: StanceAuraPulse[] = [];
+  public readonly reviveBeams: ReviveBeam[] = [];
+  public readonly growthPulses: GrowthPulse[] = [];
+  public readonly pointDischarges: PointDischargeWave[] = [];
+  public readonly ambushSlashes: AmbushSlashCue[] = [];
   private events: TactileEvent[] = [];
   private deterministicSeq = 0;
 
@@ -215,6 +293,69 @@ export class TactileFeedbackController {
         maxAge: 0.4
       });
     }
+    for (let i = 0; i < MAX_STANCE_PULSES; i++) {
+      this.stancePulses.push({
+        active: false,
+        x: 0,
+        y: 0,
+        stanceId: 'shotgun',
+        color: '#22d3ee',
+        accentColor: '#fde047',
+        age: 0,
+        maxAge: 0.36
+      });
+    }
+    for (let i = 0; i < MAX_REVIVE_BEAMS; i++) {
+      this.reviveBeams.push({
+        active: false,
+        fromX: 0,
+        fromY: 0,
+        toX: 0,
+        toY: 0,
+        color: '#34d399',
+        accentColor: '#c084fc',
+        age: 0,
+        maxAge: 0.44
+      });
+    }
+    for (let i = 0; i < MAX_GROWTH_PULSES; i++) {
+      this.growthPulses.push({
+        active: false,
+        x: 0,
+        y: 0,
+        stacks: 1,
+        color: '#4ade80',
+        accentColor: '#34d399',
+        age: 0,
+        maxAge: 0.42
+      });
+    }
+    for (let i = 0; i < MAX_POINT_DISCHARGES; i++) {
+      this.pointDischarges.push({
+        active: false,
+        x: 0,
+        y: 0,
+        spent: 1,
+        maxRadius: 120,
+        color: '#a855f7',
+        accentColor: '#c084fc',
+        age: 0,
+        maxAge: 0.46
+      });
+    }
+    for (let i = 0; i < MAX_AMBUSH_SLASHES; i++) {
+      this.ambushSlashes.push({
+        active: false,
+        x: 0,
+        y: 0,
+        angle: 0,
+        radius: 44,
+        color: '#c084fc',
+        accentColor: '#38bdf8',
+        age: 0,
+        maxAge: 0.28
+      });
+    }
   }
 
   public reset(): void {
@@ -231,12 +372,31 @@ export class TactileFeedbackController {
     this.lastBulletFlashSec = 0;
     this.comboPulseSec = 0;
     this.chamberClickCooldown = 0;
+    this.stanceSwapFlashSec = 0;
+    this.growthPulseTimer = 0;
+    this.pointDischargeTimer = 0;
+    this.backstabFlashSec = 0;
     this.events.length = 0;
     for (let i = 0; i < this.casings.length; i++) {
       this.casings[i].active = false;
     }
     for (let i = 0; i < this.shockwaves.length; i++) {
       this.shockwaves[i].active = false;
+    }
+    for (let i = 0; i < this.stancePulses.length; i++) {
+      this.stancePulses[i].active = false;
+    }
+    for (let i = 0; i < this.reviveBeams.length; i++) {
+      this.reviveBeams[i].active = false;
+    }
+    for (let i = 0; i < this.growthPulses.length; i++) {
+      this.growthPulses[i].active = false;
+    }
+    for (let i = 0; i < this.pointDischarges.length; i++) {
+      this.pointDischarges[i].active = false;
+    }
+    for (let i = 0; i < this.ambushSlashes.length; i++) {
+      this.ambushSlashes[i].active = false;
     }
   }
 
@@ -280,6 +440,18 @@ export class TactileFeedbackController {
     if (this.reloadSnapFlashSec > 0) {
       this.reloadSnapFlashSec = Math.max(0, this.reloadSnapFlashSec - dt);
     }
+    if (this.stanceSwapFlashSec > 0) {
+      this.stanceSwapFlashSec = Math.max(0, this.stanceSwapFlashSec - dt);
+    }
+    if (this.growthPulseTimer > 0) {
+      this.growthPulseTimer = Math.max(0, this.growthPulseTimer - dt);
+    }
+    if (this.pointDischargeTimer > 0) {
+      this.pointDischargeTimer = Math.max(0, this.pointDischargeTimer - dt);
+    }
+    if (this.backstabFlashSec > 0) {
+      this.backstabFlashSec = Math.max(0, this.backstabFlashSec - dt);
+    }
 
     if (this.reloadActive) {
       this.reloadElapsed += dt;
@@ -316,6 +488,48 @@ export class TactileFeedbackController {
       sw.age += dt;
       if (sw.age >= sw.maxAge) {
         sw.active = false;
+      }
+    }
+
+    // Update sub-archetype pooled cues
+    for (let i = 0; i < this.stancePulses.length; i++) {
+      const sp = this.stancePulses[i];
+      if (!sp.active) continue;
+      sp.age += dt;
+      if (sp.age >= sp.maxAge) {
+        sp.active = false;
+      }
+    }
+    for (let i = 0; i < this.reviveBeams.length; i++) {
+      const rb = this.reviveBeams[i];
+      if (!rb.active) continue;
+      rb.age += dt;
+      if (rb.age >= rb.maxAge) {
+        rb.active = false;
+      }
+    }
+    for (let i = 0; i < this.growthPulses.length; i++) {
+      const gp = this.growthPulses[i];
+      if (!gp.active) continue;
+      gp.age += dt;
+      if (gp.age >= gp.maxAge) {
+        gp.active = false;
+      }
+    }
+    for (let i = 0; i < this.pointDischarges.length; i++) {
+      const pd = this.pointDischarges[i];
+      if (!pd.active) continue;
+      pd.age += dt;
+      if (pd.age >= pd.maxAge) {
+        pd.active = false;
+      }
+    }
+    for (let i = 0; i < this.ambushSlashes.length; i++) {
+      const as = this.ambushSlashes[i];
+      if (!as.active) continue;
+      as.age += dt;
+      if (as.age >= as.maxAge) {
+        as.active = false;
       }
     }
 
@@ -380,6 +594,126 @@ export class TactileFeedbackController {
   public recordSynthFuse(x: number, y: number): void {
     this.triggerOverflowShockwave(x, y, 120, '#c084fc', '#67e8f9', 0.38);
     this.pushEvent({ kind: 'synth_fuse', intensity: 1, x, y });
+  }
+
+  public recordStanceSwap(x: number, y: number, stanceId: WeaponStanceId): void {
+    let slot = this.stancePulses.find((p) => !p.active);
+    if (!slot) {
+      slot = this.stancePulses[this.deterministicSeq % this.stancePulses.length];
+    }
+    this.deterministicSeq = (this.deterministicSeq + 1) | 0;
+    const isGoldAccent =
+      stanceId === 'railgun' || stanceId === 'sniper' || stanceId === 'mortar';
+    slot.active = true;
+    slot.x = x;
+    slot.y = y;
+    slot.stanceId = stanceId;
+    slot.color = isGoldAccent ? '#fde047' : '#22d3ee';
+    slot.accentColor = isGoldAccent ? '#38bdf8' : '#fde047';
+    slot.age = 0;
+    slot.maxAge = 0.36;
+    this.stanceSwapFlashSec = 0.36;
+    this.pushEvent({ kind: 'stance_swap', intensity: 1, x, y, label: stanceId });
+  }
+
+  public recordBackstabCrit(x: number, y: number, angle: number, radius = 44): void {
+    let slot = this.ambushSlashes.find((s) => !s.active);
+    if (!slot) {
+      slot = this.ambushSlashes[this.deterministicSeq % this.ambushSlashes.length];
+    }
+    this.deterministicSeq = (this.deterministicSeq + 1) | 0;
+    slot.active = true;
+    slot.x = x;
+    slot.y = y;
+    slot.angle = angle;
+    slot.radius = Math.max(28, Math.min(110, radius));
+    slot.color = '#c084fc';
+    slot.accentColor = '#38bdf8';
+    slot.age = 0;
+    slot.maxAge = 0.28;
+    this.backstabFlashSec = 0.28;
+    this.pushEvent({ kind: 'backstab_crit', intensity: 1, x, y });
+  }
+
+  public recordSummonRevive(
+    fromX: number,
+    fromY: number,
+    toX: number,
+    toY: number,
+    count = 1
+  ): void {
+    let slot = this.reviveBeams.find((b) => !b.active);
+    if (!slot) {
+      slot = this.reviveBeams[this.deterministicSeq % this.reviveBeams.length];
+    }
+    this.deterministicSeq = (this.deterministicSeq + 1) | 0;
+    slot.active = true;
+    slot.fromX = fromX;
+    slot.fromY = fromY;
+    slot.toX = toX;
+    slot.toY = toY;
+    slot.color = '#34d399';
+    slot.accentColor = '#c084fc';
+    slot.age = 0;
+    slot.maxAge = 0.44;
+    this.pushEvent({
+      kind: 'summon_revive',
+      intensity: Math.min(1.6, 0.8 + count * 0.2),
+      x: toX,
+      y: toY
+    });
+  }
+
+  public recordCardGrowth(x: number, y: number, stacks = 1): void {
+    let slot = this.growthPulses.find((g) => !g.active);
+    if (!slot) {
+      slot = this.growthPulses[this.deterministicSeq % this.growthPulses.length];
+    }
+    this.deterministicSeq = (this.deterministicSeq + 1) | 0;
+    slot.active = true;
+    slot.x = x;
+    slot.y = y;
+    slot.stacks = Math.max(1, stacks);
+    slot.color = '#4ade80';
+    slot.accentColor = '#34d399';
+    slot.age = 0;
+    slot.maxAge = 0.42;
+    this.growthPulseTimer = 0.42;
+    this.pushEvent({
+      kind: 'card_growth',
+      intensity: Math.min(1.5, 0.8 + stacks * 0.15),
+      x,
+      y
+    });
+  }
+
+  public recordPointSpend(x: number, y: number, spent: number): void {
+    let slot = this.pointDischarges.find((p) => !p.active);
+    if (!slot) {
+      slot = this.pointDischarges[this.deterministicSeq % this.pointDischarges.length];
+    }
+    this.deterministicSeq = (this.deterministicSeq + 1) | 0;
+    const clampedSpent = Math.max(1, spent);
+    slot.active = true;
+    slot.x = x;
+    slot.y = y;
+    slot.spent = clampedSpent;
+    slot.maxRadius = Math.min(210, 82 + clampedSpent * 14);
+    slot.color = '#a855f7';
+    slot.accentColor = '#c084fc';
+    slot.age = 0;
+    slot.maxAge = 0.46;
+    this.pointDischargeTimer = 0.46;
+    this.pushEvent({
+      kind: 'point_spend',
+      intensity: Math.min(1.8, 0.8 + clampedSpent * 0.12),
+      x,
+      y
+    });
+  }
+
+  public recordCardDiscard(x: number, y: number): void {
+    this.pushEvent({ kind: 'card_discard', intensity: 0.85, x, y });
   }
 
   public triggerOverflowShockwave(
