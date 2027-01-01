@@ -1420,7 +1420,7 @@ export class RenderRegistry {
     registerCardSigil('card_point_growth_infuse', '#c084fc', '#4ade80', 7);
     registerCardSigil('card_point_law_of_ledger', '#e879f9', '#facc15', 8);
 
-    // Sub-archetype relic icons (all 8 secondary playstyles)
+    // Sub-archetype relic icons (all 12 build pillars)
     registerEmblem('relic_brass_salvage_drum', '#fb923c', '#fde047');
     registerEmblem('relic_chamber_indexer', '#22d3ee', '#c4b5fd');
     registerEmblem('relic_living_codex', '#4ade80', '#fde047');
@@ -1429,6 +1429,9 @@ export class RenderRegistry {
     registerEmblem('relic_arsenal_gyro', '#38bdf8', '#fbbf24');
     registerEmblem('relic_shadow_compass', '#a855f7', '#f43f5e');
     registerEmblem('relic_cadence_metronome', '#34d399', '#22d3ee');
+    registerEmblem('relic_ballistic_governor', '#f59e0b', '#38bdf8');
+    registerEmblem('relic_alchemical_crucible', '#fde047', '#c084fc');
+    registerEmblem('relic_overflow_vent_core', '#f43f5e', '#22d3ee');
 
     // Fallback node
     this.registerVector('fallback_node', (ctx, p) => {
