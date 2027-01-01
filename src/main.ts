@@ -40,8 +40,24 @@ const hud = new GameHud({
     engine.playHandCard(index);
   },
   onReorderHand: (fromIndex, toIndex) => {
+    if (hud.isAnyModalOpen() || engine.phase !== 'playing') return;
     audio.unlock();
     engine.reorderHand(fromIndex, toIndex);
+  },
+  onDiscardHand: (index) => {
+    if (hud.isAnyModalOpen() || engine.phase !== 'playing') return;
+    audio.unlock();
+    engine.discardHandCard(index);
+  },
+  onSwapHand: (indexA, indexB) => {
+    if (hud.isAnyModalOpen() || engine.phase !== 'playing') return;
+    audio.unlock();
+    engine.swapHandSlots(indexA, indexB);
+  },
+  onRotateHand: (direction) => {
+    if (hud.isAnyModalOpen() || engine.phase !== 'playing') return;
+    audio.unlock();
+    engine.rotateHand(direction);
   },
   onPickReward: (index) => {
     engine.pickReward(index);
@@ -122,17 +138,39 @@ window.addEventListener('keydown', (e) => {
     engine.playAnchoredCard(1);
   } else if (e.code === 'KeyZ') {
     engine.swapHand(0, 1);
-  } else if (e.code === 'KeyX' || e.code === 'BracketRight') {
-    engine.rotateMagazine(1);
+  } else if (e.code === 'KeyX') {
+    engine.discardHandCard(0);
+  } else if (e.code === 'KeyR') {
+    engine.swapHandSlots(0, 1);
   } else if (e.code === 'BracketLeft') {
-    engine.rotateMagazine(-1);
+    engine.rotateHand('left');
+  } else if (e.code === 'BracketRight') {
+    engine.rotateHand('right');
   } else if (e.code.startsWith('Digit')) {
     const num = Number(e.code.replace('Digit', ''));
     if (num >= 1 && num <= 7) {
-      engine.playHandCard(num - 1);
+      if (e.altKey) {
+        e.preventDefault();
+        engine.swapHandSlots(0, num === 1 ? 1 : num - 1);
+      } else {
+        engine.playHandCard(num - 1);
+      }
     }
   }
 });
+
+// Mouse wheel rotates magazine chamber (disabled while modal dialogs are open)
+window.addEventListener(
+  'wheel',
+  (e) => {
+    if (hud.isAnyModalOpen() || engine.phase !== 'playing') return;
+    if (e.deltaY === 0) return;
+    e.preventDefault();
+    audio.unlock();
+    engine.rotateHand(e.deltaY < 0 ? 'left' : 'right');
+  },
+  { passive: false }
+);
 
 window.addEventListener('keyup', (e) => {
   if (e.code === 'KeyW' || e.code === 'ArrowUp') engine.input.up = false;

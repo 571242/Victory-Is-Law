@@ -1,4 +1,5 @@
 import { ARCHETYPES, getCardDef } from '../data/index.ts';
+import { safeAdd } from './bignum.ts';
 import type { GameEventBus } from './eventBus.ts';
 import type { SeededRng } from './rng.ts';
 import type { ArchetypeId, CardInstance, DeckState } from './types.ts';
@@ -63,6 +64,8 @@ export function createInitialDeck(
     depletedCount: 0,
     generatedCount: 0,
     playedCount: 0,
+    discardCount: 0,
+    roomDiscardCount: 0,
     maxHandSize: 7
   };
 
@@ -341,4 +344,104 @@ export function upgradeRandomCards(
     upgraded.push(pool[i]);
   }
   return upgraded;
+}
+
+/**
+ * Manually discard/eject a card from the magazine hand at `slotIndex`.
+ * Ephemeral cards exhaust instead of entering the discard pile.
+ */
+export function discardCard(
+  deck: DeckState,
+  slotIndex: number,
+  bus: GameEventBus
+): CardInstance | null {
+  if (!Number.isInteger(slotIndex) || slotIndex < 0 || slotIndex >= deck.hand.length) {
+    return null;
+  }
+  const [removed] = deck.hand.splice(slotIndex, 1);
+  if (!removed) return null;
+
+  const def = getCardDef(removed.defId);
+  if (def.lifecycle === 'EPHEMERAL') {
+    deck.exhaustCount = safeAdd(deck.exhaustCount, 1);
+    bus.emit('onCardExhausted', { cardId: removed.defId, count: deck.exhaustCount });
+  } else {
+    deck.discardPile.push(removed);
+  }
+
+  deck.discardCount = safeAdd(deck.discardCount ?? 0, 1);
+  deck.roomDiscardCount = safeAdd(deck.roomDiscardCount ?? 0, 1);
+
+  bus.emit('onCardDiscarded', {
+    cardId: removed.defId,
+    slotIndex,
+    lifecycle: def.lifecycle,
+    count: deck.discardCount,
+    roomCount: deck.roomDiscardCount
+  });
+
+  return removed;
+}
+
+/**
+ * Swap two magazine slots in place and emit `onChamberSwapped`.
+ */
+export function swapMagazineSlots(
+  deck: DeckState,
+  indexA: number,
+  indexB: number,
+  bus: GameEventBus
+): boolean {
+  if (
+    !Number.isInteger(indexA) ||
+    !Number.isInteger(indexB) ||
+    indexA < 0 ||
+    indexB < 0 ||
+    indexA >= deck.hand.length ||
+    indexB >= deck.hand.length ||
+    indexA === indexB
+  ) {
+    return false;
+  }
+
+  const cardA = deck.hand[indexA];
+  const cardB = deck.hand[indexB];
+  deck.hand[indexA] = cardB;
+  deck.hand[indexB] = cardA;
+
+  bus.emit('onChamberSwapped', {
+    indexA,
+    indexB,
+    cardAId: cardA.defId,
+    cardBId: cardB.defId
+  });
+
+  return true;
+}
+
+/**
+ * Rotate the magazine hand left or right by one slot and emit `onChamberRotated`.
+ */
+export function rotateMagazine(
+  deck: DeckState,
+  direction: 'left' | 'right',
+  bus: GameEventBus
+): boolean {
+  if (deck.hand.length < 2) return false;
+
+  if (direction === 'left') {
+    const first = deck.hand.shift()!;
+    deck.hand.push(first);
+  } else {
+    const last = deck.hand.pop()!;
+    deck.hand.unshift(last);
+  }
+
+  bus.emit('onChamberRotated', {
+    direction,
+    newSlot0CardId: deck.hand[0].defId,
+    handSize: deck.hand.length
+  });
+
+  return true;
 }
