@@ -4,6 +4,7 @@ import {
   getQualitativeBallisticsCues,
   resolveBallisticsForCard
 } from '../core/magazine.ts';
+import { detectComboPairLinks } from '../core/tactileFeedback.ts';
 import type { ArchetypeId, CardCategory, CardInstance, GameMode } from '../core/types.ts';
 import { ARCHETYPES, ARCHETYPE_LIST, RELIC_MAP, getCardDef } from '../data/index.ts';
 
@@ -69,6 +70,14 @@ export class GameHud {
   private elChamberBar!: HTMLElement;
   private elSeqStatus!: HTMLElement;
   private elTooltip!: HTMLElement;
+  private elMagBar!: HTMLElement;
+  private elMagChamber!: HTMLElement;
+  private elRecoilTrack!: HTMLElement;
+  private elRecoilFill!: HTMLElement;
+  private elRecoilLabel!: HTMLElement;
+  private elReloadTrack!: HTMLElement;
+  private elReloadFill!: HTMLElement;
+  private elReloadLabel!: HTMLElement;
   private lastChamberSig = '';
 
   private elModeBadge = document.getElementById('hud-mode-badge')!;
@@ -156,6 +165,38 @@ export class GameHud {
     this.elTooltip.setAttribute('role', 'tooltip');
     this.elTooltip.hidden = true;
     this.cardDock.appendChild(this.elTooltip);
+
+    // Tactile Magazine Telemetry Strip (chamber status, recoil recovery gauge, reload bar)
+    this.elMagBar = document.createElement('div');
+    this.elMagBar.id = 'magazine-telemetry-bar';
+    this.elMagBar.className = 'magazine-telemetry-bar';
+    this.elMagBar.setAttribute('aria-label', '弹夹膛室、后座恢复与装填进度');
+    this.elMagBar.innerHTML = `
+      <span id="mag-chamber-pill" class="mag-chamber-pill">膛内 #1</span>
+      <div class="mag-gauge" aria-label="后座恢复状态">
+        <span class="mag-gauge-label">后座</span>
+        <div id="mag-recoil-track" class="mag-bar-track" role="progressbar" aria-label="后座负荷" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <div id="mag-recoil-fill" class="mag-recoil-fill" style="width:0%"></div>
+        </div>
+        <span id="mag-recoil-label" class="mag-gauge-state">稳定</span>
+      </div>
+      <div class="mag-gauge" aria-label="弹夹装填进度">
+        <span class="mag-gauge-label">装填</span>
+        <div id="mag-reload-track" class="mag-bar-track" role="progressbar" aria-label="装填进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+          <div id="mag-reload-fill" class="mag-reload-fill" style="width:100%"></div>
+        </div>
+        <span id="mag-reload-label" class="mag-gauge-state">就绪</span>
+      </div>
+    `;
+    this.elHand.classList.add('magazine-strip');
+    this.elHand.insertAdjacentElement('beforebegin', this.elMagBar);
+    this.elMagChamber = this.elMagBar.querySelector('#mag-chamber-pill')!;
+    this.elRecoilTrack = this.elMagBar.querySelector('#mag-recoil-track')!;
+    this.elRecoilFill = this.elMagBar.querySelector('#mag-recoil-fill')!;
+    this.elRecoilLabel = this.elMagBar.querySelector('#mag-recoil-label')!;
+    this.elReloadTrack = this.elMagBar.querySelector('#mag-reload-track')!;
+    this.elReloadFill = this.elMagBar.querySelector('#mag-reload-fill')!;
+    this.elReloadLabel = this.elMagBar.querySelector('#mag-reload-label')!;
   }
 
   private bindStaticEvents(): void {
@@ -379,6 +420,7 @@ export class GameHud {
 
     this.syncMinimap(engine);
     this.syncArchetypeStrip(engine);
+    this.syncMagazineTelemetry(engine);
     this.syncChamberBar(engine);
     this.syncCards(engine);
     this.syncModals(engine);
@@ -706,7 +748,9 @@ export class GameHud {
         }
       });
       btn.addEventListener('focus', () => {
-        this.showCardTooltip(btn, card, fromAnchored, engine);
+        if (!this.isRebuildingCards) {
+          this.showCardTooltip(btn, card, fromAnchored, engine);
+        }
       });
       btn.addEventListener('blur', () => {
         if (!this.isRebuildingCards) {
@@ -760,14 +804,23 @@ export class GameHud {
 
     this.elHand.innerHTML = '';
     const isBarrageMag = engine.player.archetype === 'barrage';
-    engine.deck.hand.forEach((card, idx) => {
+    const hand = engine.deck.hand;
+    const comboLinks = detectComboPairLinks(hand, getCardDef);
+    const linkByFromIndex = new Map(comboLinks.map((l) => [l.fromIndex, l]));
+    const firstPlayableIdx = hand.findIndex((c) => engine.canPlayCard(c, false));
+    const chamberIdx = hand.length > 0 ? (firstPlayableIdx >= 0 ? firstPlayableIdx : 0) : -1;
+    const isFinalMagazineRound = hand.length === 1;
+
+    hand.forEach((card, idx) => {
       const def = getCardDef(card.defId);
       const playable = engine.canPlayCard(card, false);
       const catLabel = CARD_CATEGORY_LABELS[def.category] ?? def.category;
       const isChamberFront = isBarrageMag && idx === 0;
+      const isChambered = idx === chamberIdx;
       const lowWarn =
         (def.lifecycle === 'STANDARD' && card.remainingUses === 1) ||
         (def.lifecycle === 'EPHEMERAL' && card.playsUntilExpire === 1);
+      const lastBulletWarn = isFinalMagazineRound || lowWarn;
 
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -781,7 +834,9 @@ export class GameHud {
           : idx % 2 === 1
             ? ' slot-odd'
             : ' slot-even';
-      btn.className = `card-btn lifecycle-${def.lifecycle} rarity-${def.rarity}${lowWarn ? ' card-warn-low' : ''}${isChamberFront ? ' is-chamber-front' : ''}${slotRoleClass}`;
+      btn.className = `card-btn lifecycle-${def.lifecycle} rarity-${def.rarity}${lowWarn ? ' card-warn-low' : ''}${isChamberFront ? ' is-chamber-front' : ''}${slotRoleClass}${isChambered ? ' is-chambered' : ''}${lastBulletWarn ? ' magazine-last-bullet' : ''}`;
+      btn.dataset.magazineOrder = String(idx + 1);
+      if (isChambered) btn.dataset.chambered = 'true';
       if (!playable) btn.setAttribute('aria-disabled', 'true');
 
       let tag = '普通';
@@ -823,9 +878,16 @@ export class GameHud {
       }
 
       const slotBadge = idx === 0 ? '首' : idx % 2 === 1 ? '奇' : '偶';
+      const chamberBadge = isChambered
+        ? `<span class="chamber-badge">${isFinalMagazineRound ? '尾弹!' : '膛内'}</span>`
+        : '';
+
       btn.innerHTML = `
-        <div class="card-head"><span class="card-key">${isChamberFront ? `★[${idx + 1}${slotBadge}]` : `[${idx + 1}${slotBadge}]`} ${tag}</span><span class="card-cost">${costText}</span></div>
-        <div class="card-name">${def.name}${card.upgradeLevel > 0 ? `+${card.upgradeLevel}` : ''}</div>
+        <div class="card-head">
+          <span class="card-key"><span class="card-order-pip" aria-hidden="true">#${idx + 1}</span> ${isChamberFront ? `★[${idx + 1}${slotBadge}]` : `[${idx + 1}${slotBadge}]`} ${tag}</span>
+          <span class="card-cost">${costText}</span>
+        </div>
+        <div class="card-name">${def.name}${card.upgradeLevel > 0 ? `+${card.upgradeLevel}` : ''}${chamberBadge}</div>
         <div class="card-meta">${badge} · ${catLabel}</div>
         <div class="card-progress-track" aria-hidden="true"><div class="card-progress-fill${playable ? ' ready' : ''}" style="width:${progressPct}%"></div></div>
       `;
@@ -878,18 +940,67 @@ export class GameHud {
       });
       attachCardInteractions(btn, card, false);
       this.elHand.appendChild(btn);
+
+      const link = linkByFromIndex.get(idx);
+      if (link) {
+        const conn = document.createElement('span');
+        conn.className = `magazine-link-connector tier-${link.tier}`;
+        conn.setAttribute('aria-hidden', 'true');
+        conn.title = `顺序连携：#${idx + 1} → #${idx + 2} (${link.label})`;
+        conn.innerHTML = `<span class="link-line"></span><span class="link-tag">${link.label}</span><span class="link-line"></span>`;
+        this.elHand.appendChild(conn);
+      }
     });
 
-    this.isRebuildingCards = false;
     if (restoreFocusBtn) {
       (restoreFocusBtn as HTMLButtonElement).focus({ preventScroll: true });
     }
+    this.isRebuildingCards = false;
     if (activeTooltipCard) {
       const target = activeTooltipCard as { btn: HTMLButtonElement; card: CardInstance; anchored: boolean };
       this.showCardTooltip(target.btn, target.card, target.anchored, engine);
     } else if (preservedTooltipUid) {
       this.hideCardTooltip();
     }
+  }
+
+  private syncMagazineTelemetry(engine: GameEngine): void {
+    const tac = engine.tactile;
+    const hand = engine.deck.hand;
+    const isFinalRound = hand.length === 1;
+    const firstPlayableIdx = hand.findIndex((c) => engine.canPlayCard(c, false));
+    const chamberIdx = hand.length > 0 ? (firstPlayableIdx >= 0 ? firstPlayableIdx : 0) : -1;
+
+    if (chamberIdx >= 0) {
+      const chamberDef = getCardDef(hand[chamberIdx].defId);
+      this.elMagChamber.textContent = isFinalRound
+        ? `尾弹警告 · #1 ${chamberDef.name}`
+        : `膛内 #${chamberIdx + 1} · ${chamberDef.name}`;
+    } else {
+      this.elMagChamber.textContent = '空仓 · 换弹中';
+    }
+    this.elMagChamber.classList.toggle('is-last-bullet', isFinalRound);
+    this.elMagChamber.classList.toggle('is-combo-pulse', tac.comboPulseSec > 0);
+
+    const recoilPct = Math.max(0, Math.min(100, Math.round(tac.recoilLevel * 100)));
+    const band = tac.getRecoilBand();
+    this.elRecoilFill.style.width = `${recoilPct}%`;
+    this.elRecoilFill.className = `mag-recoil-fill band-${band}`;
+    this.elRecoilTrack.setAttribute('aria-valuenow', String(recoilPct));
+    this.elRecoilLabel.textContent =
+      band === 'overload' ? '过载' : band === 'kick' ? '后坐' : '稳定';
+    this.elRecoilLabel.className = `mag-gauge-state band-${band}`;
+
+    const reloadPct = Math.max(0, Math.min(100, Math.round(tac.reloadProgress * 100)));
+    this.elReloadFill.style.width = `${reloadPct}%`;
+    this.elReloadFill.classList.toggle('is-reloading', tac.reloadActive);
+    this.elReloadFill.classList.toggle('is-snapped', !tac.reloadActive && tac.reloadSnapFlashSec > 0);
+    this.elReloadTrack.setAttribute('aria-valuenow', String(reloadPct));
+    this.elReloadLabel.textContent = tac.reloadActive
+      ? '换弹中'
+      : tac.reloadSnapFlashSec > 0
+        ? '咔嗒上膛'
+        : '就绪';
   }
 
   private syncModals(engine: GameEngine): void {

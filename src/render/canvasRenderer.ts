@@ -7,6 +7,10 @@ import {
 import { formatBigNumber } from '../core/bignum.ts';
 import { getTelegraphDuration } from '../core/bossChoreography.ts';
 import { ARENA_H, ARENA_W, WALL_PAD } from '../core/levelGen.ts';
+import {
+  computeEnemyFacingAngle,
+  isPlayerInRearArc
+} from '../core/tactileFeedback.ts';
 import { ARCHETYPES } from '../data/index.ts';
 import { RenderRegistry, type DrawParams } from './renderRegistry.ts';
 
@@ -49,11 +53,13 @@ export class CanvasRenderer {
     this.drawHazards(ctx, engine, t);
     this.drawDangerZones(ctx, engine, t);
     this.drawBursts(ctx, engine);
+    this.drawOverflowShockwaves(ctx, engine);
     this.drawAfterimages(ctx, engine);
     this.drawSummons(ctx, engine, t);
     this.drawEnemies(ctx, engine, t);
     this.drawPlayer(ctx, engine, t);
     this.drawProjectiles(ctx, engine, t);
+    this.drawCasings(ctx, engine);
     this.drawParticles(ctx, engine);
     this.drawDamageNumbers(ctx, engine);
     this.drawAimReticle(ctx, engine);
@@ -439,6 +445,37 @@ export class CanvasRenderer {
         this.drawEnemyTelegraph(ctx, e);
       }
 
+      // Subtle tactical rear-arc backstab indicator (cool cyan/violet, distinct from enemy telegraphs)
+      if (isPlayerInRearArc(engine.player, e)) {
+        const rearAngle = computeEnemyFacingAngle(e) + Math.PI;
+        const arcR = e.radius + 9;
+        const pulse = this.reducedMotion ? 0.72 : 0.56 + Math.sin(t * 14) * 0.22;
+        ctx.save();
+        ctx.globalAlpha = pulse;
+        ctx.strokeStyle = '#a78bfa';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.arc(e.x, e.y, arcR, rearAngle - 0.55, rearAngle + 0.55);
+        ctx.stroke();
+        // Crisp rear chevron pip
+        const tipX = e.x + Math.cos(rearAngle) * (arcR + 6);
+        const tipY = e.y + Math.sin(rearAngle) * (arcR + 6);
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath();
+        ctx.moveTo(tipX, tipY);
+        ctx.lineTo(
+          e.x + Math.cos(rearAngle - 0.22) * (arcR + 1),
+          e.y + Math.sin(rearAngle - 0.22) * (arcR + 1)
+        );
+        ctx.lineTo(
+          e.x + Math.cos(rearAngle + 0.22) * (arcR + 1),
+          e.y + Math.sin(rearAngle + 0.22) * (arcR + 1)
+        );
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
       this.registry.draw(ctx, e.spriteId, {
         x: e.x,
         y: e.y,
@@ -672,15 +709,116 @@ export class CanvasRenderer {
       ctx.restore();
     }
 
+    const kickMag = this.reducedMotion ? 0 : engine.tactile.recoilKickPx;
+    const drawX = p.x - Math.cos(engine.tactile.recoilAngle) * kickMag;
+    const drawY = p.y - Math.sin(engine.tactile.recoilAngle) * kickMag;
+
+    // Directional muzzle flash (brighter starburst cone on heavy cards)
+    const mf = engine.tactile.muzzleFlash;
+    if (mf.timer > 0) {
+      const mfAlpha = Math.max(0, Math.min(1, mf.timer / Math.max(0.01, mf.maxTimer)));
+      const barrelDist = p.radius + 7;
+      const mx = drawX + Math.cos(mf.angle) * barrelDist;
+      const my = drawY + Math.sin(mf.angle) * barrelDist;
+      const flashLen = (mf.heavy ? 32 : 16) * (0.65 + mfAlpha * 0.35);
+      const flashSpread = mf.heavy ? 0.42 : 0.24;
+
+      ctx.save();
+      ctx.globalAlpha = mfAlpha * (mf.heavy ? 0.92 : 0.72);
+      ctx.fillStyle = mf.color;
+      ctx.beginPath();
+      ctx.moveTo(mx, my);
+      ctx.lineTo(
+        mx + Math.cos(mf.angle - flashSpread) * flashLen * 0.65,
+        my + Math.sin(mf.angle - flashSpread) * flashLen * 0.65
+      );
+      ctx.lineTo(
+        mx + Math.cos(mf.angle) * flashLen,
+        my + Math.sin(mf.angle) * flashLen
+      );
+      ctx.lineTo(
+        mx + Math.cos(mf.angle + flashSpread) * flashLen * 0.65,
+        my + Math.sin(mf.angle + flashSpread) * flashLen * 0.65
+      );
+      ctx.closePath();
+      ctx.fill();
+
+      if (mf.heavy) {
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(mx + Math.cos(mf.angle) * 5, my + Math.sin(mf.angle) * 5, 5.5 * mfAlpha, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
     this.registry.draw(ctx, 'player_core', {
-      x: p.x,
-      y: p.y,
+      x: drawX,
+      y: drawY,
       radius: p.radius,
       angle,
       time: t,
       hitFlash: p.hitFlashSec > 0,
       accent
     });
+  }
+
+  private drawOverflowShockwaves(
+    ctx: CanvasRenderingContext2D,
+    engine: GameEngine
+  ): void {
+    const waves = engine.tactile.shockwaves;
+    for (let i = 0; i < waves.length; i++) {
+      const sw = waves[i];
+      if (!sw.active) continue;
+      const p = Math.min(1, sw.age / Math.max(0.01, sw.maxAge));
+      const eased = 1 - Math.pow(1 - p, 3);
+      const alpha = Math.max(0, 1 - p);
+      const outerR = Math.max(8, sw.maxRadius * eased);
+      const innerR = outerR * 0.72;
+
+      ctx.save();
+      ctx.globalAlpha = alpha * 0.82;
+      ctx.strokeStyle = sw.color;
+      ctx.lineWidth = 4.5 * alpha + 1.2;
+      ctx.beginPath();
+      ctx.arc(sw.x, sw.y, outerR, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.globalAlpha = alpha * 0.52;
+      ctx.strokeStyle = sw.accentColor;
+      ctx.lineWidth = 2.2 * alpha + 0.8;
+      ctx.setLineDash([10, 6]);
+      ctx.beginPath();
+      ctx.arc(sw.x, sw.y, innerR, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
+  }
+
+  private drawCasings(
+    ctx: CanvasRenderingContext2D,
+    engine: GameEngine
+  ): void {
+    if (this.reducedMotion) return;
+    const casings = engine.tactile.casings;
+    ctx.save();
+    for (let i = 0; i < casings.length; i++) {
+      const c = casings[i];
+      if (!c.active) continue;
+      const alpha = Math.max(0, 1 - c.age / Math.max(0.01, c.maxAge));
+      ctx.save();
+      ctx.globalAlpha = alpha * 0.9;
+      ctx.translate(c.x, c.y);
+      ctx.rotate(c.angle);
+      ctx.fillStyle = c.color;
+      ctx.fillRect(-c.length * 0.5, -c.width * 0.5, c.length, c.width);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(c.length * 0.15, -c.width * 0.35, c.length * 0.25, c.width * 0.7);
+      ctx.restore();
+    }
+    ctx.restore();
   }
 
   private drawProjectiles(
@@ -809,23 +947,26 @@ export class CanvasRenderer {
       Math.min(1, mag.barrelHeat / Math.max(1, mag.maxHeat))
     );
     const bloomRadius = Math.min(18, mag.spreadBloomDeg * 0.65);
-    const kickOffset = this.reducedMotion ? 0 : mag.recoilImpulse * 8;
+    const tactileRecoil = this.reducedMotion ? 0 : engine.tactile.recoilLevel;
+    const kickOffset = this.reducedMotion
+      ? 0
+      : Math.max(mag.recoilImpulse * 8, tactileRecoil * 12);
     const r = 10 + bloomRadius + kickOffset;
     const inner = Math.max(4, r - 4);
-    const outer = r + 6;
+    const outer = r + 6 + tactileRecoil * 4;
 
     let strokeColor = '#22d3ee';
     if (engine.player.bulletTimeActive) {
       strokeColor = '#fde047';
     } else if (heatRatio >= 0.72) {
       strokeColor = '#fb7185';
-    } else if (heatRatio >= 0.4) {
-      strokeColor = '#f59e0b';
+    } else if (heatRatio >= 0.4 || tactileRecoil >= 0.72) {
+      strokeColor = '#fb923c';
     }
 
     ctx.save();
     ctx.strokeStyle = strokeColor;
-    ctx.lineWidth = heatRatio >= 0.72 ? 2.1 : 1.6;
+    ctx.lineWidth = heatRatio >= 0.72 || tactileRecoil >= 0.72 ? 2.1 : 1.6;
     ctx.beginPath();
     ctx.arc(x, y, r, 0, Math.PI * 2);
     ctx.moveTo(x - outer, y);
@@ -837,6 +978,12 @@ export class CanvasRenderer {
     ctx.moveTo(x, y + inner);
     ctx.lineTo(x, y + outer);
     ctx.stroke();
+
+    // Subtle center precision dot
+    ctx.fillStyle = strokeColor;
+    ctx.beginPath();
+    ctx.arc(x, y, 1.8, 0, Math.PI * 2);
+    ctx.fill();
 
     if (heatRatio > 0.05) {
       ctx.strokeStyle = heatRatio >= 0.72 ? '#f43f5e' : '#fb923c';
