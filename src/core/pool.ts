@@ -1,9 +1,10 @@
 import { safeAdd, safeNum } from './bignum.ts';
-import type { DamageNumber, Particle, Projectile } from './types.ts';
+import type { DamageNumber, DangerZone, Particle, Projectile } from './types.ts';
 
 export const PROJECTILE_CONDENSE_THRESHOLD = 800;
 export const MAX_PARTICLES = 600;
 export const MAX_DAMAGE_NUMBERS = 220;
+export const MAX_DANGER_ZONES = 48;
 
 export class ProjectilePool {
   public readonly items: Projectile[] = [];
@@ -40,6 +41,7 @@ export class ProjectilePool {
       age: 0,
       maxAge: 2,
       condensedCount: 1,
+      resonanceCount: 0,
       spriteId: 'proj_player_bolt',
       hitIds: new Set<string>()
     };
@@ -49,22 +51,31 @@ export class ProjectilePool {
     while (this.activeItems.length > 0) {
       const p = this.activeItems.pop()!;
       p.active = false;
+      p.resonanceCount = 0;
       p.hitIds.clear();
       this.freeList.push(p);
     }
     this.activeCount = 0;
   }
 
-  spawn(init: Omit<Projectile, 'active' | 'id' | 'hitIds' | 'condensedCount'>): Projectile {
+  spawn(
+    init: Omit<Projectile, 'active' | 'id' | 'hitIds' | 'condensedCount' | 'resonanceCount'> & {
+      resonanceCount?: number;
+    }
+  ): Projectile {
+    const initResonance = init.resonanceCount ?? 0;
     // High-energy condensation when active friendly projectiles exceed threshold
     if (init.friendly && this.activeCount >= PROJECTILE_CONDENSE_THRESHOLD) {
       const target = this.findNearestFriendly(init.x, init.y, init.vx, init.vy);
       if (target) {
         target.damage = safeAdd(target.damage, init.damage);
         target.condensedCount += 1;
+        target.resonanceCount = Math.max(target.resonanceCount, initResonance);
         target.radius = Math.min(20, 6 + Math.log2(target.condensedCount + 1) * 2.4);
         target.pierceLeft = Math.max(target.pierceLeft, init.pierceLeft);
         target.bouncesLeft = Math.max(target.bouncesLeft, init.bouncesLeft);
+        target.splitCount = Math.max(target.splitCount, init.splitCount);
+        target.homing = Math.max(target.homing, init.homing);
         target.isCrit = target.isCrit || init.isCrit;
         this.condensedMerges += 1;
         return target;
@@ -81,7 +92,13 @@ export class ProjectilePool {
         if (init.friendly && fallback && fallback.friendly) {
           fallback.damage = safeAdd(fallback.damage, init.damage);
           fallback.condensedCount += 1;
+          fallback.resonanceCount = Math.max(fallback.resonanceCount, initResonance);
           fallback.radius = Math.min(20, fallback.radius + 0.5);
+          fallback.pierceLeft = Math.max(fallback.pierceLeft, init.pierceLeft);
+          fallback.bouncesLeft = Math.max(fallback.bouncesLeft, init.bouncesLeft);
+          fallback.splitCount = Math.max(fallback.splitCount, init.splitCount);
+          fallback.homing = Math.max(fallback.homing, init.homing);
+          fallback.isCrit = fallback.isCrit || init.isCrit;
           this.condensedMerges += 1;
           return fallback;
         }
@@ -116,6 +133,7 @@ export class ProjectilePool {
     slot.delayDetonateSec = init.delayDetonateSec;
     slot.isLaser = init.isLaser;
     slot.condensedCount = 1;
+    slot.resonanceCount = initResonance;
     slot.spriteId = init.spriteId;
     slot.hitIds.clear();
     this.activeItems.push(slot);
@@ -126,6 +144,7 @@ export class ProjectilePool {
   release(p: Projectile): void {
     if (!p.active) return;
     p.active = false;
+    p.resonanceCount = 0;
     p.hitIds.clear();
     const idx = this.activeItems.indexOf(p);
     if (idx >= 0) {
@@ -144,6 +163,17 @@ export class ProjectilePool {
       if (this.activeItems[i].condensedCount > 1) count += 1;
     }
     return count;
+  }
+
+  getMaxResonance(): number {
+    let maxRes = 0;
+    for (let i = 0; i < this.activeItems.length; i++) {
+      const p = this.activeItems[i];
+      if (p.active && p.friendly && p.resonanceCount > maxRes) {
+        maxRes = p.resonanceCount;
+      }
+    }
+    return maxRes;
   }
 
   private findNearestFriendly(
@@ -341,5 +371,98 @@ export class DamageNumberPool {
       d.y += d.vy * dt;
       d.vy *= damp;
     }
+  }
+}
+
+export type DangerZoneInit = Omit<DangerZone, 'active' | 'id' | 'age' | 'triggered'>;
+
+export class DangerZonePool {
+  public readonly items: DangerZone[] = [];
+  public readonly activeItems: DangerZone[] = [];
+  private readonly freeList: DangerZone[] = [];
+  private nextId = 1;
+
+  constructor(capacity = MAX_DANGER_ZONES) {
+    for (let i = 0; i < capacity; i++) {
+      const z = this.createEmpty();
+      this.items.push(z);
+      this.freeList.push(z);
+    }
+  }
+
+  private createEmpty(): DangerZone {
+    return {
+      active: false,
+      id: 0,
+      shape: 'circle',
+      x: 0,
+      y: 0,
+      angle: 0,
+      length: 0,
+      width: 0,
+      radius: 0,
+      arcAngle: 0,
+      age: 0,
+      warnDuration: 0.7,
+      activeDuration: 0.14,
+      damage: 10,
+      triggered: false,
+      color: '#fb923c'
+    };
+  }
+
+  reset(): void {
+    while (this.activeItems.length > 0) {
+      const z = this.activeItems.pop()!;
+      z.active = false;
+      z.triggered = false;
+      this.freeList.push(z);
+    }
+  }
+
+  spawn(init: DangerZoneInit): DangerZone {
+    let slot = this.freeList.pop();
+    if (!slot) {
+      slot = this.activeItems[0];
+      if (!slot) {
+        slot = this.createEmpty();
+        this.items.push(slot);
+      } else {
+        const last = this.activeItems.pop()!;
+        if (this.activeItems.length > 0) this.activeItems[0] = last;
+      }
+    }
+    slot.active = true;
+    slot.id = this.nextId++;
+    slot.shape = init.shape;
+    slot.x = safeNum(init.x);
+    slot.y = safeNum(init.y);
+    slot.angle = safeNum(init.angle);
+    slot.length = Math.max(0, safeNum(init.length));
+    slot.width = Math.max(0, safeNum(init.width));
+    slot.radius = Math.max(0, safeNum(init.radius));
+    slot.arcAngle = Math.max(0, safeNum(init.arcAngle));
+    slot.age = 0;
+    slot.warnDuration = Math.max(0.1, safeNum(init.warnDuration, 0.7));
+    slot.activeDuration = Math.max(0.05, safeNum(init.activeDuration, 0.14));
+    slot.damage = Math.max(1, safeNum(init.damage, 10));
+    slot.triggered = false;
+    slot.color = init.color || '#fb923c';
+    this.activeItems.push(slot);
+    return slot;
+  }
+
+  release(z: DangerZone): void {
+    if (!z.active) return;
+    z.active = false;
+    z.triggered = false;
+    const idx = this.activeItems.indexOf(z);
+    if (idx >= 0) {
+      const last = this.activeItems.pop()!;
+      if (idx < this.activeItems.length) {
+        this.activeItems[idx] = last;
+      }
+    }
+    this.freeList.push(z);
   }
 }

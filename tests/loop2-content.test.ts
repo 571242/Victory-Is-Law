@@ -235,11 +235,11 @@ describe('Victory Is Law — Loop 2 Content & Trigger Runtime', () => {
     expect(engine.currentRoom.cleared).toBe(true);
     expect(engine.phase).toBe('reward');
     expect(engine.rewards.length).toBe(3);
-    const statsBeforeLaw = engine.getStats();
+    const damageMulBeforeLaw = engine.getStats().damageMul;
     // Pick law_execution (index 2)
     engine.pickReward(2);
     expect(engine.phase).toBe('playing');
     expect(engine.activeBattlefieldLaw?.id).toBe('law_execution');
-    expect(engine.getStats().damageMul).toBeGreaterThan(statsBeforeLaw.damageMul);
+    expect(engine.getStats().damageMul).toBeGreaterThan(damageMulBeforeLaw);
   });
 });

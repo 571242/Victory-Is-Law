@@ -10,15 +10,47 @@ export interface GameEventPayloads {
     x: number;
     y: number;
   };
+  onProjectileBounce: {
+    projectileId: number;
+    x: number;
+    y: number;
+    resonanceCount: number;
+    radius: number;
+  };
+  onProjectileSplit: {
+    projectileId: number;
+    x: number;
+    y: number;
+    childCount: number;
+    resonanceCount: number;
+  };
   onKill: { enemyId: string; defId: string; isBoss: boolean; x: number; y: number };
   onCardPlay: { cardId: string; lifecycle: string; category: string; cost: number };
   onCardGenerated: { cardId: string; source: string };
   onCardExhausted: { cardId: string; count: number };
   onCardExpired: { cardId: string; count: number };
   onCardDepleted: { cardId: string; count: number };
+  onCascadeTier: {
+    tier: 1 | 2 | 3;
+    streak: number;
+    reward: 'chain_arc' | 'free_draw' | 'hand_upgrade';
+  };
   onSummonSpawn: { summonId: string; summonType: string };
+  onSummonChainDetonate: {
+    x: number;
+    y: number;
+    chainDepth: number;
+    radius: number;
+    damage: number;
+  };
   onDodge: { x: number; y: number };
   onBulletTimeEnter: { remaining: number };
+  onPerfectBulletTime: {
+    x: number;
+    y: number;
+    stacksAdded: number;
+    closestThreatDist: number;
+  };
   onRoomClear: { roomId: string; roomType: string; chapterIndex: number; endlessFloor: number };
 }
 

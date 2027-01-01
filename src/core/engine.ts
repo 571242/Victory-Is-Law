@@ -7,6 +7,19 @@ import {
   getCardDef,
   getRelicDef
 } from '../data/index.ts';
+import {
+  ARCHETYPE_MECHANICS_CONFIG,
+  advanceCascadeStreak,
+  applyBarrageResonance,
+  computeDronePosition,
+  computeSplitChildResonance,
+  computeTurretDroneLinks,
+  detectNearMissThreat,
+  estimateVerdictSlashDamage,
+  findChainKamikazeTargets,
+  pointToSegmentDistance,
+  selectSwarmTarget
+} from './archetypeMechanics.ts';
 import { formatBigNumber, getDamageTier, safeAdd, safeMul, safeNum } from './bignum.ts';
 import {
   addCardToDeck,
@@ -21,7 +34,13 @@ import {
   tickAnchoredCooldowns,
   upgradeRandomCards
 } from './cards.ts';
-import { clampToArena, computePlayerStats, spawnEnemyEntity } from './combat.ts';
+import {
+  clampToArena,
+  computePlayerStats,
+  spawnEnemyEntity,
+  type ArenaPoint,
+  type ComputedPlayerStats
+} from './combat.ts';
 import { GameEventBus } from './eventBus.ts';
 import {
   ARENA_H,
@@ -30,7 +49,7 @@ import {
   generateChapterFloor,
   generateEndlessFloor
 } from './levelGen.ts';
-import { DamageNumberPool, ParticlePool, ProjectilePool } from './pool.ts';
+import { DamageNumberPool, DangerZonePool, ParticlePool, ProjectilePool } from './pool.ts';
 import { SeededRng } from './rng.ts';
 import type {
   ArchetypeId,
@@ -54,7 +73,8 @@ import type {
   RewardOption,
   RoomNode,
   RunStats,
-  SummonEntity
+  SummonEntity,
+  SwarmLaserLink
 } from './types.ts';
 
 export const BATTLEFIELD_LAW_PRESETS: readonly BattlefieldLawSpec[] = [
@@ -94,12 +114,15 @@ export interface ActiveVisualBurst {
   angle?: number;
 }
 
+const EMPTY_HAND: readonly CardInstance[] = [];
+
 export class GameEngine {
   public rng: SeededRng;
   public bus: GameEventBus;
   public projectiles: ProjectilePool;
   public particles: ParticlePool;
   public damageNumbers: DamageNumberPool;
+  public dangerZones: DangerZonePool;
   public bursts: ActiveVisualBurst[] = [];
   public audioQueue: AudioEvent[] = [];
 
@@ -113,6 +136,7 @@ export class GameEngine {
   public currentRoom!: RoomNode;
   public enemies: EnemyEntity[] = [];
   public summons: SummonEntity[] = [];
+  public swarmLinks: SwarmLaserLink[] = [];
   public player!: PlayerState;
   public deck!: DeckState;
   public rewards: RewardOption[] = [];
@@ -138,6 +162,8 @@ export class GameEngine {
   public verdictSlashCooldown = 0;
   private summonUidSeq = 1;
   private autoWeaveTimer = 0;
+  private swarmLinkTickTimer = 0;
+  private lastKnownExpiredCount = 0;
   private currentHpScale = 1;
   private currentDamageScale = 1;
   private currentSpeedScale = 1;
@@ -150,6 +176,29 @@ export class GameEngine {
   public lastPlayedCardDefId: string | null = null;
   private resolvingShieldBreakAuto = false;
   public activeBattlefieldLaw: BattlefieldLawSpec | null = null;
+  private btHeartbeatTimer = 0;
+  private readonly statsScratch: ComputedPlayerStats = {
+    damageMul: 1,
+    critChance: 0.14,
+    critMul: 1.75,
+    bonusProjectiles: 0,
+    bounceAdd: 0,
+    pierceAdd: 0,
+    splitAdd: 0,
+    summonCap: 5,
+    fireRateMul: 1,
+    moveSpeedMul: 1,
+    btDrainMul: 1,
+    btGainMul: 1,
+    energyRegenMul: 1,
+    lifesteal: 0,
+    exhaustToDamage: 0,
+    genCardBonus: 0,
+    chainTriggerBonus: 0,
+    verdictMultBonus: 0,
+    autoChainNext: false
+  };
+  private readonly clampScratch: ArenaPoint = { x: 0, y: 0 };
 
   constructor(seed = 20270101) {
     this.rng = new SeededRng(seed);
@@ -157,6 +206,7 @@ export class GameEngine {
     this.projectiles = new ProjectilePool(950);
     this.particles = new ParticlePool(600);
     this.damageNumbers = new DamageNumberPool(220);
+    this.dangerZones = new DangerZonePool(48);
     this.startRun('campaign', 'barrage', seed);
     this.phase = 'menu';
   }
@@ -189,10 +239,14 @@ export class GameEngine {
     this.projectiles.condensedMerges = 0;
     this.particles.reset();
     this.damageNumbers.reset();
+    this.dangerZones.reset();
     this.bursts = [];
     this.audioQueue = [];
     this.enemies = [];
     this.summons = [];
+    this.swarmLinks = [];
+    this.swarmLinkTickTimer = 0;
+    this.lastKnownExpiredCount = 0;
     this.rewards = [];
     this.shopItems = [];
     this.hitstopTimer = 0;
@@ -205,6 +259,7 @@ export class GameEngine {
     this.lastPlayedCardDefId = null;
     this.resolvingShieldBreakAuto = false;
     this.activeBattlefieldLaw = null;
+    this.btHeartbeatTimer = 0;
     this.mode = mode;
     this.stats = this.createEmptyStats();
 
@@ -241,6 +296,13 @@ export class GameEngine {
       comboTimer: 0,
       verdictStacks: 0,
       verdictMult: 0.65,
+      cascadeStreak: 0,
+      cascadeTier: 0,
+      swarmFocusX: ARENA_W * 0.75,
+      swarmFocusY: ARENA_H * 0.5,
+      swarmFocusActive: false,
+      perfectBulletTimeTimer: 0,
+      perfectBulletTimeCooldown: 0,
       archetype,
       playMode: starter.playMode,
       activeMods: [],
@@ -267,7 +329,7 @@ export class GameEngine {
 
   private registerCoreBusHooks(): void {
     // Exhaust -> bonus homing lightning arc when exhaustToDamage buff active
-    this.bus.on('onCardExhausted', () => {
+    this.bus.on('onCardExhausted', ({ cardId }) => {
       const st = this.getStats();
       if (st.exhaustToDamage > 0 && this.enemies.length > 0) {
         const target = this.findNearestEnemy(this.player.x, this.player.y);
@@ -293,12 +355,35 @@ export class GameEngine {
           });
         }
       }
-      // Cascade passive: exhausting an ephemeral restores a sliver of bullet time & combo
+      // Cascade passive: exhausting an ephemeral restores a sliver of bullet time & advances streak gauge
       if (this.player.archetype === 'cascade') {
         this.player.bulletTime = Math.min(
           this.getMaxBulletTime(),
           this.player.bulletTime + 4
         );
+        const wasExpiration = this.deck.expiredCount > this.lastKnownExpiredCount;
+        if (wasExpiration) {
+          this.lastKnownExpiredCount = this.deck.expiredCount;
+        } else if (cardId !== 'room_purge') {
+          const def = getCardDef(cardId);
+          if (def.lifecycle === 'EPHEMERAL') {
+            const streakRes = advanceCascadeStreak(this.player.cascadeStreak);
+            this.player.cascadeStreak = streakRes.nextStreak;
+            if (streakRes.tier !== 0 && streakRes.reward) {
+              const tier: 1 | 2 | 3 = streakRes.tier;
+              this.player.cascadeTier = tier;
+              this.bus.emit('onCascadeTier', {
+                tier,
+                streak:
+                  tier === 3
+                    ? ARCHETYPE_MECHANICS_CONFIG.cascade.tier3Threshold
+                    : streakRes.nextStreak,
+                reward: streakRes.reward
+              });
+              this.triggerCascadeTierReward(streakRes.reward);
+            }
+          }
+        }
       }
     });
 
@@ -548,14 +633,15 @@ export class GameEngine {
     return this.player.maxBulletTime + extra;
   }
 
-  public getStats() {
+  public getStats(): ComputedPlayerStats {
     const chLaw = this.chapter.lawMod;
     const swLaw = this.activeBattlefieldLaw;
     return computePlayerStats(
       this.player,
-      this.deck?.hand ?? [],
+      this.deck?.hand ?? EMPTY_HAND,
       (chLaw?.critBonus ?? 0) + (swLaw?.critBonus ?? 0),
       (chLaw?.cardGenBonus ?? 0) + (swLaw?.cardGenBonus ?? 0),
+      this.statsScratch,
       swLaw?.damageMul ?? 1,
       swLaw?.verdictMultBonus ?? 0,
       swLaw?.btGainMul ?? 1
@@ -602,8 +688,12 @@ export class GameEngine {
     this.currentRoom = room;
     room.visited = true;
     this.projectiles.reset();
+    this.dangerZones.reset();
     this.enemies = [];
     this.summons = [];
+    this.swarmLinks.length = 0;
+    this.swarmLinkTickTimer = 0;
+    this.player.swarmFocusActive = false;
     this.bursts = [];
     purgeEphemeralOnRoomExit(this.deck, this.rng, this.bus);
 
@@ -629,12 +719,25 @@ export class GameEngine {
       if (room.type === 'gauntlet') {
         room.gauntletWave = 1;
         this.spawnEnemyWave(room.enemyWaveIds);
-        this.pushAudio({ type: 'boss_warn' });
+        this.pushAudio({ type: 'boss_warn', phase: 1 });
         this.showBanner('双精英车轮战 · 第一波！', 2.0);
       } else {
         this.spawnEnemyWave(room.enemyWaveIds);
         if (room.type === 'boss') {
-          this.pushAudio({ type: 'boss_warn' });
+          const boss = this.enemies.find((e) => e.role === 'boss');
+          this.pushAudio({ type: 'boss_warn', phase: 1 });
+          if (boss) {
+            this.showBanner(`警告 · ${boss.name} 降临！`, 2.0);
+            this.bursts.push({
+              x: boss.x,
+              y: boss.y,
+              radius: 240,
+              color: '#fb923c',
+              age: 0,
+              maxAge: 0.5,
+              kind: 'ring'
+            });
+          }
         }
       }
     } else if (room.type === 'treasure' && !room.treasureOpened) {
@@ -1089,14 +1192,17 @@ export class GameEngine {
     const clamped = clampToArena(
       anchorX + Math.cos(angle) * offset,
       anchorY + Math.sin(angle) * offset,
-      14
+      14,
+      this.clampScratch
     );
+    const summonX = clamped.x;
+    const summonY = clamped.y;
 
     const summon: SummonEntity = {
       id: `sum_${this.summonUidSeq++}`,
       summonType: sp.summonType,
-      x: clamped.x,
-      y: clamped.y,
+      x: summonX,
+      y: summonY,
       vx: 0,
       vy: 0,
       radius: sp.summonType === 'kamikaze' ? 10 : 14,
@@ -1133,10 +1239,13 @@ export class GameEngine {
       const dest = clampToArena(
         startX + Math.cos(angle) * dist,
         startY + Math.sin(angle) * dist,
-        this.player.radius
+        this.player.radius,
+        this.clampScratch
       );
-      this.player.x = dest.x;
-      this.player.y = dest.y;
+      const destX = dest.x;
+      const destY = dest.y;
+      this.player.x = destX;
+      this.player.y = destY;
       this.player.invulnTimer = Math.max(this.player.invulnTimer, 0.32);
       const dmg = safeMul(
         safeMul(this.player.baseDamage * tac.power, levelScale),
@@ -1144,16 +1253,16 @@ export class GameEngine {
       );
       for (const e of [...this.enemies]) {
         const midDist = Math.hypot(
-          e.x - (startX + dest.x) * 0.5,
-          e.y - (startY + dest.y) * 0.5
+          e.x - (startX + destX) * 0.5,
+          e.y - (startY + destY) * 0.5
         );
         if (midDist <= tac.radius) {
           this.applyDamageToEnemy(e, dmg, true, Math.cos(angle), Math.sin(angle));
         }
       }
       this.bursts.push({
-        x: dest.x,
-        y: dest.y,
+        x: destX,
+        y: destY,
         radius: tac.radius,
         color: '#c084fc',
         age: 0,
@@ -1213,14 +1322,19 @@ export class GameEngine {
     }
   }
 
-  public dischargeVerdictSlash(basePower = 1.75, radius = 260): void {
+  public estimateVerdictSlashDamage(basePower = 1.85): number {
     const st = this.getStats();
     const stacks = Math.max(1, this.player.verdictStacks);
     const stackMult = 1 + stacks * (this.player.verdictMult + st.verdictMultBonus) * 0.72;
-    const dmg = safeMul(
+    return safeMul(
       safeMul(safeMul(this.player.baseDamage * basePower, stackMult), st.damageMul),
       st.critMul
     );
+  }
+
+  public dischargeVerdictSlash(basePower = 1.75, radius = 260): void {
+    const stacks = Math.max(1, this.player.verdictStacks);
+    const dmg = this.estimateVerdictSlashDamage(basePower);
     const angle = Math.atan2(
       this.player.aimY - this.player.y,
       this.player.aimX - this.player.x
@@ -1308,7 +1422,7 @@ export class GameEngine {
     this.stats.condensedMerges = this.projectiles.condensedMerges;
 
     if (source === 'player') {
-      this.pushAudio({ type: 'shoot' });
+      this.pushAudio({ type: 'shoot', archetype: this.player.archetype });
     }
     this.bus.emit('onAttack', {
       damage: safeMul(this.player.baseDamage * spec.damageMul, st.damageMul),
@@ -1335,10 +1449,65 @@ export class GameEngine {
     const st = this.getStats();
 
     // Bullet time state
+    if (this.player.perfectBulletTimeTimer > 0) {
+      this.player.perfectBulletTimeTimer = Math.max(
+        0,
+        this.player.perfectBulletTimeTimer - dt
+      );
+    }
+    if (this.player.perfectBulletTimeCooldown > 0) {
+      this.player.perfectBulletTimeCooldown = Math.max(
+        0,
+        this.player.perfectBulletTimeCooldown - dt
+      );
+    }
+
     const wantsBt = this.input.bulletTimeHeld && this.player.bulletTime > 3;
     this.player.bulletTimeActive = wantsBt;
     if (wantsBt && !this.bulletTimeWasActive) {
       this.bus.emit('onBulletTimeEnter', { remaining: this.player.bulletTime });
+      // Verdict signature: entering bullet time while an enemy projectile is inside the near-miss ring
+      if (
+        this.player.archetype === 'verdict' &&
+        this.player.perfectBulletTimeCooldown <= 0
+      ) {
+        const threatDist = detectNearMissThreat(
+          this.player.x,
+          this.player.y,
+          this.player.radius,
+          this.projectiles.activeItems
+        );
+        if (threatDist !== null) {
+          const vCfg = ARCHETYPE_MECHANICS_CONFIG.verdict;
+          this.player.verdictStacks = Math.min(
+            vCfg.perfectMaxStacks,
+            this.player.verdictStacks + vCfg.perfectStacksBonus
+          );
+          this.player.invulnTimer = Math.max(
+            this.player.invulnTimer,
+            vCfg.perfectSafetySec
+          );
+          this.player.perfectBulletTimeTimer = vCfg.perfectHighlightSec;
+          this.player.perfectBulletTimeCooldown = vCfg.perfectCooldownSec;
+          this.bursts.push({
+            x: this.player.x,
+            y: this.player.y,
+            radius: vCfg.nearMissRingRadius,
+            color: '#fde047',
+            age: 0,
+            maxAge: 0.45,
+            kind: 'ring'
+          });
+          this.addShake(6);
+          this.pushAudio({ type: 'verdict_boom', intensity: 1.2 });
+          this.bus.emit('onPerfectBulletTime', {
+            x: this.player.x,
+            y: this.player.y,
+            stacksAdded: vCfg.perfectStacksBonus,
+            closestThreatDist: threatDist
+          });
+        }
+      }
     } else if (!wantsBt && this.bulletTimeWasActive) {
       this.pushAudio({ type: 'bt_exit' });
       // Verdict archetype: exiting bullet time with >= 2 stacks triggers automatic "拔刀斩"!
@@ -1352,6 +1521,14 @@ export class GameEngine {
       }
     }
     this.bulletTimeWasActive = wantsBt;
+
+    if (wantsBt && this.player.archetype === 'swarm') {
+      this.player.swarmFocusActive = true;
+      this.player.swarmFocusX = this.input.aimX;
+      this.player.swarmFocusY = this.input.aimY;
+    } else {
+      this.player.swarmFocusActive = false;
+    }
 
     if (this.verdictSlashCooldown > 0) {
       this.verdictSlashCooldown = Math.max(0, this.verdictSlashCooldown - dt);
@@ -1367,6 +1544,11 @@ export class GameEngine {
     if (wantsBt) {
       this.timeScale = 0.2;
       this.player.bulletTime = Math.max(0, this.player.bulletTime - 28 * st.btDrainMul * dt);
+      this.btHeartbeatTimer -= dt;
+      if (this.btHeartbeatTimer <= 0) {
+        this.btHeartbeatTimer = 0.55;
+        this.pushAudio({ type: 'bt_heartbeat' });
+      }
       if (this.player.playMode === 'CHARGE_VERDICT') {
         // Slowly accumulate charge in bullet time
         if (this.rng.next() < dt * 1.8) {
@@ -1375,6 +1557,7 @@ export class GameEngine {
       }
     } else {
       this.timeScale = 1.0;
+      this.btHeartbeatTimer = 0;
       this.player.bulletTime = Math.min(
         this.getMaxBulletTime(),
         this.player.bulletTime + 11 * st.btGainMul * dt
@@ -1418,6 +1601,7 @@ export class GameEngine {
     this.updatePlayerMovement(playerDt, st.moveSpeedMul);
     this.updatePlayerCombat(dt, st);
     this.updateHazards(worldDt);
+    this.updateDangerZones(worldDt);
     this.updateSummons(worldDt, st);
     this.updateEnemies(worldDt, dt);
     this.updateProjectiles(worldDt);
@@ -1495,7 +1679,8 @@ export class GameEngine {
     const next = clampToArena(
       this.player.x + this.player.vx * dt,
       this.player.y + this.player.vy * dt,
-      this.player.radius
+      this.player.radius,
+      this.clampScratch
     );
     this.player.x = next.x;
     this.player.y = next.y;
@@ -1568,7 +1753,8 @@ export class GameEngine {
           const moved = clampToArena(
             this.player.x + h.dirX * 145 * dt,
             this.player.y + h.dirY * 145 * dt,
-            this.player.radius
+            this.player.radius,
+            this.clampScratch
           );
           this.player.x = moved.x;
           this.player.y = moved.y;
@@ -1639,50 +1825,172 @@ export class GameEngine {
     }
   }
 
+  private triggerCascadeTierReward(
+    reward: 'chain_arc' | 'free_draw' | 'hand_upgrade'
+  ): void {
+    const cfg = ARCHETYPE_MECHANICS_CONFIG.cascade;
+    if (reward === 'chain_arc') {
+      if (this.enemies.length > 0) {
+        this.resolveDirectStrike(
+          {
+            kind: 'chain_lightning',
+            damageMul: cfg.chainArcDamageMul,
+            radius: cfg.chainArcRadius,
+            targets: cfg.chainArcTargets
+          },
+          1
+        );
+      }
+      this.bursts.push({
+        x: this.player.x,
+        y: this.player.y,
+        radius: 68,
+        color: '#34d399',
+        age: 0,
+        maxAge: 0.3,
+        kind: 'ring'
+      });
+    } else if (reward === 'free_draw') {
+      this.drawAndTriggerAutoCards(cfg.freeDrawCount);
+      this.bursts.push({
+        x: this.player.x,
+        y: this.player.y,
+        radius: 82,
+        color: '#38bdf8',
+        age: 0,
+        maxAge: 0.34,
+        kind: 'ring'
+      });
+    } else if (reward === 'hand_upgrade') {
+      let upgraded = 0;
+      for (const c of this.deck.hand) {
+        if (getCardDef(c.defId).lifecycle === 'EPHEMERAL' && !c.isInterference) {
+          c.upgradeLevel += 1;
+          upgraded += 1;
+          if (upgraded >= cfg.handUpgradeCount) break;
+        }
+      }
+      if (upgraded === 0) {
+        upgradeRandomCards(this.deck, 1, this.rng);
+      }
+      this.bursts.push({
+        x: this.player.x,
+        y: this.player.y,
+        radius: 105,
+        color: '#fde047',
+        age: 0,
+        maxAge: 0.42,
+        kind: 'ring'
+      });
+      this.pushAudio({ type: 'card_gen', combo: this.player.comboCount });
+    }
+  }
+
+  private detonateKamikaze(
+    summon: SummonEntity,
+    st: ReturnType<GameEngine['getStats']>,
+    chainDepth: number,
+    triggeredIds: Set<string>
+  ): void {
+    if (triggeredIds.has(summon.id)) return;
+    triggeredIds.add(summon.id);
+    summon.hp = 0;
+
+    const cfg = ARCHETYPE_MECHANICS_CONFIG.swarm;
+    const depthMul =
+      chainDepth > 0
+        ? Math.pow(cfg.kamikazeChainDamageMul, Math.min(cfg.kamikazeMaxChainDepth, chainDepth))
+        : 1;
+    const dmg = safeMul(
+      safeMul(this.player.baseDamage * summon.damageMul, st.damageMul),
+      depthMul
+    );
+
+    for (const e of [...this.enemies]) {
+      if (Math.hypot(e.x - summon.x, e.y - summon.y) <= cfg.kamikazeBlastRadius) {
+        this.applyDamageToEnemy(e, dmg, true, 0, 0);
+      }
+    }
+
+    this.bursts.push({
+      x: summon.x,
+      y: summon.y,
+      radius: cfg.kamikazeBlastRadius,
+      color: chainDepth > 0 ? '#fde047' : '#f59e0b',
+      age: 0,
+      maxAge: 0.28,
+      kind: 'ring'
+    });
+    this.spawnExplosionParticles(summon.x, summon.y, 12, '#f59e0b');
+    this.bus.emit('onSummonChainDetonate', {
+      x: summon.x,
+      y: summon.y,
+      chainDepth,
+      radius: cfg.kamikazeBlastRadius,
+      damage: dmg
+    });
+    this.bus.emit('onAttack', {
+      damage: dmg,
+      projectileCount: 1,
+      source: 'summon'
+    });
+
+    if (chainDepth < cfg.kamikazeMaxChainDepth) {
+      const neighbors = findChainKamikazeTargets(
+        this.summons,
+        summon.x,
+        summon.y,
+        triggeredIds
+      );
+      for (const next of neighbors) {
+        this.detonateKamikaze(next, st, chainDepth + 1, triggeredIds);
+      }
+    }
+  }
+
   private updateSummons(
     dt: number,
     st: ReturnType<GameEngine['getStats']>
   ): void {
-    for (let i = this.summons.length - 1; i >= 0; i--) {
+    const focusActive =
+      this.player.archetype === 'swarm' && this.player.swarmFocusActive;
+    const focusX = this.player.swarmFocusX;
+    const focusY = this.player.swarmFocusY;
+    const triggeredKamikazes = new Set<string>();
+
+    for (let i = 0; i < this.summons.length; i++) {
       const s = this.summons[i];
       s.ttl -= dt;
-      if (s.ttl <= 0 || s.hp <= 0) {
-        this.summons.splice(i, 1);
-        continue;
-      }
+      if (s.ttl <= 0 || s.hp <= 0) continue;
 
-      const target = this.findNearestEnemy(s.x, s.y);
+      const target = selectSwarmTarget(
+        this.enemies,
+        s.x,
+        s.y,
+        focusActive,
+        focusX,
+        focusY
+      );
 
       if (s.summonType === 'drone') {
         s.orbitAngle += dt * 2.4;
-        s.x = this.player.x + Math.cos(s.orbitAngle) * 62;
-        s.y = this.player.y + Math.sin(s.orbitAngle) * 62;
+        const pos = computeDronePosition(
+          this.player.x,
+          this.player.y,
+          focusActive,
+          focusX,
+          focusY,
+          s.orbitAngle,
+          s.radius
+        );
+        s.x = pos.x;
+        s.y = pos.y;
       } else if (s.summonType === 'kamikaze' && target) {
         const angle = Math.atan2(target.y - s.y, target.x - s.x);
         s.x += Math.cos(angle) * 330 * dt;
         s.y += Math.sin(angle) * 330 * dt;
         if (Math.hypot(target.x - s.x, target.y - s.y) <= target.radius + s.radius + 6) {
-          const dmg = safeMul(this.player.baseDamage * s.damageMul, st.damageMul);
-          for (const e of [...this.enemies]) {
-            if (Math.hypot(e.x - s.x, e.y - s.y) <= 95) {
-              this.applyDamageToEnemy(e, dmg, true, 0, 0);
-            }
-          }
-          this.bursts.push({
-            x: s.x,
-            y: s.y,
-            radius: 95,
-            color: '#f59e0b',
-            age: 0,
-            maxAge: 0.25,
-            kind: 'ring'
-          });
-          this.bus.emit('onAttack', {
-            damage: dmg,
-            projectileCount: 1,
-            source: 'summon'
-          });
-          this.summons.splice(i, 1);
+          this.detonateKamikaze(s, st, 0, triggeredKamikazes);
           continue;
         }
       }
@@ -1714,6 +2022,45 @@ export class GameEngine {
           );
         }
       }
+    }
+
+    // Remove expired or detonated summons safely after loop
+    for (let i = this.summons.length - 1; i >= 0; i--) {
+      if (this.summons[i].ttl <= 0 || this.summons[i].hp <= 0) {
+        this.summons.splice(i, 1);
+      }
+    }
+
+    // Swarm turret-drone synergy laser links
+    computeTurretDroneLinks(this.summons, this.swarmLinks);
+    if (this.swarmLinks.length > 0 && this.enemies.length > 0) {
+      const cfg = ARCHETYPE_MECHANICS_CONFIG.swarm;
+      this.swarmLinkTickTimer += dt;
+      if (this.swarmLinkTickTimer >= cfg.laserLinkTickInterval) {
+        this.swarmLinkTickTimer -= cfg.laserLinkTickInterval;
+        const linkDmg = safeMul(
+          this.player.baseDamage * cfg.laserLinkDamageMul,
+          st.damageMul
+        );
+        for (let li = 0; li < this.swarmLinks.length; li++) {
+          const link = this.swarmLinks[li];
+          for (const e of [...this.enemies]) {
+            const dist = pointToSegmentDistance(
+              e.x,
+              e.y,
+              link.x1,
+              link.y1,
+              link.x2,
+              link.y2
+            );
+            if (dist <= e.radius + cfg.laserLinkWidth * 0.5) {
+              this.applyDamageToEnemy(e, linkDmg, false, 0, 0);
+            }
+          }
+        }
+      }
+    } else {
+      this.swarmLinkTickTimer = 0;
     }
   }
 
@@ -1769,11 +2116,7 @@ export class GameEngine {
         const targetPhase = hpRatio < 0.35 ? 3 : hpRatio < 0.7 ? 2 : 1;
         if (targetPhase > e.phase) {
           e.phase = targetPhase;
-          this.pushAudio({ type: 'boss_warn' });
-          this.addShake(8);
-          if (e.pattern === 'boss_fate') {
-            this.showBanner(`既定命运 · 阶段 ${e.phase}：律法改写！`, 1.8);
-          }
+          this.triggerBossPhaseTransition(e, toPlayerAngle);
         }
         if (e.pattern === 'boss_arbiter') {
           e.shieldAngle = toPlayerAngle;
@@ -1798,7 +2141,8 @@ export class GameEngine {
       const nextPos = clampToArena(
         e.x + Math.cos(moveAngle) * e.speed * berserkMul * e.slowMul * eDt,
         e.y + Math.sin(moveAngle) * e.speed * berserkMul * e.slowMul * eDt,
-        e.radius
+        e.radius,
+        this.clampScratch
       );
       e.x = nextPos.x;
       e.y = nextPos.y;
@@ -1928,11 +2272,48 @@ export class GameEngine {
         for (let k = -1; k <= 1; k++) {
           shoot(angle + k * 0.2, spd * 1.15, 7);
         }
+        if (e.phase >= 2 && this.dangerZones.activeItems.length < 4 && Math.floor(e.phaseTimer) % 2 === 0) {
+          this.dangerZones.spawn({
+            shape: 'line',
+            x: e.x,
+            y: e.y,
+            angle,
+            length: 480,
+            width: 30,
+            radius: 0,
+            arcAngle: 0,
+            warnDuration: 0.72,
+            activeDuration: 0.14,
+            damage: Math.max(8, Math.round(e.projectileDamage * 1.1)),
+            color: '#fb923c'
+          });
+        }
         break;
       }
       case 'boss_architect': {
         for (let i = 0; i < 6 + e.phase * 2; i++) {
           shoot((Math.PI * 2 * i) / (6 + e.phase * 2) + e.phaseTimer * 1.2, spd, 7);
+        }
+        if (e.phase >= 2 && this.dangerZones.activeItems.length < 4 && Math.floor(e.phaseTimer) % 2 === 0) {
+          const target = clampToArena(
+            this.player.x + Math.cos(angle + 0.4) * 55,
+            this.player.y + Math.sin(angle + 0.4) * 55,
+            72
+          );
+          this.dangerZones.spawn({
+            shape: 'circle',
+            x: target.x,
+            y: target.y,
+            angle: 0,
+            length: 0,
+            width: 0,
+            radius: 74,
+            arcAngle: 0,
+            warnDuration: 0.75,
+            activeDuration: 0.14,
+            damage: Math.max(8, Math.round(e.projectileDamage * 1.1)),
+            color: '#fb923c'
+          });
         }
         if (this.enemies.length < 6) {
           this.enemies.push(
@@ -1957,6 +2338,22 @@ export class GameEngine {
           const offset = (i - (count - 1) / 2) * 0.18;
           shoot(angle + offset, spd * 1.1, 7);
         }
+        if (e.phase >= 2 && this.dangerZones.activeItems.length < 4 && Math.floor(e.phaseTimer) % 2 === 0) {
+          this.dangerZones.spawn({
+            shape: 'cone',
+            x: e.x,
+            y: e.y,
+            angle,
+            length: 250,
+            width: 0,
+            radius: 250,
+            arcAngle: 0.36,
+            warnDuration: 0.7,
+            activeDuration: 0.14,
+            damage: Math.max(8, Math.round(e.projectileDamage * 1.1)),
+            color: '#f43f5e'
+          });
+        }
         break;
       }
       case 'boss_fate': {
@@ -1967,9 +2364,289 @@ export class GameEngine {
         for (let k = -2; k <= 2; k++) {
           shoot(angle + k * 0.16, spd * 1.25, 8);
         }
+        if (e.phase >= 2 && this.dangerZones.activeItems.length < 5 && Math.floor(e.phaseTimer) % 2 === 0) {
+          this.dangerZones.spawn({
+            shape: 'line',
+            x: e.x,
+            y: e.y,
+            angle,
+            length: 520,
+            width: 34,
+            radius: 0,
+            arcAngle: 0,
+            warnDuration: 0.68,
+            activeDuration: 0.14,
+            damage: Math.max(9, Math.round(e.projectileDamage * 1.15)),
+            color: '#f43f5e'
+          });
+        }
         break;
       }
     }
+  }
+
+  private triggerBossPhaseTransition(e: EnemyEntity, toPlayerAngle: number): void {
+    // 1. Clear nearby enemy projectiles around the boss with a radial shockwave
+    const clearRadius = 180;
+    for (let pi = this.projectiles.activeItems.length - 1; pi >= 0; pi--) {
+      const p = this.projectiles.activeItems[pi];
+      if (!p.active || p.friendly) continue;
+      if (Math.hypot(p.x - e.x, p.y - e.y) <= clearRadius) {
+        this.projectiles.release(p);
+      }
+    }
+
+    // 2. Shockwave visual burst, shake, and layered boss_phase audio
+    this.bursts.push({
+      x: e.x,
+      y: e.y,
+      radius: 260 + e.phase * 35,
+      color: e.phase >= 3 ? '#f43f5e' : '#fb923c',
+      age: 0,
+      maxAge: 0.52,
+      kind: 'ring'
+    });
+    this.spawnExplosionParticles(e.x, e.y, 20, e.phase >= 3 ? '#f43f5e' : '#fb923c');
+    this.pushAudio({ type: 'boss_phase', phase: e.phase, intensity: e.phase });
+    this.addShake(10);
+
+    // 3. Boss-specific phase banner and choreographed ground danger zones
+    const zoneDmg = Math.max(10, Math.round(e.projectileDamage * 1.35));
+    if (e.pattern === 'boss_arbiter') {
+      this.showBanner(`秩序仲裁者 · 阶段 ${e.phase}：律令清场冲击！`, 2.0);
+      const lineOffsets = e.phase >= 3 ? [-0.26, 0, 0.26] : [-0.18, 0.18];
+      for (const off of lineOffsets) {
+        this.dangerZones.spawn({
+          shape: 'line',
+          x: e.x,
+          y: e.y,
+          angle: toPlayerAngle + off,
+          length: 520,
+          width: 34,
+          radius: 0,
+          arcAngle: 0,
+          warnDuration: 0.64,
+          activeDuration: 0.14,
+          damage: zoneDmg,
+          color: '#fb923c'
+        });
+      }
+      this.dangerZones.spawn({
+        shape: 'cone',
+        x: e.x,
+        y: e.y,
+        angle: toPlayerAngle,
+        length: 240,
+        width: 0,
+        radius: 240,
+        arcAngle: 0.44,
+        warnDuration: 0.68,
+        activeDuration: 0.14,
+        damage: zoneDmg,
+        color: '#f43f5e'
+      });
+    } else if (e.pattern === 'boss_architect') {
+      this.showBanner(`发条构筑师 · 阶段 ${e.phase}：机械矩阵重构！`, 2.0);
+      const count = e.phase >= 3 ? 3 : 2;
+      for (let i = 0; i < count; i++) {
+        const a = toPlayerAngle + (i - (count - 1) / 2) * 0.85;
+        const pos = clampToArena(
+          this.player.x + Math.cos(a) * 85,
+          this.player.y + Math.sin(a) * 85,
+          86
+        );
+        this.dangerZones.spawn({
+          shape: 'circle',
+          x: pos.x,
+          y: pos.y,
+          angle: 0,
+          length: 0,
+          width: 0,
+          radius: 86,
+          arcAngle: 0,
+          warnDuration: 0.66,
+          activeDuration: 0.14,
+          damage: zoneDmg,
+          color: '#fb923c'
+        });
+      }
+      this.dangerZones.spawn({
+        shape: 'line',
+        x: e.x,
+        y: e.y,
+        angle: toPlayerAngle,
+        length: 480,
+        width: 32,
+        radius: 0,
+        arcAngle: 0,
+        warnDuration: 0.62,
+        activeDuration: 0.14,
+        damage: zoneDmg,
+        color: '#f43f5e'
+      });
+    } else if (e.pattern === 'boss_paradox') {
+      this.showBanner(`双生悖论 · 阶段 ${e.phase}：虚空镜像交错！`, 2.0);
+      const crossOffsets = e.phase >= 3 ? [-0.45, 0, 0.45] : [-0.35, 0.35];
+      for (const off of crossOffsets) {
+        this.dangerZones.spawn({
+          shape: 'line',
+          x: e.x,
+          y: e.y,
+          angle: toPlayerAngle + off,
+          length: 520,
+          width: 32,
+          radius: 0,
+          arcAngle: 0,
+          warnDuration: 0.64,
+          activeDuration: 0.14,
+          damage: zoneDmg,
+          color: '#f43f5e'
+        });
+      }
+      this.dangerZones.spawn({
+        shape: 'cone',
+        x: e.x,
+        y: e.y,
+        angle: toPlayerAngle,
+        length: 265,
+        width: 0,
+        radius: 265,
+        arcAngle: 0.4,
+        warnDuration: 0.68,
+        activeDuration: 0.14,
+        damage: zoneDmg,
+        color: '#fb923c'
+      });
+    } else {
+      this.showBanner(`既定命运 · 阶段 ${e.phase}：终焉律法改写！`, 2.1);
+      const cPos = clampToArena(this.player.x, this.player.y, 92);
+      this.dangerZones.spawn({
+        shape: 'circle',
+        x: cPos.x,
+        y: cPos.y,
+        angle: 0,
+        length: 0,
+        width: 0,
+        radius: 92,
+        arcAngle: 0,
+        warnDuration: 0.66,
+        activeDuration: 0.14,
+        damage: zoneDmg,
+        color: '#f43f5e'
+      });
+      const beams = e.phase >= 3 ? 4 : 2;
+      for (let i = 0; i < beams; i++) {
+        this.dangerZones.spawn({
+          shape: 'line',
+          x: e.x,
+          y: e.y,
+          angle: toPlayerAngle + (Math.PI * i) / beams,
+          length: 540,
+          width: 34,
+          radius: 0,
+          arcAngle: 0,
+          warnDuration: 0.62,
+          activeDuration: 0.14,
+          damage: zoneDmg,
+          color: '#fb923c'
+        });
+      }
+      this.dangerZones.spawn({
+        shape: 'cone',
+        x: e.x,
+        y: e.y,
+        angle: toPlayerAngle,
+        length: 275,
+        width: 0,
+        radius: 275,
+        arcAngle: 0.46,
+        warnDuration: 0.7,
+        activeDuration: 0.14,
+        damage: zoneDmg,
+        color: '#f43f5e'
+      });
+    }
+  }
+
+  private updateDangerZones(dt: number): void {
+    for (let i = this.dangerZones.activeItems.length - 1; i >= 0; i--) {
+      const z = this.dangerZones.activeItems[i];
+      if (!z || !z.active) continue;
+      z.age += dt;
+
+      if (!z.triggered && z.age >= z.warnDuration) {
+        z.triggered = true;
+        this.pushAudio({ type: 'danger_detonate' });
+        if (this.isPointInDangerZone(this.player.x, this.player.y, this.player.radius, z)) {
+          this.damagePlayer(z.damage);
+        }
+        if (z.shape === 'circle') {
+          this.bursts.push({
+            x: z.x,
+            y: z.y,
+            radius: z.radius,
+            color: z.color,
+            age: 0,
+            maxAge: 0.25,
+            kind: 'ring'
+          });
+          this.spawnExplosionParticles(z.x, z.y, 10, z.color);
+        } else if (z.shape === 'line') {
+          const mx = z.x + Math.cos(z.angle) * (z.length * 0.5);
+          const my = z.y + Math.sin(z.angle) * (z.length * 0.5);
+          this.spawnExplosionParticles(mx, my, 8, z.color);
+        } else if (z.shape === 'cone') {
+          const mx = z.x + Math.cos(z.angle) * (z.radius * 0.65);
+          const my = z.y + Math.sin(z.angle) * (z.radius * 0.65);
+          this.spawnExplosionParticles(mx, my, 10, z.color);
+        }
+      }
+
+      if (z.age >= z.warnDuration + z.activeDuration) {
+        this.dangerZones.release(z);
+      }
+    }
+  }
+
+  private isPointInDangerZone(
+    px: number,
+    py: number,
+    pr: number,
+    z: {
+      shape: 'line' | 'circle' | 'cone';
+      x: number;
+      y: number;
+      angle: number;
+      length: number;
+      width: number;
+      radius: number;
+      arcAngle: number;
+    }
+  ): boolean {
+    if (z.shape === 'circle') {
+      return Math.hypot(px - z.x, py - z.y) <= z.radius + pr * 0.6;
+    }
+    if (z.shape === 'line') {
+      const cos = Math.cos(z.angle);
+      const sin = Math.sin(z.angle);
+      const dx = px - z.x;
+      const dy = py - z.y;
+      const proj = dx * cos + dy * sin;
+      if (proj < -pr || proj > z.length + pr) return false;
+      const perp = Math.abs(-dx * sin + dy * cos);
+      return perp <= z.width * 0.5 + pr * 0.6;
+    }
+    // cone
+    const dx = px - z.x;
+    const dy = py - z.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist > z.radius + pr * 0.5) return false;
+    if (dist <= pr) return true;
+    const pointAngle = Math.atan2(dy, dx);
+    const diff = Math.abs(
+      Math.atan2(Math.sin(pointAngle - z.angle), Math.cos(pointAngle - z.angle))
+    );
+    return diff <= z.arcAngle;
   }
 
   private updateProjectiles(dt: number): void {
@@ -2033,7 +2710,26 @@ export class GameEngine {
           continue;
         }
       }
-      if (bounced) p.hitIds.clear();
+      if (bounced) {
+        p.hitIds.clear();
+        if (p.friendly) {
+          if (this.player.archetype === 'barrage') {
+            applyBarrageResonance(
+              p,
+              this.player.archetype,
+              this.getStats().critMul,
+              () => this.rng.next()
+            );
+          }
+          this.bus.emit('onProjectileBounce', {
+            projectileId: p.id,
+            x: p.x,
+            y: p.y,
+            resonanceCount: p.resonanceCount,
+            radius: p.radius
+          });
+        }
+      }
 
       // Hazard interactions (cover, barrels, portals)
       let consumedByHazard = false;
@@ -2161,9 +2857,14 @@ export class GameEngine {
     const baseAngle = Math.atan2(p.vy, p.vx);
     const speed = Math.hypot(p.vx, p.vy) || 560;
     const n = Math.min(5, count);
+    const st = this.getStats();
+    const targetResonance = computeSplitChildResonance(
+      p.resonanceCount,
+      this.player.archetype
+    );
     for (let i = 0; i < n; i++) {
       const a = baseAngle + ((i - (n - 1) / 2) * 0.55);
-      this.projectiles.spawn({
+      const child = this.projectiles.spawn({
         friendly: true,
         x: p.x,
         y: p.y,
@@ -2178,9 +2879,25 @@ export class GameEngine {
         homing: p.homing,
         age: 0,
         maxAge: 1.1,
+        resonanceCount: p.resonanceCount,
         spriteId: 'proj_shard'
       });
+      if (this.player.archetype === 'barrage') {
+        applyBarrageResonance(
+          child,
+          this.player.archetype,
+          st.critMul,
+          () => this.rng.next()
+        );
+      }
     }
+    this.bus.emit('onProjectileSplit', {
+      projectileId: p.id,
+      x: p.x,
+      y: p.y,
+      childCount: n,
+      resonanceCount: targetResonance
+    });
   }
 
   private applyDamageToEnemy(
@@ -2206,7 +2923,12 @@ export class GameEngine {
 
     // Knockback
     const kb = e.role === 'boss' ? 2.5 : 11;
-    const pushed = clampToArena(e.x + knockX * kb, e.y + knockY * kb, e.radius);
+    const pushed = clampToArena(
+      e.x + knockX * kb,
+      e.y + knockY * kb,
+      e.radius,
+      this.clampScratch
+    );
     e.x = pushed.x;
     e.y = pushed.y;
 
@@ -2348,6 +3070,7 @@ export class GameEngine {
 
   private onCurrentRoomCleared(): void {
     this.currentRoom.cleared = true;
+    this.dangerZones.reset();
     this.stats.roomsCleared += 1;
     this.pushAudio({ type: 'room_clear' });
     this.bus.emit('onRoomClear', {
@@ -2826,6 +3549,15 @@ export class GameEngine {
   }
 
   public getSnapshot(): EngineSnapshot {
+    const st = this.getStats();
+    const verdictPreview = estimateVerdictSlashDamage(
+      this.player.baseDamage,
+      this.player.verdictStacks,
+      this.player.verdictMult,
+      st.verdictMultBonus,
+      st.damageMul,
+      st.critMul
+    );
     return {
       phase: this.phase,
       mode: this.mode,
@@ -2860,6 +3592,13 @@ export class GameEngine {
         (c) => getCardDef(c.defId).lifecycle === 'SPECIAL'
       ).length,
       verdictStacks: this.player.verdictStacks,
+      cascadeStreak: this.player.cascadeStreak,
+      cascadeTier: this.player.cascadeTier,
+      swarmFocusActive: this.player.swarmFocusActive,
+      swarmLinkCount: this.swarmLinks.length,
+      perfectBulletTimeActive: this.player.perfectBulletTimeTimer > 0,
+      maxProjectileResonance: this.projectiles.getMaxResonance(),
+      verdictExecutePreview: Math.round(verdictPreview),
       relicCount: this.player.relics.reduce((sum, r) => sum + r.stacks, 0),
       rewardCount: this.rewards.length,
       stats: { ...this.stats }

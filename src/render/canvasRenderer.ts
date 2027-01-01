@@ -1,12 +1,26 @@
 import type { GameEngine } from '../core/engine.ts';
+import {
+  ARCHETYPE_MECHANICS_CONFIG,
+  computeBossExecuteRatio,
+  estimateVerdictSlashDamage
+} from '../core/archetypeMechanics.ts';
 import { formatBigNumber } from '../core/bignum.ts';
 import { ARENA_H, ARENA_W, WALL_PAD } from '../core/levelGen.ts';
 import { ARCHETYPES } from '../data/index.ts';
-import { RenderRegistry } from './renderRegistry.ts';
+import { RenderRegistry, type DrawParams } from './renderRegistry.ts';
 
 export class CanvasRenderer {
   public readonly registry: RenderRegistry;
   public reducedMotion = false;
+  private readonly projDrawParams: DrawParams = {
+    x: 0,
+    y: 0,
+    radius: 5,
+    angle: 0,
+    time: 0,
+    condensedCount: 1,
+    resonanceCount: 0
+  };
 
   constructor(registry = new RenderRegistry()) {
     this.registry = registry;
@@ -29,8 +43,10 @@ export class CanvasRenderer {
     }
 
     this.drawArenaGrid(ctx, engine);
+    this.drawBossArenaSigil(ctx, engine, t);
     this.drawDoors(ctx, engine);
     this.drawHazards(ctx, engine, t);
+    this.drawDangerZones(ctx, engine, t);
     this.drawBursts(ctx, engine);
     this.drawAfterimages(ctx, engine);
     this.drawSummons(ctx, engine, t);
@@ -87,6 +103,146 @@ export class CanvasRenderer {
       ARENA_W - WALL_PAD * 2,
       ARENA_H - WALL_PAD * 2
     );
+  }
+
+  private drawBossArenaSigil(
+    ctx: CanvasRenderingContext2D,
+    engine: GameEngine,
+    t: number
+  ): void {
+    const boss = engine.enemies.find((e) => e.role === 'boss');
+    if (!boss) return;
+
+    if (boss.pattern === 'boss_fate') {
+      const cx = ARENA_W * 0.5;
+      const cy = ARENA_H * 0.5;
+      const rot = this.reducedMotion ? 0 : t * (0.25 + boss.phase * 0.14);
+      const r = 180 + boss.phase * 22;
+      const sides = boss.phase >= 3 ? 8 : boss.phase === 2 ? 6 : 4;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(rot);
+      ctx.strokeStyle = boss.phase >= 3 ? 'rgba(244,63,94,0.26)' : 'rgba(251,146,60,0.22)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      for (let i = 0; i < sides; i++) {
+        const a = (Math.PI * 2 * i) / sides;
+        const px = Math.cos(a) * r;
+        const py = Math.sin(a) * r;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.stroke();
+      ctx.restore();
+    } else if (boss.pattern === 'boss_paradox') {
+      // Twin-core holographic echo & cross-link line
+      const orbitA = this.reducedMotion ? 0 : t * (1.2 + boss.phase * 0.35);
+      const offset = 52;
+      const ex = boss.x + Math.cos(orbitA) * offset;
+      const ey = boss.y + Math.sin(orbitA) * offset;
+      ctx.save();
+      ctx.strokeStyle = boss.invulnSec > 0 ? 'rgba(244,63,94,0.65)' : 'rgba(192,132,252,0.45)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 4]);
+      ctx.beginPath();
+      ctx.moveTo(boss.x, boss.y);
+      ctx.lineTo(ex, ey);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = 'rgba(192,132,252,0.18)';
+      ctx.beginPath();
+      ctx.arc(ex, ey, 14, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  private drawDangerZones(
+    ctx: CanvasRenderingContext2D,
+    engine: GameEngine,
+    t: number
+  ): void {
+    const zones = engine.dangerZones.activeItems;
+    if (zones.length === 0) return;
+
+    for (let i = 0; i < zones.length; i++) {
+      const z = zones[i];
+      if (!z.active) continue;
+      const warnDur = Math.max(0.05, z.warnDuration);
+      const progress = Math.min(1, z.age / warnDur);
+      const detonating = z.triggered;
+      const pulse = this.reducedMotion ? 0.85 : 0.72 + Math.sin(t * 28) * 0.22;
+      const strokeCol = detonating || progress > 0.78 ? '#f43f5e' : '#fb923c';
+      const fillAlpha = detonating ? 0.52 : 0.12 + progress * 0.24;
+
+      ctx.save();
+      ctx.strokeStyle = strokeCol;
+      ctx.fillStyle = detonating
+        ? `rgba(244,63,94,${fillAlpha})`
+        : progress > 0.78
+          ? `rgba(244,63,94,${fillAlpha})`
+          : `rgba(251,146,60,${fillAlpha})`;
+      ctx.lineWidth = detonating ? 3 : 2;
+      if (!this.reducedMotion && detonating) {
+        ctx.shadowColor = '#f43f5e';
+        ctx.shadowBlur = 14;
+      }
+
+      if (z.shape === 'circle') {
+        ctx.globalAlpha = pulse;
+        ctx.setLineDash(detonating ? [] : [8, 5]);
+        ctx.beginPath();
+        ctx.arc(z.x, z.y, z.radius, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.globalAlpha = 1;
+        ctx.beginPath();
+        ctx.arc(z.x, z.y, z.radius * (detonating ? 1 : progress), 0, Math.PI * 2);
+        ctx.fill();
+      } else if (z.shape === 'line') {
+        ctx.translate(z.x, z.y);
+        ctx.rotate(z.angle);
+        const halfW = z.width * 0.5;
+        ctx.globalAlpha = pulse;
+        ctx.setLineDash(detonating ? [] : [10, 6]);
+        ctx.strokeRect(0, -halfW, z.length, z.width);
+        ctx.setLineDash([]);
+
+        ctx.globalAlpha = 1;
+        const fillHalfW = halfW * (detonating ? 1 : Math.max(0.12, progress));
+        ctx.fillRect(0, -fillHalfW, z.length, fillHalfW * 2);
+
+        if (detonating) {
+          ctx.fillStyle = '#fff7ed';
+          ctx.fillRect(0, -3, z.length, 6);
+        }
+      } else if (z.shape === 'cone') {
+        const startA = z.angle - z.arcAngle;
+        const endA = z.angle + z.arcAngle;
+        ctx.globalAlpha = pulse;
+        ctx.setLineDash(detonating ? [] : [8, 5]);
+        ctx.beginPath();
+        ctx.moveTo(z.x, z.y);
+        ctx.arc(z.x, z.y, z.radius, startA, endA);
+        ctx.closePath();
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.globalAlpha = 1;
+        ctx.beginPath();
+        ctx.moveTo(z.x, z.y);
+        ctx.arc(z.x, z.y, z.radius * (detonating ? 1 : progress), startA, endA);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+    }
   }
 
   private drawDoors(ctx: CanvasRenderingContext2D, engine: GameEngine): void {
@@ -185,6 +341,37 @@ export class CanvasRenderer {
     engine: GameEngine,
     t: number
   ): void {
+    // Swarm turret-drone synergy laser links
+    if (engine.swarmLinks.length > 0) {
+      ctx.save();
+      for (const link of engine.swarmLinks) {
+        ctx.strokeStyle = 'rgba(251,191,36,0.45)';
+        ctx.lineWidth = 7;
+        ctx.beginPath();
+        ctx.moveTo(link.x1, link.y1);
+        ctx.lineTo(link.x2, link.y2);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#67e8f9';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(link.x1, link.y1);
+        ctx.lineTo(link.x2, link.y2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // Swarm tactical focus marker during bullet time
+    if (engine.player.archetype === 'swarm' && engine.player.swarmFocusActive) {
+      this.registry.draw(ctx, 'swarm_focus_marker', {
+        x: engine.player.swarmFocusX,
+        y: engine.player.swarmFocusY,
+        radius: 26,
+        time: t
+      });
+    }
+
     for (const s of engine.summons) {
       this.registry.draw(ctx, s.spriteId, {
         x: s.x,
@@ -201,23 +388,9 @@ export class CanvasRenderer {
     t: number
   ): void {
     for (const e of engine.enemies) {
-      // Danger telegraph (bright orange pulse)
+      // Pattern-specific danger telegraph locked to bright orange (#fb923c) & crimson (#f43f5e)
       if (e.telegraphSec > 0) {
-        ctx.save();
-        ctx.strokeStyle = '#fb923c';
-        ctx.lineWidth = 2;
-        ctx.globalAlpha = 0.75;
-        ctx.beginPath();
-        ctx.arc(e.x, e.y, e.radius + 8 + (0.35 - e.telegraphSec) * 18, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.moveTo(e.x, e.y);
-        ctx.lineTo(
-          e.x + Math.cos(e.telegraphAngle) * (e.radius + 36),
-          e.y + Math.sin(e.telegraphAngle) * (e.radius + 36)
-        );
-        ctx.stroke();
-        ctx.restore();
+        this.drawEnemyTelegraph(ctx, e);
       }
 
       this.registry.draw(ctx, e.spriteId, {
@@ -260,6 +433,114 @@ export class CanvasRenderer {
     }
   }
 
+  private drawEnemyTelegraph(
+    ctx: CanvasRenderingContext2D,
+    e: GameEngine['enemies'][number]
+  ): void {
+    const progress = Math.max(0, Math.min(1, 1 - e.telegraphSec / 0.35));
+    const urgent = progress > 0.72;
+    const strokeCol = urgent ? '#f43f5e' : '#fb923c';
+    const a = e.telegraphAngle;
+
+    ctx.save();
+    ctx.strokeStyle = strokeCol;
+    ctx.fillStyle = urgent ? 'rgba(244,63,94,0.2)' : 'rgba(251,146,60,0.16)';
+    ctx.lineWidth = urgent ? 2.4 : 1.8;
+    ctx.globalAlpha = this.reducedMotion ? 0.85 : 0.65 + progress * 0.3;
+
+    if (e.pattern === 'sniper' || e.pattern === 'single') {
+      const len = e.pattern === 'sniper' ? 260 : 92;
+      ctx.setLineDash([7, 5]);
+      ctx.beginPath();
+      ctx.moveTo(e.x, e.y);
+      ctx.lineTo(e.x + Math.cos(a) * len, e.y + Math.sin(a) * len);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      if (e.pattern === 'sniper') {
+        const tx = e.x + Math.cos(a) * len;
+        const ty = e.y + Math.sin(a) * len;
+        ctx.beginPath();
+        ctx.moveTo(tx, ty - 7);
+        ctx.lineTo(tx + 7, ty);
+        ctx.lineTo(tx, ty + 7);
+        ctx.lineTo(tx - 7, ty);
+        ctx.closePath();
+        ctx.stroke();
+      }
+    } else if (e.pattern === 'fan3' || e.pattern === 'burst') {
+      const len = e.radius + 78;
+      ctx.beginPath();
+      ctx.moveTo(e.x, e.y);
+      ctx.arc(e.x, e.y, len * (0.45 + progress * 0.55), a - 0.28, a + 0.28);
+      ctx.closePath();
+      ctx.fill();
+      for (let k = -1; k <= 1; k++) {
+        const ra = a + k * 0.24;
+        ctx.beginPath();
+        ctx.moveTo(e.x, e.y);
+        ctx.lineTo(e.x + Math.cos(ra) * len, e.y + Math.sin(ra) * len);
+        ctx.stroke();
+      }
+    } else if (e.pattern === 'ring8' || e.pattern === 'bomber') {
+      const rOuter = e.radius + 14 + progress * 24;
+      ctx.beginPath();
+      ctx.arc(e.x, e.y, rOuter, 0, Math.PI * 2);
+      ctx.stroke();
+      for (let i = 0; i < 8; i++) {
+        const sa = (Math.PI * 2 * i) / 8 + e.phaseTimer * 0.5;
+        ctx.beginPath();
+        ctx.moveTo(e.x + Math.cos(sa) * (e.radius + 4), e.y + Math.sin(sa) * (e.radius + 4));
+        ctx.lineTo(e.x + Math.cos(sa) * (rOuter + 14), e.y + Math.sin(sa) * (rOuter + 14));
+        ctx.stroke();
+      }
+    } else if (e.pattern === 'laser_sweep') {
+      const len = 170;
+      ctx.beginPath();
+      ctx.moveTo(e.x, e.y);
+      ctx.arc(e.x, e.y, len, a - 0.3, a + 0.3);
+      ctx.closePath();
+      ctx.fill();
+      ctx.setLineDash([8, 4]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    } else if (e.pattern === 'summoner') {
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.arc(e.x, e.y, e.radius + 10 + progress * 14, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      for (const off of [-0.2, 0.2]) {
+        ctx.beginPath();
+        ctx.moveTo(e.x, e.y);
+        ctx.lineTo(e.x + Math.cos(a + off) * 70, e.y + Math.sin(a + off) * 70);
+        ctx.stroke();
+      }
+    } else {
+      // Boss telegraphs: distinct multi-ray + outer warning ring
+      const spokes = e.pattern === 'boss_fate' ? 10 : e.pattern === 'boss_architect' ? 8 : 6;
+      const rRing = e.radius + 14 + progress * 18;
+      ctx.beginPath();
+      ctx.arc(e.x, e.y, rRing, 0, Math.PI * 2);
+      ctx.stroke();
+      for (let i = 0; i < spokes; i++) {
+        const sa = (Math.PI * 2 * i) / spokes + e.phaseTimer * 0.8;
+        ctx.beginPath();
+        ctx.moveTo(e.x + Math.cos(sa) * (e.radius + 6), e.y + Math.sin(sa) * (e.radius + 6));
+        ctx.lineTo(e.x + Math.cos(sa) * (rRing + 20), e.y + Math.sin(sa) * (rRing + 20));
+        ctx.stroke();
+      }
+      ctx.setLineDash([8, 5]);
+      ctx.beginPath();
+      ctx.moveTo(e.x, e.y);
+      ctx.arc(e.x, e.y, e.radius + 115, a - 0.34, a + 0.34);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    ctx.restore();
+  }
+
   private drawPlayer(
     ctx: CanvasRenderingContext2D,
     engine: GameEngine,
@@ -276,6 +557,39 @@ export class CanvasRenderer {
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.arc(p.x, p.y, p.radius + 7, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Cascade ephemeral streak arc around player
+    if (p.archetype === 'cascade' && p.cascadeStreak > 0) {
+      ctx.save();
+      ctx.strokeStyle = p.cascadeStreak >= 6 ? '#fde047' : '#34d399';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(
+        p.x,
+        p.y,
+        p.radius + 11,
+        -Math.PI / 2,
+        -Math.PI / 2 +
+          Math.min(1, p.cascadeStreak / ARCHETYPE_MECHANICS_CONFIG.cascade.tier3Threshold) *
+            Math.PI *
+            2
+      );
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Verdict perfect bullet-time golden aura
+    if (p.archetype === 'verdict' && p.perfectBulletTimeTimer > 0) {
+      ctx.save();
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 2.4;
+      ctx.globalAlpha = Math.min(1, p.perfectBulletTimeTimer);
+      ctx.setLineDash([6, 4]);
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, ARCHETYPE_MECHANICS_CONFIG.verdict.nearMissRingRadius * 0.55, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     }
@@ -313,30 +627,85 @@ export class CanvasRenderer {
     engine: GameEngine,
     t: number
   ): void {
-    for (const p of engine.projectiles.activeItems) {
-      if (!p.active) continue;
-      this.registry.draw(ctx, p.spriteId, {
-        x: p.x,
-        y: p.y,
-        radius: p.radius,
-        angle: Math.atan2(p.vy, p.vx),
-        time: t,
-        condensedCount: p.condensedCount
-      });
+    const items = engine.projectiles.activeItems;
+    if (items.length === 0) return;
+
+    const drawTrails = !this.reducedMotion && engine.projectiles.activeCount <= 400;
+    if (drawTrails) {
+      ctx.save();
+      ctx.lineCap = 'round';
+      for (let i = 0; i < items.length; i++) {
+        const p = items[i];
+        if (!p.active || p.orbitRadius) continue;
+        const speed = Math.hypot(p.vx, p.vy);
+        if (speed < 40) continue;
+        const trailDt = Math.min(p.age, p.isLaser ? 0.05 : 0.032);
+        if (trailDt <= 0.002) continue;
+        const maxLen = p.isLaser ? 64 : 40;
+        const len = Math.min(maxLen, speed * trailDt);
+        const nx = p.vx / speed;
+        const ny = p.vy / speed;
+        const tx = p.x - nx * len;
+        const ty = p.y - ny * len;
+
+        if (!p.friendly) {
+          ctx.strokeStyle = 'rgba(255,42,109,0.42)';
+        } else if (p.condensedCount > 1) {
+          ctx.strokeStyle = 'rgba(253,224,71,0.58)';
+        } else if (p.spriteId === 'proj_verdict') {
+          ctx.strokeStyle = 'rgba(192,132,252,0.5)';
+        } else if (p.spriteId === 'proj_shard') {
+          ctx.strokeStyle = 'rgba(52,211,153,0.48)';
+        } else if (p.spriteId === 'proj_nova' || p.spriteId === 'proj_summon') {
+          ctx.strokeStyle = 'rgba(251,191,36,0.48)';
+        } else {
+          ctx.strokeStyle = 'rgba(56,189,248,0.48)';
+        }
+
+        ctx.lineWidth = Math.max(2, p.radius * (p.condensedCount > 1 ? 1.15 : 0.85));
+        ctx.beginPath();
+        ctx.moveTo(tx, ty);
+        ctx.lineTo(p.x, p.y);
+        ctx.stroke();
+      }
+      ctx.restore();
     }
+
+    const params = this.projDrawParams;
+    params.time = t;
+    ctx.save();
+    for (let i = 0; i < items.length; i++) {
+      const p = items[i];
+      if (!p.active) continue;
+      params.x = p.x;
+      params.y = p.y;
+      params.radius = p.radius;
+      params.angle = Math.atan2(p.vy, p.vx);
+      params.condensedCount = p.condensedCount;
+      params.resonanceCount = p.resonanceCount;
+      this.registry.draw(ctx, p.spriteId, params);
+    }
+    ctx.restore();
   }
 
   private drawParticles(ctx: CanvasRenderingContext2D, engine: GameEngine): void {
-    for (const pt of engine.particles.activeItems) {
+    const items = engine.particles.activeItems;
+    if (items.length === 0) return;
+    ctx.save();
+    let lastColor = '';
+    for (let i = 0; i < items.length; i++) {
+      const pt = items[i];
       if (!pt.active) continue;
-      ctx.save();
+      if (pt.color !== lastColor) {
+        ctx.fillStyle = pt.color;
+        lastColor = pt.color;
+      }
       ctx.globalAlpha = pt.alpha;
-      ctx.fillStyle = pt.color;
       ctx.beginPath();
       ctx.arc(pt.x, pt.y, pt.radius, 0, Math.PI * 2);
       ctx.fill();
-      ctx.restore();
     }
+    ctx.restore();
   }
 
   private drawDamageNumbers(
@@ -409,9 +778,12 @@ export class CanvasRenderer {
 
     ctx.save();
     ctx.font = '700 13px system-ui, sans-serif';
-    ctx.fillStyle = '#67e8f9';
+    const isPerfect = engine.player.perfectBulletTimeTimer > 0;
+    ctx.fillStyle = isPerfect ? '#fde047' : '#67e8f9';
     ctx.fillText(
-      `BULLET TIME · ${Math.round(engine.timeScale * 100)}% SPEED`,
+      isPerfect
+        ? `PERFECT BULLET TIME · +3 裁决印 (${Math.round(engine.timeScale * 100)}% SPEED)`
+        : `BULLET TIME · ${Math.round(engine.timeScale * 100)}% SPEED`,
       WALL_PAD + 14,
       WALL_PAD + 24
     );
@@ -435,11 +807,45 @@ export class CanvasRenderer {
     ctx.fillStyle = '#e11d48';
     ctx.fillRect(x + 2, y + 2, (w - 4) * ratio, 20);
 
+    // Verdict Boss execute threshold highlight
+    let execSuffix = '';
+    if (engine.player.archetype === 'verdict' && engine.player.verdictStacks > 0) {
+      const st = engine.getStats();
+      const estDmg = estimateVerdictSlashDamage(
+        engine.player.baseDamage,
+        engine.player.verdictStacks,
+        engine.player.verdictMult,
+        st.verdictMultBonus,
+        st.damageMul,
+        st.critMul
+      );
+      const { canExecute, thresholdRatio } = computeBossExecuteRatio(
+        boss.hp,
+        boss.maxHp,
+        boss.shield,
+        estDmg
+      );
+      if (thresholdRatio > 0) {
+        const markX = x + 2 + (w - 4) * thresholdRatio;
+        ctx.fillStyle = canExecute ? 'rgba(250,204,21,0.42)' : 'rgba(250,204,21,0.2)';
+        ctx.fillRect(x + 2, y + 2, (w - 4) * Math.min(ratio, thresholdRatio), 20);
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(markX, y - 2);
+        ctx.lineTo(markX, y + 26);
+        ctx.stroke();
+        if (canExecute) {
+          execSuffix = ' · ⚡可斩杀!';
+        }
+      }
+    }
+
     ctx.fillStyle = '#f8fafc';
     ctx.font = '700 12px system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText(
-      `${boss.name} [P${boss.phase}] · ${formatBigNumber(boss.hp)} / ${formatBigNumber(boss.maxHp)}`,
+      `${boss.name} [P${boss.phase}] · ${formatBigNumber(boss.hp)} / ${formatBigNumber(boss.maxHp)}${execSuffix}`,
       ARENA_W * 0.5,
       y + 16
     );

@@ -7,6 +7,7 @@ export interface DrawParams {
   hitFlash?: boolean;
   accent?: string;
   condensedCount?: number;
+  resonanceCount?: number;
   phase?: number;
   shieldAngle?: number;
   bulletTimeActive?: boolean;
@@ -29,6 +30,39 @@ export interface ImageSpriteEntry {
   scale?: number;
 }
 
+type ProjectileRotateMode = 'angle' | 'time' | 'none';
+
+interface ProjectileStamp {
+  canvas: HTMLCanvasElement;
+  baseRadius: number;
+  width: number;
+  height: number;
+  rotateMode: ProjectileRotateMode;
+  supportsCondensed: boolean;
+}
+
+const STAMP_BASE_RADIUS = 16;
+
+function createOffscreenStamp(
+  width: number,
+  height: number,
+  paint: (ctx: CanvasRenderingContext2D) => void
+): HTMLCanvasElement | null {
+  if (typeof document === 'undefined' || typeof document.createElement !== 'function') {
+    return null;
+  }
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  ctx.save();
+  ctx.translate(width * 0.5, height * 0.5);
+  paint(ctx);
+  ctx.restore();
+  return canvas;
+}
+
 /**
  * Mandatory RenderRegistry architecture for zero-logic-change reskinning.
  * Prototype binds procedural Dark Neon Vector drawers; future custom art
@@ -37,6 +71,10 @@ export interface ImageSpriteEntry {
 export class RenderRegistry {
   private vectors = new Map<string, VectorDrawer>();
   private images = new Map<string, ImageSpriteEntry>();
+  private projectileStamps = new Map<string, ProjectileStamp>();
+  private condensedPlayerStamp: ProjectileStamp | null = null;
+  private resonantPlayerStamp: ProjectileStamp | null = null;
+  private highResonantPlayerStamp: ProjectileStamp | null = null;
 
   constructor() {
     this.registerDefaults();
@@ -44,6 +82,7 @@ export class RenderRegistry {
 
   public registerVector(spriteId: string, drawer: VectorDrawer): void {
     this.vectors.set(spriteId, drawer);
+    this.projectileStamps.delete(spriteId);
   }
 
   public registerImage(spriteId: string, entry: ImageSpriteEntry): void {
@@ -70,30 +109,88 @@ export class RenderRegistry {
     const imgEntry = this.images.get(spriteId);
     if (imgEntry) {
       const size = params.radius * 2 * (imgEntry.scale ?? 1);
-      ctx.save();
-      ctx.translate(params.x, params.y);
-      if (params.angle) ctx.rotate(params.angle);
-      if (
+      const half = size * 0.5;
+      const angle = params.angle ?? 0;
+      const hasSlice =
         imgEntry.sx !== undefined &&
         imgEntry.sy !== undefined &&
         imgEntry.sw !== undefined &&
-        imgEntry.sh !== undefined
-      ) {
+        imgEntry.sh !== undefined;
+
+      if (angle) {
+        ctx.translate(params.x, params.y);
+        ctx.rotate(angle);
+        if (hasSlice) {
+          ctx.drawImage(
+            imgEntry.image,
+            imgEntry.sx!,
+            imgEntry.sy!,
+            imgEntry.sw!,
+            imgEntry.sh!,
+            -half,
+            -half,
+            size,
+            size
+          );
+        } else {
+          ctx.drawImage(imgEntry.image, -half, -half, size, size);
+        }
+        ctx.rotate(-angle);
+        ctx.translate(-params.x, -params.y);
+      } else if (hasSlice) {
         ctx.drawImage(
           imgEntry.image,
-          imgEntry.sx,
-          imgEntry.sy,
-          imgEntry.sw,
-          imgEntry.sh,
-          -size / 2,
-          -size / 2,
+          imgEntry.sx!,
+          imgEntry.sy!,
+          imgEntry.sw!,
+          imgEntry.sh!,
+          params.x - half,
+          params.y - half,
           size,
           size
         );
       } else {
-        ctx.drawImage(imgEntry.image, -size / 2, -size / 2, size, size);
+        ctx.drawImage(imgEntry.image, params.x - half, params.y - half, size, size);
       }
-      ctx.restore();
+      return;
+    }
+
+    const stamp = this.projectileStamps.get(spriteId);
+    if (stamp) {
+      const resonance = params.resonanceCount ?? 0;
+      const activeStamp =
+        stamp.supportsCondensed && (params.condensedCount ?? 1) > 1 && this.condensedPlayerStamp
+          ? this.condensedPlayerStamp
+          : stamp.supportsCondensed && resonance >= 4 && this.highResonantPlayerStamp
+            ? this.highResonantPlayerStamp
+            : stamp.supportsCondensed && resonance > 0 && this.resonantPlayerStamp
+              ? this.resonantPlayerStamp
+              : stamp;
+      const scale = params.radius / activeStamp.baseRadius;
+      const drawW = activeStamp.width * scale;
+      const drawH = activeStamp.height * scale;
+      const rotation =
+        activeStamp.rotateMode === 'angle'
+          ? (params.angle ?? 0)
+          : activeStamp.rotateMode === 'time'
+            ? (params.time ?? 0) * 6
+            : 0;
+
+      if (rotation) {
+        ctx.translate(params.x, params.y);
+        ctx.rotate(rotation);
+        ctx.drawImage(activeStamp.canvas, -drawW * 0.5, -drawH * 0.5, drawW, drawH);
+        ctx.rotate(-rotation);
+        ctx.translate(-params.x, -params.y);
+      } else {
+        ctx.drawImage(
+          activeStamp.canvas,
+          params.x - drawW * 0.5,
+          params.y - drawH * 0.5,
+          drawW,
+          drawH
+        );
+      }
       return;
     }
 
@@ -103,6 +200,26 @@ export class RenderRegistry {
       drawer(ctx, params);
       ctx.restore();
     }
+  }
+
+  private registerProjectileStamp(
+    spriteId: string,
+    width: number,
+    height: number,
+    rotateMode: ProjectileRotateMode,
+    supportsCondensed: boolean,
+    paint: (ctx: CanvasRenderingContext2D) => void
+  ): void {
+    const canvas = createOffscreenStamp(width, height, paint);
+    if (!canvas) return;
+    this.projectileStamps.set(spriteId, {
+      canvas,
+      baseRadius: STAMP_BASE_RADIUS,
+      width,
+      height,
+      rotateMode,
+      supportsCondensed
+    });
   }
 
   private registerDefaults(): void {
@@ -131,32 +248,126 @@ export class RenderRegistry {
       ctx.fill();
     });
 
-    // Player projectiles
-    const drawPlayerProj = (color: string, glow: string): VectorDrawer => (ctx, p) => {
-      const condensed = (p.condensedCount ?? 1) > 1;
-      ctx.translate(p.x, p.y);
-      ctx.rotate(p.angle ?? 0);
-      ctx.shadowColor = condensed ? '#fde047' : glow;
-      ctx.shadowBlur = condensed ? 18 : 10;
-      ctx.fillStyle = condensed ? '#fef08a' : color;
+    // Pre-rendered condensed & resonant player projectile glow stamps (shared across player bolt variants)
+    const condensedCanvas = createOffscreenStamp(104, 104, (ctx) => {
+      const r = STAMP_BASE_RADIUS;
+      ctx.shadowColor = '#fde047';
+      ctx.shadowBlur = 18;
+      ctx.fillStyle = '#fef08a';
       ctx.beginPath();
-      ctx.ellipse(0, 0, p.radius * 1.45, p.radius * 0.82, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 0, r * 1.45, r * 0.82, 0, 0, Math.PI * 2);
       ctx.fill();
-      if (condensed) {
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 2;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 1.28, 0, Math.PI * 2);
+      ctx.stroke();
+    });
+    if (condensedCanvas) {
+      this.condensedPlayerStamp = {
+        canvas: condensedCanvas,
+        baseRadius: STAMP_BASE_RADIUS,
+        width: 104,
+        height: 104,
+        rotateMode: 'angle',
+        supportsCondensed: true
+      };
+    }
+
+    const resonantCanvas = createOffscreenStamp(104, 104, (ctx) => {
+      const r = STAMP_BASE_RADIUS;
+      ctx.shadowColor = '#67e8f9';
+      ctx.shadowBlur = 16;
+      ctx.fillStyle = '#bae6fd';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, r * 1.45, r * 0.82, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#67e8f9';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 1.22, 0, Math.PI * 2);
+      ctx.stroke();
+    });
+    if (resonantCanvas) {
+      this.resonantPlayerStamp = {
+        canvas: resonantCanvas,
+        baseRadius: STAMP_BASE_RADIUS,
+        width: 104,
+        height: 104,
+        rotateMode: 'angle',
+        supportsCondensed: true
+      };
+    }
+
+    const highResonantCanvas = createOffscreenStamp(104, 104, (ctx) => {
+      const r = STAMP_BASE_RADIUS;
+      ctx.shadowColor = '#67e8f9';
+      ctx.shadowBlur = 20;
+      ctx.fillStyle = '#e0f2fe';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, r * 1.45, r * 0.82, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 1.25, 0, Math.PI * 2);
+      ctx.stroke();
+    });
+    if (highResonantCanvas) {
+      this.highResonantPlayerStamp = {
+        canvas: highResonantCanvas,
+        baseRadius: STAMP_BASE_RADIUS,
+        width: 104,
+        height: 104,
+        rotateMode: 'angle',
+        supportsCondensed: true
+      };
+    }
+
+    // Player projectiles (fallback vector drawer omits per-projectile shadowBlur; browser uses cached glow stamps)
+    const registerPlayerProj = (spriteId: string, color: string, glow: string): void => {
+      this.registerVector(spriteId, (ctx, p) => {
+        const condensed = (p.condensedCount ?? 1) > 1;
+        const resonance = p.resonanceCount ?? 0;
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.angle ?? 0);
+        ctx.fillStyle = condensed ? '#fef08a' : resonance >= 3 ? '#e0f2fe' : color;
         ctx.beginPath();
-        ctx.arc(0, 0, p.radius + 3, 0, Math.PI * 2);
-        ctx.stroke();
-      }
+        ctx.ellipse(0, 0, p.radius * 1.45, p.radius * 0.82, 0, 0, Math.PI * 2);
+        ctx.fill();
+        if (resonance > 0 && !condensed) {
+          ctx.strokeStyle = resonance >= 4 ? '#fde047' : '#67e8f9';
+          ctx.lineWidth = Math.min(2.6, 1.2 + resonance * 0.25);
+          ctx.beginPath();
+          ctx.arc(0, 0, p.radius + 2.2, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        if (condensed) {
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(0, 0, p.radius + 3, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      });
+
+      this.registerProjectileStamp(spriteId, 96, 96, 'angle', true, (ctx) => {
+        const r = STAMP_BASE_RADIUS;
+        ctx.shadowColor = glow;
+        ctx.shadowBlur = 14;
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, r * 1.45, r * 0.82, 0, 0, Math.PI * 2);
+        ctx.fill();
+      });
     };
 
-    this.registerVector('proj_player_bolt', drawPlayerProj('#38bdf8', '#22d3ee'));
-    this.registerVector('proj_prism', drawPlayerProj('#67e8f9', '#06b6d4'));
-    this.registerVector('proj_shard', drawPlayerProj('#34d399', '#10b981'));
-    this.registerVector('proj_nova', drawPlayerProj('#fbbf24', '#f59e0b'));
-    this.registerVector('proj_summon', drawPlayerProj('#fcd34d', '#f59e0b'));
-    this.registerVector('proj_verdict', drawPlayerProj('#e879f9', '#c084fc'));
+    registerPlayerProj('proj_player_bolt', '#38bdf8', '#22d3ee');
+    registerPlayerProj('proj_prism', '#67e8f9', '#06b6d4');
+    registerPlayerProj('proj_shard', '#34d399', '#10b981');
+    registerPlayerProj('proj_nova', '#fbbf24', '#f59e0b');
+    registerPlayerProj('proj_summon', '#fcd34d', '#f59e0b');
+    registerPlayerProj('proj_verdict', '#e879f9', '#c084fc');
 
     this.registerVector('proj_verdict_arc', (ctx, p) => {
       ctx.translate(p.x, p.y);
@@ -208,17 +419,20 @@ export class RenderRegistry {
     this.registerVector('proj_laser', (ctx, p) => {
       ctx.translate(p.x, p.y);
       ctx.rotate(p.angle ?? 0);
+      ctx.fillStyle = '#e0f2fe';
+      ctx.fillRect(-p.radius * 2.6, -p.radius * 0.45, p.radius * 5.2, p.radius * 0.9);
+    });
+    this.registerProjectileStamp('proj_laser', 128, 64, 'angle', false, (ctx) => {
+      const r = STAMP_BASE_RADIUS;
       ctx.shadowColor = '#38bdf8';
       ctx.shadowBlur = 16;
       ctx.fillStyle = '#e0f2fe';
-      ctx.fillRect(-p.radius * 2.6, -p.radius * 0.45, p.radius * 5.2, p.radius * 0.9);
+      ctx.fillRect(-r * 2.6, -r * 0.45, r * 5.2, r * 0.9);
     });
 
     this.registerVector('proj_orbit', (ctx, p) => {
       ctx.translate(p.x, p.y);
       ctx.rotate((p.time ?? 0) * 6);
-      ctx.shadowColor = '#22d3ee';
-      ctx.shadowBlur = 12;
       ctx.strokeStyle = '#67e8f9';
       ctx.fillStyle = 'rgba(34,211,238,0.28)';
       ctx.lineWidth = 2;
@@ -231,12 +445,26 @@ export class RenderRegistry {
       ctx.fill();
       ctx.stroke();
     });
+    this.registerProjectileStamp('proj_orbit', 88, 88, 'time', false, (ctx) => {
+      const r = STAMP_BASE_RADIUS;
+      ctx.shadowColor = '#22d3ee';
+      ctx.shadowBlur = 12;
+      ctx.strokeStyle = '#67e8f9';
+      ctx.fillStyle = 'rgba(34,211,238,0.28)';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 1.2);
+      ctx.lineTo(r * 0.9, 0);
+      ctx.lineTo(0, r * 1.2);
+      ctx.lineTo(-r * 0.9, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    });
 
     // Enemy projectile (locked high-sat magenta/crimson)
     this.registerVector('proj_enemy_orb', (ctx, p) => {
       ctx.translate(p.x, p.y);
-      ctx.shadowColor = '#ff2a6d';
-      ctx.shadowBlur = 10;
       ctx.fillStyle = '#ff2a6d';
       ctx.beginPath();
       ctx.arc(0, 0, p.radius, 0, Math.PI * 2);
@@ -244,6 +472,20 @@ export class RenderRegistry {
       ctx.fillStyle = '#ffe4e6';
       ctx.beginPath();
       ctx.arc(0, 0, p.radius * 0.42, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    this.registerProjectileStamp('proj_enemy_orb', 80, 80, 'none', false, (ctx) => {
+      const r = STAMP_BASE_RADIUS;
+      ctx.shadowColor = '#ff2a6d';
+      ctx.shadowBlur = 12;
+      ctx.fillStyle = '#ff2a6d';
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = '#ffe4e6';
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.42, 0, Math.PI * 2);
       ctx.fill();
     });
 
@@ -432,13 +674,32 @@ export class RenderRegistry {
       ctx.stroke();
       ctx.restore();
 
-      // Inner counter-rotating ring
+      // Inner counter-rotating ring (morphs with boss phase)
+      const phase = p.phase ?? 1;
       ctx.save();
-      ctx.rotate(-t * 1.4);
+      ctx.rotate(-t * (1.4 + (phase - 1) * 0.45));
       ctx.strokeStyle = secondary;
-      ctx.lineWidth = 2;
+      ctx.lineWidth = phase >= 3 ? 2.6 : 2;
       ctx.strokeRect(-p.radius * 0.42, -p.radius * 0.42, p.radius * 0.84, p.radius * 0.84);
+      if (phase >= 2) {
+        ctx.rotate(Math.PI / 4);
+        ctx.strokeStyle = phase >= 3 ? '#fb923c' : secondary;
+        ctx.strokeRect(-p.radius * 0.34, -p.radius * 0.34, p.radius * 0.68, p.radius * 0.68);
+      }
       ctx.restore();
+
+      if (phase >= 3) {
+        ctx.save();
+        ctx.rotate(t * 2.1);
+        ctx.strokeStyle = '#f43f5e';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 6]);
+        ctx.beginPath();
+        ctx.arc(0, 0, p.radius + 7, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+      }
 
       // Directional shield arc (Order Arbiter)
       if (p.shieldAngle !== undefined) {
@@ -621,6 +882,28 @@ export class RenderRegistry {
       ctx.lineTo(p.radius * 0.6, 0);
       ctx.moveTo(0, -p.radius * 0.6);
       ctx.lineTo(0, p.radius * 0.6);
+      ctx.stroke();
+    });
+
+    this.registerVector('swarm_focus_marker', (ctx, p) => {
+      const t = p.time ?? 0;
+      ctx.translate(p.x, p.y);
+      ctx.rotate(t * 2.2);
+      ctx.shadowColor = '#fbbf24';
+      ctx.shadowBlur = 12;
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([7, 5]);
+      ctx.beginPath();
+      ctx.arc(0, 0, p.radius, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.strokeStyle = '#34d399';
+      ctx.beginPath();
+      ctx.moveTo(-12, 0);
+      ctx.lineTo(12, 0);
+      ctx.moveTo(0, -12);
+      ctx.lineTo(0, 12);
       ctx.stroke();
     });
 
