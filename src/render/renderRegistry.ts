@@ -382,6 +382,77 @@ export class RenderRegistry {
     registerPlayerProj('proj_mag_cryo', '#bae6fd', '#38bdf8');
     registerPlayerProj('proj_mag_gyro', '#a7f3d0', '#34d399');
     registerPlayerProj('proj_mag_rechamber', '#c4b5fd', '#8b5cf6');
+    // Overdraw, Last-Shot, and Forged Synthesis projectiles
+    registerPlayerProj('proj_overdraw_blast', '#fb923c', '#f97316');
+    registerPlayerProj('proj_overdraw_shrapnel', '#fde047', '#f59e0b');
+    registerPlayerProj('proj_last_shot_round', '#fde047', '#f59e0b');
+    registerPlayerProj('proj_last_shot_nova', '#67e8f9', '#facc15');
+    registerPlayerProj('proj_forged_nova', '#fde047', '#f59e0b');
+    registerPlayerProj('proj_forged_prism', '#67e8f9', '#22d3ee');
+    registerPlayerProj('proj_forged_singularity', '#f0abfc', '#c084fc');
+
+    this.registerVector('proj_mag_rail', (ctx, p) => {
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.angle ?? 0);
+      ctx.fillStyle = '#fef08a';
+      ctx.fillRect(-p.radius * 2.8, -p.radius * 0.42, p.radius * 5.6, p.radius * 0.84);
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 1.8;
+      ctx.strokeRect(-p.radius * 2.8, -p.radius * 0.42, p.radius * 5.6, p.radius * 0.84);
+    });
+    this.registerProjectileStamp('proj_mag_rail', 136, 68, 'angle', false, (ctx) => {
+      const r = STAMP_BASE_RADIUS;
+      ctx.shadowColor = '#38bdf8';
+      ctx.shadowBlur = 18;
+      ctx.fillStyle = '#fef08a';
+      ctx.fillRect(-r * 2.8, -r * 0.42, r * 5.6, r * 0.84);
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(-r * 2.8, -r * 0.42, r * 5.6, r * 0.84);
+    });
+
+    this.registerVector('proj_forged_lance', (ctx, p) => {
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.angle ?? 0);
+      ctx.shadowColor = '#f59e0b';
+      ctx.shadowBlur = 16;
+      ctx.fillStyle = '#fef08a';
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(p.radius * 2.6, 0);
+      ctx.lineTo(-p.radius * 1.1, -p.radius * 0.72);
+      ctx.lineTo(-p.radius * 0.4, 0);
+      ctx.lineTo(-p.radius * 1.1, p.radius * 0.72);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    });
+
+    this.registerVector('summon_forged_nexus', (ctx, p) => {
+      ctx.translate(p.x, p.y);
+      const t = p.time ?? 0;
+      ctx.shadowColor = '#38bdf8';
+      ctx.shadowBlur = 18;
+      ctx.fillStyle = '#0f172a';
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      for (let i = 0; i < 6; i++) {
+        const a = t * 0.6 + (Math.PI * 2 * i) / 6;
+        const px = Math.cos(a) * (p.radius + 2.5);
+        const py = Math.sin(a) * (p.radius + 2.5);
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath();
+      ctx.arc(0, 0, Math.max(4, p.radius * 0.42), 0, Math.PI * 2);
+      ctx.fill();
+    });
     registerPlayerProj('proj_brass_shrapnel', '#f59e0b', '#fbbf24');
     registerPlayerProj('proj_rail_slug', '#f8fafc', '#38bdf8');
     registerPlayerProj('proj_cadence_bolt', '#34d399', '#22d3ee');
@@ -467,59 +538,6 @@ export class RenderRegistry {
       ctx.arc(0, 0, r * 1.2, 0, Math.PI * 2);
       ctx.stroke();
     });
-
-    this.registerVector('proj_mag_rail', (ctx, p) => {
-      ctx.translate(p.x, p.y);
-      ctx.rotate(p.angle ?? 0);
-      ctx.fillStyle = '#fef08a';
-      ctx.fillRect(-p.radius * 2.8, -p.radius * 0.42, p.radius * 5.6, p.radius * 0.84);
-      ctx.strokeStyle = '#38bdf8';
-      ctx.lineWidth = 1.8;
-      ctx.strokeRect(-p.radius * 2.8, -p.radius * 0.42, p.radius * 5.6, p.radius * 0.84);
-    });
-    this.registerProjectileStamp('proj_mag_rail', 136, 68, 'angle', false, (ctx) => {
-      const r = STAMP_BASE_RADIUS;
-      ctx.shadowColor = '#38bdf8';
-      ctx.shadowBlur = 18;
-      ctx.fillStyle = '#fef08a';
-      ctx.fillRect(-r * 2.8, -r * 0.42, r * 5.6, r * 0.84);
-      ctx.strokeStyle = '#38bdf8';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(-r * 2.8, -r * 0.42, r * 5.6, r * 0.84);
-    });
-
-    // Default vector emblem drawers for all 12 magazine bullet card spriteIds (zero-logic reskinning)
-    const registerBulletCardSprite = (spriteId: string, accent: string): void => {
-      this.registerVector(spriteId, (ctx, p) => {
-        ctx.translate(p.x, p.y);
-        ctx.strokeStyle = accent;
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(0, 0, p.radius, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-        ctx.fillStyle = accent;
-        ctx.beginPath();
-        ctx.moveTo(p.radius * 0.65, 0);
-        ctx.lineTo(-p.radius * 0.45, -p.radius * 0.42);
-        ctx.lineTo(-p.radius * 0.45, p.radius * 0.42);
-        ctx.closePath();
-        ctx.fill();
-      });
-    };
-    registerBulletCardSprite('card_mag_tracer_primer', '#67e8f9');
-    registerBulletCardSprite('card_mag_hollow_primer', '#38bdf8');
-    registerBulletCardSprite('card_mag_magnetic_primer', '#818cf8');
-    registerBulletCardSprite('card_mag_overdrive_accel', '#34d399');
-    registerBulletCardSprite('card_mag_twin_feeder', '#2dd4bf');
-    registerBulletCardSprite('card_mag_ricochet_accel', '#7dd3fc');
-    registerBulletCardSprite('card_mag_rail_finisher', '#fef08a');
-    registerBulletCardSprite('card_mag_shrapnel_finisher', '#fde047');
-    registerBulletCardSprite('card_mag_nova_finisher', '#fbbf24');
-    registerBulletCardSprite('card_mag_cryo_vent', '#bae6fd');
-    registerBulletCardSprite('card_mag_gyro_dampener', '#a7f3d0');
-    registerBulletCardSprite('card_mag_quick_rechamber', '#c4b5fd');
 
     this.registerVector('proj_verdict_arc', (ctx, p) => {
       ctx.translate(p.x, p.y);
@@ -1240,6 +1258,120 @@ export class RenderRegistry {
     for (const id of chainCardSprites) {
       registerCardBadge(id, '#2e1065', '#c084fc', 'chain');
     }
+
+    // Magazine bullet card vector emblems (PR #14)
+    const registerBulletCardSprite = (spriteId: string, accent: string): void => {
+      this.registerVector(spriteId, (ctx, p) => {
+        ctx.translate(p.x, p.y);
+        ctx.strokeStyle = accent;
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, p.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = accent;
+        ctx.beginPath();
+        ctx.moveTo(p.radius * 0.65, 0);
+        ctx.lineTo(-p.radius * 0.45, -p.radius * 0.42);
+        ctx.lineTo(-p.radius * 0.45, p.radius * 0.42);
+        ctx.closePath();
+        ctx.fill();
+      });
+    };
+    registerBulletCardSprite('card_mag_tracer_primer', '#67e8f9');
+    registerBulletCardSprite('card_mag_hollow_primer', '#38bdf8');
+    registerBulletCardSprite('card_mag_magnetic_primer', '#818cf8');
+    registerBulletCardSprite('card_mag_overdrive_accel', '#34d399');
+    registerBulletCardSprite('card_mag_twin_feeder', '#2dd4bf');
+    registerBulletCardSprite('card_mag_ricochet_accel', '#7dd3fc');
+    registerBulletCardSprite('card_mag_rail_finisher', '#fef08a');
+    registerBulletCardSprite('card_mag_shrapnel_finisher', '#fde047');
+    registerBulletCardSprite('card_mag_nova_finisher', '#fbbf24');
+    registerBulletCardSprite('card_mag_cryo_vent', '#bae6fd');
+    registerBulletCardSprite('card_mag_gyro_dampener', '#a7f3d0');
+    registerBulletCardSprite('card_mag_quick_rechamber', '#c4b5fd');
+
+    // Overdraw & infinite-fire card vector icons (PR #16)
+    const registerCardSigil = (
+      spriteId: string,
+      stroke: string,
+      core: string,
+      sides: number
+    ): void => {
+      this.registerVector(spriteId, (ctx, p) => {
+        ctx.translate(p.x, p.y);
+        ctx.shadowColor = stroke;
+        ctx.shadowBlur = 10;
+        ctx.fillStyle = '#0f172a';
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (let i = 0; i < sides; i++) {
+          const a = (Math.PI * 2 * i) / sides - Math.PI / 2;
+          const px = Math.cos(a) * p.radius;
+          const py = Math.sin(a) * p.radius;
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = core;
+        ctx.beginPath();
+        ctx.arc(0, 0, Math.max(3, p.radius * 0.36), 0, Math.PI * 2);
+        ctx.fill();
+      });
+    };
+    registerCardSigil('card_temp_volatile_ember', '#fb923c', '#fde047', 5);
+    registerCardSigil('card_overdraw_spark_conduit', '#34d399', '#fde047', 6);
+    registerCardSigil('card_overdraw_arc_capacitor', '#38bdf8', '#fb923c', 6);
+    registerCardSigil('card_overdraw_shrapnel_shell', '#fbbf24', '#f97316', 4);
+    registerCardSigil('card_overdraw_magazine_surge', '#22d3ee', '#fb923c', 6);
+    registerCardSigil('card_overdraw_hex_canister', '#a78bfa', '#fb923c', 5);
+    registerCardSigil('card_overdraw_volatile_payload', '#f97316', '#fef08a', 8);
+    registerCardSigil('card_overdraw_rapid_feeder', '#34d399', '#38bdf8', 5);
+    registerCardSigil('card_overdraw_chain_detonator', '#fb923c', '#f43f5e', 6);
+    registerCardSigil('card_overdraw_storm_core', '#38bdf8', '#fef08a', 8);
+    registerCardSigil('card_spec_overdraw_singularity', '#c084fc', '#fb923c', 7);
+    registerCardSigil('card_law_infinite_overdrive', '#fde047', '#f97316', 8);
+
+    // Last-shot card & relic vector icons (PR #18)
+    const registerEmblem = (spriteId: string, primary: string, accent: string): void => {
+      this.registerVector(spriteId, (ctx, p) => {
+        ctx.translate(p.x, p.y);
+        ctx.strokeStyle = primary;
+        ctx.fillStyle = 'rgba(15,23,42,0.85)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, p.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = accent;
+        ctx.beginPath();
+        ctx.moveTo(p.radius * 0.65, 0);
+        ctx.lineTo(-p.radius * 0.45, -p.radius * 0.45);
+        ctx.lineTo(-p.radius * 0.2, 0);
+        ctx.lineTo(-p.radius * 0.45, p.radius * 0.45);
+        ctx.closePath();
+        ctx.fill();
+      });
+    };
+    registerEmblem('card_quick_mag_dump', '#22d3ee', '#fde047');
+    registerEmblem('card_fan_the_hammer', '#fbbf24', '#38bdf8');
+    registerEmblem('card_cascade_vent_purge', '#34d399', '#fde047');
+    registerEmblem('card_verdict_empty_sheath', '#c084fc', '#facc15');
+    registerEmblem('card_empty_chamber_protocol', '#38bdf8', '#fbbf24');
+    registerEmblem('card_phantom_cylinder_loop', '#34d399', '#67e8f9');
+    registerEmblem('card_hive_final_feeder', '#f59e0b', '#34d399');
+    registerEmblem('card_barrage_last_breech', '#22d3ee', '#fbbf24');
+    registerEmblem('card_temp_last_bullet', '#fde047', '#ffffff');
+    registerEmblem('card_temp_echo_final_round', '#67e8f9', '#fde047');
+    registerEmblem('card_temp_swarm_final_sting', '#fbbf24', '#34d399');
+    registerEmblem('card_spec_final_verdict_round', '#e879f9', '#fde047');
+    registerEmblem('relic_last_chamber_drum', '#facc15', '#38bdf8');
+    registerEmblem('relic_empty_mag_capacitor', '#34d399', '#22d3ee');
+    registerEmblem('relic_final_round_seal', '#c084fc', '#fbbf24');
 
     // Fallback node
     this.registerVector('fallback_node', (ctx, p) => {

@@ -132,13 +132,6 @@ export class ProceduralAudio {
         }
         break;
       }
-      case 'chamber_click': {
-        const tier = Math.max(0, Math.min(3, ev.comboTier ?? 0));
-        const clickPitch = 1100 + tier * 95 + (ev.intensity ?? 0.5) * 260;
-        tone('triangle', clickPitch, 660, 0.028, 0.09);
-        tone('sine', 420, 250, 0.032, 0.08, 0.016);
-        break;
-      }
       case 'hit':
         tone('square', 240, 120, 0.04, 0.1);
         break;
@@ -160,6 +153,11 @@ export class ProceduralAudio {
       }
       case 'card_gen':
         tone('triangle', 520 + comboStep * 42, 980 + comboStep * 46, 0.11, 0.17);
+        break;
+      case 'card_synth':
+        tone('triangle', 440, 880, 0.15, 0.22);
+        tone('sine', 660, 1320, 0.18, 0.16, 0.04);
+        tone('triangle', 990, 1480, 0.14, 0.12, 0.08);
         break;
       case 'bt_enter':
         tone('sine', 340, 88, 0.26, 0.26);
@@ -203,6 +201,13 @@ export class ProceduralAudio {
       case 'hurt':
         tone('sawtooth', 145, 58, 0.18, 0.28);
         break;
+      case 'chamber_click': {
+        // Crisp mechanical chamber bolt click
+        const clickPitch = 1480 + (ev.intensity ?? 0.5) * 260;
+        tone('square', clickPitch, 520, 0.022, 0.09);
+        tone('triangle', 2200, 1180, 0.018, 0.06, 0.012);
+        break;
+      }
       case 'recoil_heavy': {
         // Low-end punchy heavy ballistic thump + metallic slide
         const weight = Math.min(1.6, Math.max(0.8, ev.intensity ?? 1));

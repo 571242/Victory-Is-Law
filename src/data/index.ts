@@ -2,6 +2,7 @@ import cardsRaw from './cards.json';
 import enemiesRaw from './enemies.json';
 import chaptersRaw from './chapters.json';
 import relicsRaw from './relics.json';
+import recipesRaw from './recipes.json';
 import type {
   ArchetypeId,
   CardDef,
@@ -9,7 +10,10 @@ import type {
   EndlessAffixDef,
   EnemyDef,
   PlayMode,
-  RelicDef
+  RelicDef,
+  SynthesisRecipeDef,
+  SynthesisRecipesData,
+  TagSynthesisRuleDef
 } from '../core/types.ts';
 
 export const CARDS: readonly CardDef[] = cardsRaw as CardDef[];
@@ -18,6 +22,9 @@ export const ENDLESS_AFFIXES: readonly EndlessAffixDef[] =
   enemiesRaw.affixes as EndlessAffixDef[];
 export const CHAPTERS: readonly ChapterDef[] = chaptersRaw as ChapterDef[];
 export const RELICS: readonly RelicDef[] = relicsRaw as RelicDef[];
+export const SYNTHESIS_DATA: SynthesisRecipesData = recipesRaw as SynthesisRecipesData;
+export const SYNTHESIS_RECIPES: readonly SynthesisRecipeDef[] = SYNTHESIS_DATA.recipes;
+export const TAG_SYNTHESIS_RULES: readonly TagSynthesisRuleDef[] = SYNTHESIS_DATA.tagRules;
 
 export const CARD_MAP = new Map<string, CardDef>(CARDS.map((c) => [c.id, c]));
 export const ENEMY_MAP = new Map<string, EnemyDef>(ENEMIES.map((e) => [e.id, e]));

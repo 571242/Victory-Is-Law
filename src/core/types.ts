@@ -30,7 +30,9 @@ export type SpecialCardRule =
   | 'SHATTER_ON_DEPLETE'
   | 'TRIGGER_ON_EXPIRE'
   | 'COPY_LAST_PLAYED'
-  | 'STREAK_FREE';
+  | 'STREAK_FREE'
+  | 'LAST_SHOT_AMPLIFY'
+  | 'HAND_DUMP';
 
 export type CardRarity = 'common' | 'rare' | 'epic' | 'law' | 'curse';
 
@@ -104,6 +106,8 @@ export type GameEventName =
   | 'onCardExhausted'
   | 'onCardExpired'
   | 'onCardDepleted'
+  | 'onCardOverdraw'
+  | 'onCardSynthesized'
   | 'onCascadeTier'
   | 'onSummonSpawn'
   | 'onSummonChainDetonate'
@@ -114,7 +118,9 @@ export type GameEventName =
   | 'onCardDiscarded'
   | 'onChamberSwapped'
   | 'onChamberRotated'
-  | 'onSequenceCombo';
+  | 'onSequenceCombo'
+  | 'onLastCardPlayed'
+  | 'onHandEmpty';
 
 export type SequenceHookId =
   | 'eject_shrapnel_casing'
@@ -314,6 +320,14 @@ export interface BuffLawEffectSpec {
   rearCritMulAdd?: number;
   nextRearVolleyMul?: number;
   soulLinkPerEchoMul?: number;
+  onHitGenerate?: {
+    cardId: string;
+    chance?: number;
+    count?: number;
+    cooldownSec?: number;
+  };
+  volatileOverdrawDamageMul?: number;
+  emptyHandGenerateCardId?: string;
 }
 
 export interface SummonEffectSpec {
@@ -358,6 +372,21 @@ export interface PassiveHandAuraSpec {
   btGainMul?: number;
 }
 
+export interface HandDumpEffectSpec {
+  mode: 'discard' | 'auto_cast';
+  maxCards?: number;
+  damageMulPerCard?: number;
+  gainEnergyPerCard?: number;
+  gainBulletTimePerCard?: number;
+}
+
+export interface LastShotAmplifyEffectSpec {
+  baseMul: number;
+  perStreakBonus: number;
+  maxStreakMul?: number;
+  loopCardId?: string;
+}
+
 export interface CardEffectBundle {
   fireProjectile?: ProjectileEffectSpec;
   addAttackMod?: AttackModEffectSpec;
@@ -377,6 +406,8 @@ export interface CardEffectBundle {
   setWeaponStance?: WeaponStanceSpec;
   backstabAction?: BackstabEffectSpec;
   reviveSummon?: ReviveSummonEffectSpec;
+  handDump?: HandDumpEffectSpec;
+  lastShotAmplify?: LastShotAmplifyEffectSpec;
 }
 
 export interface CardDef {
@@ -407,10 +438,12 @@ export interface CardDef {
   onDepleteEffects?: CardEffectBundle;
   /** Optional fallback effect bundle fired when TRIGGER_ON_EXPIRE card expires via play countdown. */
   onExpireEffects?: CardEffectBundle;
-  /** Optional shooter ballistics metadata for magazine chambering, recoil, heat, and bloom. */
-  ballistics?: CardBallistics;
   /** Optional reactive effect bundle fired when card is manually discarded from magazine. */
   onDiscardEffects?: CardEffectBundle;
+  /** Optional volatile payload bundle fired when this card is overdrawn at full hand capacity. */
+  onOverdrawEffects?: CardEffectBundle;
+  /** Optional shooter ballistics metadata for magazine chambering, recoil, heat, and bloom. */
+  ballistics?: CardBallistics;
   /** Optional soft recoil / fire-rate recovery weight in seconds (light ~0.10-0.15s, medium ~0.24-0.32s, heavy ~0.45-0.52s). */
   recoilWeight?: number;
   /** Optional declarative sequence/chamber synergy hook identifier. */
@@ -429,6 +462,71 @@ export interface CardInstance {
   playsUntilExpire: number | null;
   killCharge: number;
   isInterference?: boolean;
+  /** Synthesis tier for forged cards (1..MAX_FUSION_TIER). */
+  fusionTier?: number;
+  /** Safe duration multiplier applied to forged card effects. */
+  durationScale?: number;
+}
+
+export interface SynthesisRecipeDef {
+  id: string;
+  name: string;
+  inputs: [string, string];
+  resultCardId: string;
+  durationScale: number;
+  powerBonus?: number;
+  description?: string;
+}
+
+export interface TagSynthesisRuleDef {
+  id: string;
+  name: string;
+  tags: [string, string];
+  resultCardId: string;
+  durationScale: number;
+  powerBonus?: number;
+  priority?: number;
+}
+
+export interface SynthesisRecipesData {
+  recipes: SynthesisRecipeDef[];
+  tagRules: TagSynthesisRuleDef[];
+}
+
+export interface SynthesisMatchResult {
+  mode: 'recipe' | 'tag_pair';
+  recipeId: string;
+  recipeName: string;
+  resultCardId: string;
+  fusionTier: number;
+  durationScale: number;
+  inheritedUpgradeLevel: number;
+  inheritedOverlimitStacks: number;
+  estimatedPowerMul: number;
+}
+
+export interface SynthesisPreviewPair {
+  indexA: number;
+  indexB: number;
+  uidA: string;
+  uidB: string;
+  match: SynthesisMatchResult;
+}
+
+export interface SynthesisSnapshotPair {
+  indexA: number;
+  indexB: number;
+  cardIdA: string;
+  cardIdB: string;
+  match: SynthesisMatchResult;
+}
+
+export interface SynthesisSnapshotState {
+  availablePairCount: number;
+  topPair: SynthesisSnapshotPair | null;
+  pendingSequenceCardId: string | null;
+  totalSynthesized: number;
+  lastSynthesizedCardId: string | null;
 }
 
 export interface EnemyDef {
@@ -681,6 +779,7 @@ export interface Projectile {
   applyRearVulnerableSec?: number;
   condensedCount: number;
   resonanceCount: number;
+  fromOverdraw?: boolean;
   spriteId: string;
   hitIds: Set<string>;
 }
@@ -890,6 +989,7 @@ export interface DeckState {
   playedCount: number;
   discardCount: number;
   roomDiscardCount: number;
+  overdrawCount: number;
   maxHandSize: number;
 }
 
@@ -901,6 +1001,8 @@ export interface RunStats {
   ephemeralGenerated: number;
   ephemeralExpired: number;
   standardDepleted: number;
+  cardsOverdrawn: number;
+  cardsSynthesized: number;
   maxSingleHit: number;
   peakProjectiles: number;
   condensedMerges: number;
@@ -924,6 +1026,7 @@ export interface AudioEvent {
     | 'kill'
     | 'card_play'
     | 'card_gen'
+    | 'card_synth'
     | 'bt_enter'
     | 'bt_exit'
     | 'bt_heartbeat'
@@ -994,6 +1097,7 @@ export interface EngineSnapshot {
   verdictStacks: number;
   cascadeStreak: number;
   cascadeTier: number;
+  lastShotStreak: number;
   swarmFocusActive: boolean;
   swarmLinkCount: number;
   perfectBulletTimeActive: boolean;
@@ -1008,5 +1112,8 @@ export interface EngineSnapshot {
   recoilImpulse: number;
   magazineComboTier: number;
   chamberCardId: string | null;
+  cardsOverdrawn: number;
+  overdrawFlashActive: boolean;
+  synthesis: SynthesisSnapshotState;
   stats: RunStats;
 }

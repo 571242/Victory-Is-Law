@@ -42,7 +42,9 @@ const hud = new GameHud({
   onReorderHand: (fromIndex, toIndex) => {
     if (hud.isAnyModalOpen() || engine.phase !== 'playing') return;
     audio.unlock();
-    engine.reorderHand(fromIndex, toIndex);
+    if (engine.reorderHand(fromIndex, toIndex)) {
+      hud.announce(`已调整弹夹顺序：槽位 ${fromIndex + 1} → ${toIndex + 1}`);
+    }
   },
   onDiscardHand: (index) => {
     if (hud.isAnyModalOpen() || engine.phase !== 'playing') return;
@@ -58,6 +60,16 @@ const hud = new GameHud({
     if (hud.isAnyModalOpen() || engine.phase !== 'playing') return;
     audio.unlock();
     engine.rotateHand(direction);
+  },
+  onFuseHandPair: (indexA, indexB) => {
+    if (hud.isAnyModalOpen() || engine.phase !== 'playing') return false;
+    audio.unlock();
+    return Boolean(engine.fuseHandCards(indexA, indexB));
+  },
+  onQuickFuse: () => {
+    if (hud.isAnyModalOpen() || engine.phase !== 'playing') return false;
+    audio.unlock();
+    return Boolean(engine.quickFuseTopPair());
   },
   onPickReward: (index) => {
     engine.pickReward(index);
@@ -136,12 +148,39 @@ window.addEventListener('keydown', (e) => {
     engine.playAnchoredCard(0);
   } else if (e.code === 'KeyE') {
     engine.playAnchoredCard(1);
-  } else if (e.code === 'KeyZ') {
-    engine.swapHand(0, 1);
   } else if (e.code === 'KeyX') {
     engine.discardHandCard(0);
+  } else if (e.code === 'KeyZ') {
+    if (engine.swapHand(0, 1)) {
+      hud.announce('已交换 1 号与 2 号弹夹膛位');
+    }
+  } else if (e.code === 'KeyC') {
+    hud.toggleSynthesisMode();
+    hud.sync(engine);
+    hud.announce(
+      hud.isSynthesisModeActive()
+        ? '已进入卡牌合成模式：选择两张兼容手牌即可锻造。'
+        : '已退出卡牌合成模式。'
+    );
+  } else if (e.code === 'KeyV') {
+    if (engine.quickFuseTopPair()) {
+      hud.clearSynthesisMode();
+      hud.sync(engine);
+      hud.announce('快捷合成成功！锻造牌已加入手牌。');
+    }
   } else if (e.code === 'KeyR') {
-    engine.swapHandSlots(0, 1);
+    if (hud.isSynthesisModeActive()) {
+      if (engine.quickFuseTopPair()) {
+        hud.clearSynthesisMode();
+        hud.sync(engine);
+        hud.announce('快捷合成成功！锻造牌已加入手牌。');
+      }
+    } else {
+      engine.swapHandSlots(0, 1);
+    }
+  } else if (e.code === 'Escape' && hud.isSynthesisModeActive()) {
+    hud.clearSynthesisMode();
+    hud.sync(engine);
   } else if (e.code === 'BracketLeft') {
     engine.rotateHand('left');
   } else if (e.code === 'BracketRight') {
@@ -152,6 +191,9 @@ window.addEventListener('keydown', (e) => {
       if (e.altKey) {
         e.preventDefault();
         engine.swapHandSlots(0, num === 1 ? 1 : num - 1);
+      } else if (hud.isSynthesisModeActive()) {
+        hud.handleSynthesisDigit(engine, num - 1);
+        hud.sync(engine);
       } else {
         engine.playHandCard(num - 1);
       }
@@ -221,8 +263,10 @@ export interface VictoryLawDebugApi {
   playAnchored: (index: number) => boolean;
   playHand: (index: number) => boolean;
   reorderHand: (fromIndex: number, toIndex: number) => boolean;
-  swapHand: (idxA: number, idxB: number) => boolean;
-  rotateMagazine: (direction?: 1 | -1) => boolean;
+  swapHand: (indexA: number, indexB: number) => boolean;
+  rotateMagazine: (dir?: 1 | -1) => boolean;
+  fuseHandPair: (indexA: number, indexB: number) => boolean;
+  quickFuse: () => boolean;
   pickReward: (index: number) => boolean;
   jumpToEndlessFloor: (floor: number) => EngineSnapshot;
   spawnStressProjectiles: (count: number) => EngineSnapshot;
@@ -261,21 +305,11 @@ window.__VICTORY_LAW__ = {
   },
   playAnchored: (index) => engine.playAnchoredCard(index),
   playHand: (index) => engine.playHandCard(index),
-  reorderHand: (fromIndex, toIndex) => {
-    const ok = engine.reorderHand(fromIndex, toIndex);
-    hud.sync(engine);
-    return ok;
-  },
-  swapHand: (idxA, idxB) => {
-    const ok = engine.swapHand(idxA, idxB);
-    hud.sync(engine);
-    return ok;
-  },
-  rotateMagazine: (direction = 1) => {
-    const ok = engine.rotateMagazine(direction);
-    hud.sync(engine);
-    return ok;
-  },
+  reorderHand: (fromIndex, toIndex) => engine.reorderHand(fromIndex, toIndex),
+  swapHand: (indexA, indexB) => engine.swapHand(indexA, indexB),
+  rotateMagazine: (dir = 1) => engine.rotateMagazine(dir),
+  fuseHandPair: (indexA, indexB) => Boolean(engine.fuseHandCards(indexA, indexB)),
+  quickFuse: () => Boolean(engine.quickFuseTopPair()),
   pickReward: (index) => engine.pickReward(index),
   jumpToEndlessFloor: (floor) => {
     engine.mode = 'endless';

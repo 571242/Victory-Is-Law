@@ -948,42 +948,32 @@ export class CanvasRenderer {
     );
     const bloomRadius = Math.min(18, mag.spreadBloomDeg * 0.65);
     const tactileRecoil = this.reducedMotion ? 0 : engine.tactile.recoilLevel;
-    const kickOffset = this.reducedMotion
-      ? 0
-      : Math.max(mag.recoilImpulse * 8, tactileRecoil * 12);
-    const r = 10 + bloomRadius + kickOffset;
-    const inner = Math.max(4, r - 4);
-    const outer = r + 6 + tactileRecoil * 4;
-
-    let strokeColor = '#22d3ee';
-    if (engine.player.bulletTimeActive) {
-      strokeColor = '#fde047';
-    } else if (heatRatio >= 0.72) {
-      strokeColor = '#fb7185';
-    } else if (heatRatio >= 0.4 || tactileRecoil >= 0.72) {
-      strokeColor = '#fb923c';
-    }
+    const kickOffset = this.reducedMotion ? 0 : mag.recoilImpulse * 8;
+    const ringRadius = 10 + Math.max(tactileRecoil * 12, bloomRadius + kickOffset);
+    const gap = Math.max(4, ringRadius - 4);
+    const tickLen = 6 + tactileRecoil * 4;
+    const reticleColor = engine.player.bulletTimeActive
+      ? '#fde047'
+      : heatRatio >= 0.72
+        ? '#fb7185'
+        : heatRatio >= 0.4 || tactileRecoil >= 0.72
+          ? '#fb923c'
+          : '#22d3ee';
 
     ctx.save();
-    ctx.strokeStyle = strokeColor;
+    ctx.strokeStyle = reticleColor;
     ctx.lineWidth = heatRatio >= 0.72 || tactileRecoil >= 0.72 ? 2.1 : 1.6;
     ctx.beginPath();
-    ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.moveTo(x - outer, y);
-    ctx.lineTo(x - inner, y);
-    ctx.moveTo(x + inner, y);
-    ctx.lineTo(x + outer, y);
-    ctx.moveTo(x, y - outer);
-    ctx.lineTo(x, y - inner);
-    ctx.moveTo(x, y + inner);
-    ctx.lineTo(x, y + outer);
+    ctx.arc(x, y, ringRadius, 0, Math.PI * 2);
+    ctx.moveTo(x - (gap + tickLen), y);
+    ctx.lineTo(x - gap, y);
+    ctx.moveTo(x + gap, y);
+    ctx.lineTo(x + (gap + tickLen), y);
+    ctx.moveTo(x, y - (gap + tickLen));
+    ctx.lineTo(x, y - gap);
+    ctx.moveTo(x, y + gap);
+    ctx.lineTo(x, y + (gap + tickLen));
     ctx.stroke();
-
-    // Subtle center precision dot
-    ctx.fillStyle = strokeColor;
-    ctx.beginPath();
-    ctx.arc(x, y, 1.8, 0, Math.PI * 2);
-    ctx.fill();
 
     if (heatRatio > 0.05) {
       ctx.strokeStyle = heatRatio >= 0.72 ? '#f43f5e' : '#fb923c';
@@ -992,12 +982,18 @@ export class CanvasRenderer {
       ctx.arc(
         x,
         y,
-        r + 3.5,
+        ringRadius + 3.5,
         -Math.PI * 0.5,
         -Math.PI * 0.5 + Math.PI * 2 * heatRatio
       );
       ctx.stroke();
     }
+
+    // Subtle center precision dot
+    ctx.fillStyle = reticleColor;
+    ctx.beginPath();
+    ctx.arc(x, y, 1.8, 0, Math.PI * 2);
+    ctx.fill();
     ctx.restore();
   }
 
