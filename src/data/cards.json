@@ -1718,5 +1718,632 @@
         "spriteId": "proj_hex_shard"
       }
     }
+  },
+  {
+    "id": "eject_shrapnel_casing",
+    "name": "黄铜破片弹壳",
+    "nameEn": "Brass Shrapnel Casing",
+    "lifecycle": "STANDARD",
+    "category": "DIRECT_STRIKE",
+    "archetype": "universal",
+    "rarity": "common",
+    "cost": 1,
+    "maxUses": 6,
+    "recoilWeight": 0.15,
+    "sequenceHook": "eject_shrapnel_casing",
+    "spriteId": "card_eject_shrapnel_casing",
+    "description": "【弃牌连携·轻后座】打出发射破片散弹；手动退壳弃牌时向瞄准扇区喷射黄铜破片并强化下一发弹药伤害。",
+    "tags": ["discard", "eject", "projectile", "shrapnel"],
+    "overlimitScalable": true,
+    "effects": {
+      "fireProjectile": {
+        "count": 3,
+        "damageMul": 0.85,
+        "speed": 650,
+        "spreadDeg": 24,
+        "radius": 5,
+        "pierce": 1,
+        "spriteId": "proj_brass_shrapnel"
+      }
+    }
+  },
+  {
+    "id": "discard_vent_capacitor",
+    "name": "泄压电容弹匣",
+    "nameEn": "Vent Capacitor",
+    "lifecycle": "STANDARD",
+    "category": "STAT_SURVIVE",
+    "archetype": "universal",
+    "rarity": "common",
+    "cost": 0,
+    "maxUses": 6,
+    "recoilWeight": 0.10,
+    "sequenceHook": "discard_vent_capacitor",
+    "spriteId": "card_discard_vent_capacitor",
+    "description": "【弃牌连携·轻后座】打出回复少量护盾与子弹时间；手动退壳弃牌时返还子弹时间与能量，并赋予下一发穿透。",
+    "tags": ["discard", "eject", "resource", "pierce"],
+    "overlimitScalable": false,
+    "effects": {
+      "statSurvive": { "shield": 10 },
+      "gainBulletTime": 10
+    }
+  },
+  {
+    "id": "shell_recycler_loader",
+    "name": "弹壳回收装填器",
+    "nameEn": "Shell Recycler Loader",
+    "lifecycle": "STANDARD",
+    "category": "GENERATOR",
+    "archetype": "universal",
+    "rarity": "common",
+    "cost": 1,
+    "maxUses": 6,
+    "recoilWeight": 0.12,
+    "sequenceHook": "shell_recycler_loader",
+    "spriteId": "card_shell_recycler_loader",
+    "description": "【弃牌连携·轻后座】打出抽 1 张牌并射击；手动退壳弃牌时立刻补抽 1 张并提升本房奇数槽位伤害。",
+    "tags": ["discard", "eject", "draw", "odd"],
+    "overlimitScalable": true,
+    "effects": {
+      "drawCards": 1,
+      "fireProjectile": {
+        "count": 2,
+        "damageMul": 0.9,
+        "speed": 670,
+        "spreadDeg": 14,
+        "radius": 5,
+        "spriteId": "proj_brass_shrapnel"
+      }
+    }
+  },
+  {
+    "id": "scrap_salvo_primer",
+    "name": "废壳齐射底火",
+    "nameEn": "Scrap Salvo Primer",
+    "lifecycle": "STANDARD",
+    "category": "DIRECT_STRIKE",
+    "archetype": "barrage",
+    "rarity": "rare",
+    "cost": 1,
+    "maxUses": 5,
+    "recoilWeight": 0.28,
+    "sequenceHook": "scrap_salvo_primer",
+    "spriteId": "card_scrap_salvo_primer",
+    "description": "【弃牌连携·中后座】本房每弃置 1 张牌，额外齐射 1 发追踪破片；手动弃牌同样触发齐射。",
+    "tags": ["discard", "eject", "projectile", "homing"],
+    "overlimitScalable": true,
+    "effects": {
+      "fireProjectile": {
+        "count": 2,
+        "damageMul": 0.78,
+        "speed": 640,
+        "spreadDeg": 26,
+        "radius": 5,
+        "homing": 5.2,
+        "spriteId": "proj_brass_shrapnel"
+      }
+    }
+  },
+  {
+    "id": "hot_brass_overload",
+    "name": "炽热黄铜过载",
+    "nameEn": "Hot Brass Overload",
+    "lifecycle": "STANDARD",
+    "category": "CURSE_DEBUFF",
+    "archetype": "universal",
+    "rarity": "rare",
+    "cost": 1,
+    "maxUses": 5,
+    "recoilWeight": 0.25,
+    "sequenceHook": "hot_brass_overload",
+    "spriteId": "card_hot_brass_overload",
+    "description": "【弃牌连携·中后座】打出灼烧范围内敌人；手动退壳弃牌时引燃周围敌人并为下一发弹药附魔灼烧。",
+    "tags": ["discard", "eject", "burn", "debuff"],
+    "overlimitScalable": true,
+    "effects": {
+      "debuffEnemies": { "radius": 240, "burnDps": 20, "durationSec": 4.0 },
+      "fireProjectile": {
+        "count": 2,
+        "damageMul": 0.9,
+        "speed": 660,
+        "spreadDeg": 16,
+        "radius": 5.5,
+        "spriteId": "proj_brass_shrapnel"
+      }
+    }
+  },
+  {
+    "id": "ejection_magnet_coil",
+    "name": "退壳磁吸线圈",
+    "nameEn": "Ejection Magnet Coil",
+    "lifecycle": "STANDARD",
+    "category": "TACTICAL",
+    "archetype": "universal",
+    "rarity": "rare",
+    "cost": 1,
+    "maxUses": 5,
+    "recoilWeight": 0.30,
+    "sequenceHook": "ejection_magnet_coil",
+    "spriteId": "card_ejection_magnet_coil",
+    "description": "【弃牌连携·中后座】打出制造磁吸牵引；手动退壳弃牌时将敌人聚拢并施加易伤，强化下一发弹药。",
+    "tags": ["discard", "eject", "tactical", "pull"],
+    "overlimitScalable": false,
+    "effects": {
+      "tactical": { "kind": "black_hole", "radius": 210, "power": 0.95 },
+      "debuffEnemies": { "radius": 220, "vulnerableMul": 1.3, "durationSec": 4.0 }
+    }
+  },
+  {
+    "id": "jettison_rail_slug",
+    "name": "抛壳磁轨独头弹",
+    "nameEn": "Jettison Rail Slug",
+    "lifecycle": "STANDARD",
+    "category": "DIRECT_STRIKE",
+    "archetype": "verdict",
+    "rarity": "epic",
+    "cost": 2,
+    "maxUses": 4,
+    "recoilWeight": 0.45,
+    "sequenceHook": "jettison_rail_slug",
+    "spriteId": "card_jettison_rail_slug",
+    "description": "【弃牌连携·重后座】打出倾泻高穿磁轨独头弹；若从 1 号膛位手动退壳弃牌，自动射出贯穿激光束！",
+    "tags": ["discard", "eject", "pierce", "rail"],
+    "overlimitScalable": true,
+    "effects": {
+      "fireProjectile": {
+        "count": 1,
+        "damageMul": 2.35,
+        "speed": 960,
+        "spreadDeg": 0,
+        "radius": 7.5,
+        "pierce": 5,
+        "isLaser": true,
+        "spriteId": "proj_rail_slug"
+      }
+    }
+  },
+  {
+    "id": "law_of_spent_brass",
+    "name": "余壳即律法",
+    "nameEn": "Law of Spent Brass",
+    "lifecycle": "STANDARD",
+    "category": "BUFF_LAW",
+    "archetype": "universal",
+    "rarity": "law",
+    "cost": 2,
+    "maxUses": 3,
+    "recoilWeight": 0.50,
+    "sequenceHook": "law_of_spent_brass",
+    "spriteId": "card_law_of_spent_brass",
+    "description": "【弃牌终律·重后座】开启余壳律法：每累计弃牌 3 次免费触发三重连锁爆发，并连续强化接下来 2 发弹药！",
+    "tags": ["discard", "eject", "law", "cascade"],
+    "overlimitScalable": true,
+    "effects": {
+      "addBuffLaw": { "durationSec": 18, "damageMul": 1.15, "critChanceAdd": 0.08 },
+      "drawCards": 1
+    }
+  },
+  {
+    "id": "tactical_slide_swap",
+    "name": "战术滑膛换位",
+    "nameEn": "Tactical Slide Swap",
+    "lifecycle": "STANDARD",
+    "category": "TACTICAL",
+    "archetype": "universal",
+    "rarity": "common",
+    "cost": 0,
+    "maxUses": 7,
+    "recoilWeight": 0.10,
+    "sequenceHook": "tactical_slide_swap",
+    "spriteId": "card_tactical_slide_swap",
+    "description": "【换牌连携·轻后座】0 费互换 1 号与 2 号弹膛，射出快枪光弹并大幅提升下一发暴击率。",
+    "tags": ["swap", "reorder", "projectile", "crit"],
+    "overlimitScalable": true,
+    "effects": {
+      "fireProjectile": {
+        "count": 1,
+        "damageMul": 0.95,
+        "speed": 740,
+        "spreadDeg": 4,
+        "radius": 5,
+        "spriteId": "proj_cadence_bolt"
+      }
+    }
+  },
+  {
+    "id": "chamber_index_pulse",
+    "name": "弹膛分度脉冲",
+    "nameEn": "Chamber Index Pulse",
+    "lifecycle": "STANDARD",
+    "category": "TACTICAL",
+    "archetype": "universal",
+    "rarity": "common",
+    "cost": 0,
+    "maxUses": 6,
+    "recoilWeight": 0.14,
+    "sequenceHook": "chamber_index_pulse",
+    "spriteId": "card_chamber_index_pulse",
+    "description": "【换牌连携·轻后座】向前轮转弹夹 1 格，为下一发激活 1 号首弹增幅并回复少量护盾。",
+    "tags": ["swap", "rotate", "reorder", "first_bullet"],
+    "overlimitScalable": false,
+    "effects": {
+      "statSurvive": { "shield": 8 },
+      "fireProjectile": {
+        "count": 2,
+        "damageMul": 0.82,
+        "speed": 700,
+        "spreadDeg": 12,
+        "radius": 4.5,
+        "spriteId": "proj_cadence_bolt"
+      }
+    }
+  },
+  {
+    "id": "parity_flip_barrel",
+    "name": "奇偶翻转枪管",
+    "nameEn": "Parity Flip Barrel",
+    "lifecycle": "STANDARD",
+    "category": "ATTACK_MOD",
+    "archetype": "universal",
+    "rarity": "rare",
+    "cost": 1,
+    "maxUses": 5,
+    "recoilWeight": 0.24,
+    "sequenceHook": "parity_flip_barrel",
+    "spriteId": "card_parity_flip_barrel",
+    "description": "【换牌连携·中后座】翻转弹夹内所有奇偶槽位，并在短时间内使首弹与奇偶膛位加成翻倍。",
+    "tags": ["swap", "reorder", "parity", "attack_mod"],
+    "overlimitScalable": true,
+    "effects": {
+      "addAttackMod": { "durationSec": 4.0, "bonusProjectiles": 1, "critChanceAdd": 0.08 }
+    }
+  },
+  {
+    "id": "kinetic_rack_shift",
+    "name": "动能拉栓齐射",
+    "nameEn": "Kinetic Rack Shift",
+    "lifecycle": "STANDARD",
+    "category": "ATTACK_MOD",
+    "archetype": "barrage",
+    "rarity": "rare",
+    "cost": 1,
+    "maxUses": 5,
+    "recoilWeight": 0.26,
+    "sequenceHook": "kinetic_rack_shift",
+    "spriteId": "card_kinetic_rack_shift",
+    "description": "【换牌连携·中后座】开火前每次换位或轮转弹夹都会蓄积额外弹道，最多叠加 4 层倾泻而出。",
+    "tags": ["swap", "reorder", "projectile", "barrage"],
+    "overlimitScalable": true,
+    "effects": {
+      "fireProjectile": {
+        "count": 2,
+        "damageMul": 0.92,
+        "speed": 720,
+        "spreadDeg": 20,
+        "radius": 5,
+        "bounces": 1,
+        "spriteId": "proj_cadence_bolt"
+      }
+    }
+  },
+  {
+    "id": "twin_chamber_sync",
+    "name": "双膛同步器",
+    "nameEn": "Twin Chamber Sync",
+    "lifecycle": "STANDARD",
+    "category": "TACTICAL",
+    "archetype": "universal",
+    "rarity": "rare",
+    "cost": 1,
+    "maxUses": 5,
+    "recoilWeight": 0.28,
+    "sequenceHook": "twin_chamber_sync",
+    "spriteId": "card_twin_chamber_sync",
+    "description": "【换牌连携·中后座】将末位弹药旋入 1 号膛位，并确保下一次射击必定触发邻位连携组合。",
+    "tags": ["swap", "rotate", "pair", "sequence"],
+    "overlimitScalable": false,
+    "effects": {
+      "fireProjectile": {
+        "count": 2,
+        "damageMul": 1.0,
+        "speed": 700,
+        "spreadDeg": 10,
+        "radius": 5,
+        "spriteId": "proj_cadence_bolt"
+      },
+      "gainBulletTime": 8
+    }
+  },
+  {
+    "id": "revolver_spin_gambit",
+    "name": "转轮豪赌齐射",
+    "nameEn": "Revolver Spin Gambit",
+    "lifecycle": "STANDARD",
+    "category": "DIRECT_STRIKE",
+    "archetype": "barrage",
+    "rarity": "epic",
+    "cost": 2,
+    "maxUses": 4,
+    "recoilWeight": 0.32,
+    "sequenceHook": "revolver_spin_gambit",
+    "spriteId": "card_revolver_spin_gambit",
+    "description": "【换牌连携·中后座】连续轮转弹夹 3 次，每次轮转都会顺势射出一轮扇形弹幕！",
+    "tags": ["swap", "rotate", "projectile", "burst"],
+    "overlimitScalable": true,
+    "effects": {
+      "fireProjectile": {
+        "count": 2,
+        "damageMul": 0.72,
+        "speed": 690,
+        "spreadDeg": 24,
+        "radius": 5,
+        "spriteId": "proj_cadence_bolt"
+      }
+    }
+  },
+  {
+    "id": "breach_order_breaker",
+    "name": "破序穿甲重弹",
+    "nameEn": "Breach Order Breaker",
+    "lifecycle": "STANDARD",
+    "category": "DIRECT_STRIKE",
+    "archetype": "verdict",
+    "rarity": "epic",
+    "cost": 2,
+    "maxUses": 4,
+    "recoilWeight": 0.46,
+    "sequenceHook": "breach_order_breaker",
+    "spriteId": "card_breach_order_breaker",
+    "description": "【换牌连携·重后座】沉重穿甲重弹；若刚通过换位或轮转进入 1 号膛位，伤害大幅飙升！",
+    "tags": ["swap", "reorder", "pierce", "finisher"],
+    "overlimitScalable": true,
+    "effects": {
+      "fireProjectile": {
+        "count": 1,
+        "damageMul": 2.15,
+        "speed": 920,
+        "spreadDeg": 0,
+        "radius": 8,
+        "pierce": 4,
+        "spriteId": "proj_rail_slug"
+      }
+    }
+  },
+  {
+    "id": "law_of_chamber_order",
+    "name": "弹膛秩序律法",
+    "nameEn": "Law of Chamber Order",
+    "lifecycle": "STANDARD",
+    "category": "BUFF_LAW",
+    "archetype": "universal",
+    "rarity": "law",
+    "cost": 2,
+    "maxUses": 3,
+    "recoilWeight": 0.52,
+    "sequenceHook": "law_of_chamber_order",
+    "spriteId": "card_law_of_chamber_order",
+    "description": "【换牌终律·重后座】确立弹膛秩序：每次换位或轮转都会为 1 号首弹赋予高额伤害与额外墙壁弹射！",
+    "tags": ["swap", "reorder", "law", "bounce"],
+    "overlimitScalable": true,
+    "effects": {
+      "addBuffLaw": { "durationSec": 18, "damageMul": 1.15, "fireRateMul": 1.12 },
+      "addAttackMod": { "durationSec": 8, "bounceAdd": 1 }
+    }
+  },
+  {
+    "id": "seq_spark_relay",
+    "name": "序列火花中继",
+    "nameEn": "Sequence Spark Relay",
+    "lifecycle": "STANDARD",
+    "category": "GENERATOR",
+    "archetype": "cascade",
+    "rarity": "common",
+    "cost": 0,
+    "maxUses": 6,
+    "recoilWeight": 0.12,
+    "sequenceHook": "seq_spark_relay",
+    "spriteId": "card_seq_spark_relay",
+    "description": "【顺序连锁·轻后座】起手连携弹；从 1 号膛位打出时为下一发弹药充能连锁闪电。",
+    "tags": ["chain", "sequence", "cascade", "opener"],
+    "overlimitScalable": true,
+    "effects": {
+      "fireProjectile": {
+        "count": 2,
+        "damageMul": 0.88,
+        "speed": 720,
+        "spreadDeg": 12,
+        "radius": 4.5,
+        "spriteId": "proj_cadence_bolt"
+      }
+    }
+  },
+  {
+    "id": "cadence_link_bolt",
+    "name": "节拍衔接弹",
+    "nameEn": "Cadence Link Bolt",
+    "lifecycle": "STANDARD",
+    "category": "ATTACK_MOD",
+    "archetype": "cascade",
+    "rarity": "common",
+    "cost": 1,
+    "maxUses": 6,
+    "recoilWeight": 0.14,
+    "sequenceHook": "cadence_link_bolt",
+    "spriteId": "card_cadence_link_bolt",
+    "description": "【顺序连锁·轻后座】承接弹道或衍生牌之后射出，延长顺序连击并显著缓解后座延迟。",
+    "tags": ["chain", "sequence", "projectile", "cascade"],
+    "overlimitScalable": true,
+    "effects": {
+      "fireProjectile": {
+        "count": 2,
+        "damageMul": 1.0,
+        "speed": 740,
+        "spreadDeg": 10,
+        "radius": 5,
+        "bounces": 1,
+        "spriteId": "proj_cadence_bolt"
+      }
+    }
+  },
+  {
+    "id": "triad_resonance_arc",
+    "name": "三元共振电弧",
+    "nameEn": "Triad Resonance Arc",
+    "lifecycle": "STANDARD",
+    "category": "DIRECT_STRIKE",
+    "archetype": "universal",
+    "rarity": "rare",
+    "cost": 1,
+    "maxUses": 5,
+    "recoilWeight": 0.26,
+    "sequenceHook": "triad_resonance_arc",
+    "spriteId": "card_triad_resonance_arc",
+    "description": "【顺序连锁·中后座】作为连续第 3 种不同类别牌打出时，额外引爆三目标共振电弧！",
+    "tags": ["chain", "sequence", "triplet", "lightning"],
+    "overlimitScalable": true,
+    "effects": {
+      "fireProjectile": {
+        "count": 2,
+        "damageMul": 1.05,
+        "speed": 730,
+        "spreadDeg": 16,
+        "radius": 5.5,
+        "spriteId": "proj_triad_arc"
+      }
+    }
+  },
+  {
+    "id": "odd_chamber_amplifier",
+    "name": "奇数膛位增幅弹",
+    "nameEn": "Odd Chamber Amplifier",
+    "lifecycle": "STANDARD",
+    "category": "ATTACK_MOD",
+    "archetype": "barrage",
+    "rarity": "rare",
+    "cost": 1,
+    "maxUses": 5,
+    "recoilWeight": 0.24,
+    "sequenceHook": "odd_chamber_amplifier",
+    "spriteId": "card_odd_chamber_amplifier",
+    "description": "【顺序连锁·中后座】从奇数槽位射出时，为下一发弹药赋予高额增伤与命中分裂！",
+    "tags": ["chain", "sequence", "odd", "split"],
+    "overlimitScalable": true,
+    "effects": {
+      "fireProjectile": {
+        "count": 2,
+        "damageMul": 0.98,
+        "speed": 710,
+        "spreadDeg": 14,
+        "radius": 5,
+        "spriteId": "proj_cadence_bolt"
+      }
+    }
+  },
+  {
+    "id": "even_chamber_stabilizer",
+    "name": "偶数膛位稳压弹",
+    "nameEn": "Even Chamber Stabilizer",
+    "lifecycle": "STANDARD",
+    "category": "STAT_SURVIVE",
+    "archetype": "universal",
+    "rarity": "common",
+    "cost": 1,
+    "maxUses": 6,
+    "recoilWeight": 0.15,
+    "sequenceHook": "even_chamber_stabilizer",
+    "spriteId": "card_even_chamber_stabilizer",
+    "description": "【顺序连锁·轻后座】从偶数槽位射出时，大幅降低下一发后座并回复子弹时间。",
+    "tags": ["chain", "sequence", "even", "recoil"],
+    "overlimitScalable": false,
+    "effects": {
+      "statSurvive": { "shield": 12 },
+      "fireProjectile": {
+        "count": 1,
+        "damageMul": 0.95,
+        "speed": 720,
+        "spreadDeg": 6,
+        "radius": 5,
+        "spriteId": "proj_cadence_bolt"
+      }
+    }
+  },
+  {
+    "id": "domino_tracer_round",
+    "name": "多米诺曳光弹",
+    "nameEn": "Domino Tracer Round",
+    "lifecycle": "STANDARD",
+    "category": "GENERATOR",
+    "archetype": "cascade",
+    "rarity": "rare",
+    "cost": 1,
+    "maxUses": 5,
+    "recoilWeight": 0.28,
+    "sequenceHook": "domino_tracer_round",
+    "spriteId": "card_domino_tracer_round",
+    "description": "【顺序连锁·中后座】射出曳光弹并预热下一张弹夹牌，提升其伤害并锁定邻位连携。",
+    "tags": ["chain", "sequence", "cascade", "pair"],
+    "overlimitScalable": true,
+    "effects": {
+      "fireProjectile": {
+        "count": 2,
+        "damageMul": 1.0,
+        "speed": 750,
+        "spreadDeg": 12,
+        "radius": 5,
+        "homing": 3.5,
+        "spriteId": "proj_triad_arc"
+      },
+      "generateCard": { "cardId": "temp_shard_bolt", "count": 1, "toHand": true }
+    }
+  },
+  {
+    "id": "crescendo_rail_finale",
+    "name": "渐强磁轨终章",
+    "nameEn": "Crescendo Rail Finale",
+    "lifecycle": "STANDARD",
+    "category": "DIRECT_STRIKE",
+    "archetype": "verdict",
+    "rarity": "epic",
+    "cost": 2,
+    "maxUses": 4,
+    "recoilWeight": 0.48,
+    "sequenceHook": "crescendo_rail_finale",
+    "spriteId": "card_crescendo_rail_finale",
+    "description": "【顺序连锁·重后座】按当前顺序连击长度成倍放大威力，贯射高能磁轨终结光束！",
+    "tags": ["chain", "sequence", "finisher", "rail"],
+    "overlimitScalable": true,
+    "effects": {
+      "fireProjectile": {
+        "count": 1,
+        "damageMul": 2.25,
+        "speed": 1000,
+        "spreadDeg": 0,
+        "radius": 8,
+        "pierce": 6,
+        "isLaser": true,
+        "spriteId": "proj_rail_slug"
+      }
+    }
+  },
+  {
+    "id": "law_of_unbroken_cadence",
+    "name": "不绝节拍律法",
+    "nameEn": "Law of Unbroken Cadence",
+    "lifecycle": "STANDARD",
+    "category": "BUFF_LAW",
+    "archetype": "cascade",
+    "rarity": "law",
+    "cost": 2,
+    "maxUses": 3,
+    "recoilWeight": 0.50,
+    "sequenceHook": "law_of_unbroken_cadence",
+    "spriteId": "card_law_of_unbroken_cadence",
+    "description": "【连锁终律·重后座】锁定顺序连击不断档，每次触发三重连锁自动补发免费衍生电弧！",
+    "tags": ["chain", "sequence", "cascade", "law"],
+    "overlimitScalable": true,
+    "effects": {
+      "addBuffLaw": { "durationSec": 18, "damageMul": 1.15, "autoChainNext": true },
+      "generateCard": { "cardId": "temp_shard_bolt", "count": 1, "toHand": true }
+    }
   }
 ]

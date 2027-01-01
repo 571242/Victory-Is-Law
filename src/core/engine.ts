@@ -34,12 +34,15 @@ import {
   chargeKillSpecialCards,
   createCardInstance,
   createInitialDeck,
+  discardCard,
   drawCards,
   findShieldBreakAutoCards,
   generateEphemeralCard,
   purgeEphemeralOnRoomExit,
   rechargeStandardCardUses,
   resolveCardPostPlay,
+  rotateMagazine,
+  swapMagazineSlots,
   tickAnchoredCooldowns,
   upgradeRandomCards
 } from './cards.ts';
@@ -68,6 +71,10 @@ import {
   buildHazardAltarOptions,
   buildLawSwitchOptions
 } from './roomEvents.ts';
+import {
+  SequenceComboEngine,
+  type SequenceEvalResult
+} from './sequenceCombo.ts';
 import { RelicTriggerDispatcher } from './triggers.ts';
 import {
   TactileFeedbackController,
@@ -172,8 +179,10 @@ export class GameEngine {
     return this.relicTriggerDispatcher.totalFired;
   }
   public lastPlayedCardDefId: string | null = null;
+  public readonly sequenceCombo = new SequenceComboEngine(8);
   private resolvingShieldBreakAuto = false;
   private resolvingLifecycleEffect = false;
+  private resolvingSequenceHook = false;
   public activeBattlefieldLaw: BattlefieldLawSpec | null = null;
   public activeLawMod: BattlefieldLawSpec | null = null;
   public playerInLawZone = false;
@@ -257,8 +266,10 @@ export class GameEngine {
     this.bulletTimeWasActive = false;
     this.relicTriggerDispatcher.reset();
     this.lastPlayedCardDefId = null;
+    this.sequenceCombo.reset();
     this.resolvingShieldBreakAuto = false;
     this.resolvingLifecycleEffect = false;
+    this.resolvingSequenceHook = false;
     this.activeBattlefieldLaw = null;
     this.btHeartbeatTimer = 0;
     this.mode = mode;
@@ -696,6 +707,8 @@ export class GameEngine {
     this.playerInLawZone = false;
     this.bursts = [];
     this.relicTriggerDispatcher.resetRoomCaps();
+    this.sequenceCombo.resetRoom();
+    this.deck.roomDiscardCount = 0;
     purgeEphemeralOnRoomExit(this.deck, this.rng, this.bus);
 
     // Position player cleanly inside room away from doors
@@ -841,6 +854,413 @@ export class GameEngine {
     return this.executeCard(card, false);
   }
 
+  public discardHandCard(slotIndex: number): boolean {
+    if (this.phase !== 'playing') return false;
+    const removed = discardCard(this.deck, slotIndex, this.bus);
+    if (!removed) return false;
+
+    const def = getCardDef(removed.defId);
+    const reaction = this.sequenceCombo.recordDiscard();
+    this.handleDiscardSynergyHook(removed, def, slotIndex);
+
+    if (reaction.triggerTripletCascade) {
+      this.triggerTripletCascadeBurst('matching');
+    }
+
+    if (this.deck.hand.length === 0) {
+      this.drawAndTriggerAutoCards(1);
+    }
+    this.pushAudio({ type: 'card_play', combo: this.player.comboCount, intensity: 0.7 });
+    return true;
+  }
+
+  public swapHandSlots(indexA: number, indexB: number): boolean {
+    if (this.phase !== 'playing') return false;
+    const swapped = swapMagazineSlots(this.deck, indexA, indexB, this.bus);
+    if (!swapped) return false;
+    this.sequenceCombo.recordSwapOrRotate(indexA === 0 || indexB === 0);
+    return true;
+  }
+
+  public rotateHand(direction: 'left' | 'right'): boolean {
+    if (this.phase !== 'playing') return false;
+    const rotated = rotateMagazine(this.deck, direction, this.bus);
+    if (!rotated) return false;
+    this.sequenceCombo.recordSwapOrRotate(true);
+    return true;
+  }
+
+  private handleDiscardSynergyHook(
+    card: CardInstance,
+    def: CardDef,
+    slotIndex: number
+  ): void {
+    if (this.resolvingSequenceHook) return;
+    this.resolvingSequenceHook = true;
+    try {
+      const st = this.getStats();
+      const levelScale = 1 + card.upgradeLevel * 0.28 + card.overlimitStacks * 0.45;
+      let empoweredByCard = false;
+
+      if (def.onDiscardEffects) {
+        this.applyCardEffectBundle(card, def, def.onDiscardEffects, st, levelScale, true);
+      }
+
+      switch (def.sequenceHook) {
+        case 'eject_shrapnel_casing': {
+          this.firePlayerVolley(
+            this.player.x,
+            this.player.y,
+            this.player.aimX,
+            this.player.aimY,
+            {
+              count: 5,
+              damageMul: safeMul(0.75, levelScale),
+              speed: 620,
+              spreadDeg: 46,
+              radius: 5,
+              pierce: 1,
+              spriteId: 'proj_brass_shrapnel'
+            },
+            'player'
+          );
+          this.sequenceCombo.empowerNextBullet({ damageMul: 1.2 }, 1);
+          empoweredByCard = true;
+          break;
+        }
+        case 'discard_vent_capacitor': {
+          this.player.bulletTime = Math.min(
+            this.getMaxBulletTime(),
+            this.player.bulletTime + 15 * st.btGainMul
+          );
+          this.player.energy = Math.min(this.player.maxEnergy + 3, this.player.energy + 1);
+          this.sequenceCombo.empowerNextBullet({ pierceAdd: 1 }, 1);
+          empoweredByCard = true;
+          break;
+        }
+        case 'shell_recycler_loader': {
+          this.drawAndTriggerAutoCards(1);
+          this.sequenceCombo.oddSlotDamageBonus = Math.min(
+            0.9,
+            safeAdd(this.sequenceCombo.oddSlotDamageBonus, 0.15)
+          );
+          this.sequenceCombo.empowerNextBullet({ damageMul: 1.15 }, 1);
+          empoweredByCard = true;
+          break;
+        }
+        case 'scrap_salvo_primer': {
+          const shards = Math.min(12, Math.max(1, Math.round(this.sequenceCombo.roomDiscardCount)));
+          this.firePlayerVolley(
+            this.player.x,
+            this.player.y,
+            this.player.aimX,
+            this.player.aimY,
+            {
+              count: shards,
+              damageMul: safeMul(0.65, levelScale),
+              speed: 640,
+              spreadDeg: 32,
+              radius: 5,
+              homing: 5.5,
+              spriteId: 'proj_brass_shrapnel'
+            },
+            'player'
+          );
+          this.sequenceCombo.empowerNextBullet({ damageMul: 1.12 }, 1);
+          empoweredByCard = true;
+          break;
+        }
+        case 'hot_brass_overload': {
+          for (const e of this.enemies) {
+            if (Math.hypot(e.x - this.player.x, e.y - this.player.y) <= 260) {
+              e.burnSec = Math.max(e.burnSec, 4.0);
+              e.burnDps = Math.max(e.burnDps, safeMul(18, st.damageMul));
+            }
+          }
+          this.bursts.push({
+            x: this.player.x,
+            y: this.player.y,
+            radius: 170,
+            color: '#f97316',
+            age: 0,
+            maxAge: 0.3,
+            kind: 'ring'
+          });
+          this.sequenceCombo.empowerNextBullet({ burnDps: 20, damageMul: 1.15 }, 1);
+          empoweredByCard = true;
+          break;
+        }
+        case 'ejection_magnet_coil': {
+          this.resolveTacticalEffect({ kind: 'black_hole', radius: 220, power: 0.8 }, levelScale);
+          for (const e of this.enemies) {
+            if (Math.hypot(e.x - this.player.aimX, e.y - this.player.aimY) <= 240) {
+              e.vulnerableSec = Math.max(e.vulnerableSec, 4.0);
+              e.vulnerableMul = Math.max(e.vulnerableMul, 1.35);
+            }
+          }
+          this.sequenceCombo.empowerNextBullet({ vulnerableMul: 1.35, damageMul: 1.15 }, 1);
+          empoweredByCard = true;
+          break;
+        }
+        case 'jettison_rail_slug': {
+          if (slotIndex === 0) {
+            this.firePlayerVolley(
+              this.player.x,
+              this.player.y,
+              this.player.aimX,
+              this.player.aimY,
+              {
+                count: 1,
+                damageMul: safeMul(2.4, levelScale),
+                speed: 980,
+                spreadDeg: 0,
+                radius: 8,
+                pierce: 6,
+                isLaser: true,
+                spriteId: 'proj_rail_slug'
+              },
+              'player'
+            );
+            this.addShake(6);
+          }
+          this.sequenceCombo.empowerNextBullet({ pierceAdd: 2, damageMul: 1.2 }, 1);
+          empoweredByCard = true;
+          break;
+        }
+        case 'law_of_spent_brass': {
+          this.sequenceCombo.lawOfSpentBrassTimer = Math.max(
+            this.sequenceCombo.lawOfSpentBrassTimer,
+            18
+          );
+          this.sequenceCombo.empowerNextBullet({ damageMul: 1.25, critChanceAdd: 0.15 }, 2);
+          empoweredByCard = true;
+          break;
+        }
+        default:
+          break;
+      }
+
+      if (!empoweredByCard) {
+        // Baseline eject reward: modest next-bullet empowerment for tactical discarding
+        this.sequenceCombo.empowerNextBullet({ damageMul: 1.08 }, 1);
+      }
+    } finally {
+      this.resolvingSequenceHook = false;
+    }
+  }
+
+  private triggerTripletCascadeBurst(kind: 'matching' | 'distinct'): void {
+    const st = this.getStats();
+    const scale = this.sequenceCombo.computeCascadeScaling(this.sequenceCombo.comboLength);
+    this.firePlayerVolley(
+      this.player.x,
+      this.player.y,
+      this.player.aimX,
+      this.player.aimY,
+      {
+        count: kind === 'matching' ? 3 : 4,
+        damageMul: safeMul(0.62, scale),
+        speed: 740,
+        spreadDeg: 28,
+        radius: 5,
+        pierce: 1,
+        homing: 3.5,
+        spriteId: 'proj_triad_arc'
+      },
+      'player'
+    );
+    this.bursts.push({
+      x: this.player.x,
+      y: this.player.y,
+      radius: 120,
+      color: kind === 'matching' ? '#fbbf24' : '#38bdf8',
+      age: 0,
+      maxAge: 0.28,
+      kind: 'ring'
+    });
+    if (this.sequenceCombo.lawOfUnbrokenCadenceTimer > 0) {
+      const created = generateEphemeralCard(
+        this.deck,
+        'temp_shard_bolt',
+        1,
+        this.bus,
+        'law_of_unbroken_cadence'
+      );
+      this.stats.ephemeralGenerated += created.length;
+      if (this.enemies.length > 0) {
+        this.resolveDirectStrike(
+          { kind: 'chain_lightning', damageMul: safeMul(0.85, scale), radius: 260, targets: 3 },
+          1
+        );
+      }
+    }
+    if (st.autoChainNext) {
+      this.addShake(3);
+    }
+  }
+
+  private applySequenceCardHook(
+    _card: CardInstance,
+    def: CardDef,
+    slotIndex: number,
+    evalResult: SequenceEvalResult,
+    levelScale: number,
+    prevRecord: { tags: readonly string[]; category: string } | null
+  ): { extraDamageMul: number; extraProjectiles: number; extraRecoilMul: number } {
+    let extraDamageMul = 1;
+    let extraProjectiles = 0;
+    let extraRecoilMul = 1;
+
+    switch (def.sequenceHook) {
+      case 'scrap_salvo_primer': {
+        const shards = Math.min(12, Math.round(this.sequenceCombo.roomDiscardCount));
+        if (shards > 0) {
+          extraProjectiles += shards;
+        }
+        break;
+      }
+      case 'law_of_spent_brass': {
+        this.sequenceCombo.lawOfSpentBrassTimer = 18;
+        this.sequenceCombo.empowerNextBullet({ damageMul: 1.25 }, 2);
+        break;
+      }
+      case 'tactical_slide_swap': {
+        if (this.deck.hand.length >= 2) {
+          swapMagazineSlots(this.deck, 0, 1, this.bus);
+          this.sequenceCombo.recordSwapOrRotate(true);
+        }
+        this.sequenceCombo.empowerNextBullet({ critChanceAdd: 0.25 }, 1);
+        break;
+      }
+      case 'chamber_index_pulse': {
+        if (this.deck.hand.length >= 2) {
+          rotateMagazine(this.deck, 'left', this.bus);
+          this.sequenceCombo.recordSwapOrRotate(true);
+        }
+        this.sequenceCombo.forceFirstBulletNext = true;
+        break;
+      }
+      case 'parity_flip_barrel': {
+        for (let i = 0; i + 1 < this.deck.hand.length; i += 2) {
+          swapMagazineSlots(this.deck, i, i + 1, this.bus);
+        }
+        this.sequenceCombo.recordSwapOrRotate(true);
+        this.sequenceCombo.parityFlipTimer = 4.0;
+        break;
+      }
+      case 'kinetic_rack_shift': {
+        const stacks = this.sequenceCombo.consumeSwapRotateStacks();
+        extraProjectiles += Math.min(4, stacks);
+        break;
+      }
+      case 'twin_chamber_sync': {
+        if (this.deck.hand.length >= 2) {
+          rotateMagazine(this.deck, 'right', this.bus);
+          this.sequenceCombo.recordSwapOrRotate(true);
+        }
+        this.sequenceCombo.guaranteedPairNext = true;
+        break;
+      }
+      case 'revolver_spin_gambit': {
+        for (let spin = 0; spin < 3; spin++) {
+          if (this.deck.hand.length >= 2) {
+            rotateMagazine(this.deck, 'left', this.bus);
+            this.sequenceCombo.recordSwapOrRotate(true);
+          }
+          this.firePlayerVolley(
+            this.player.x,
+            this.player.y,
+            this.player.aimX,
+            this.player.aimY,
+            {
+              count: 3,
+              damageMul: safeMul(0.55, levelScale),
+              speed: 680,
+              spreadDeg: 34,
+              radius: 5,
+              spriteId: 'proj_cadence_bolt'
+            },
+            'player'
+          );
+        }
+        break;
+      }
+      case 'breach_order_breaker': {
+        if (this.sequenceCombo.slot0SwappedTimer > 0) {
+          extraDamageMul = safeMul(extraDamageMul, 1.6);
+        }
+        break;
+      }
+      case 'law_of_chamber_order': {
+        this.sequenceCombo.lawOfChamberOrderTimer = 18;
+        this.sequenceCombo.empowerNextBullet({ damageMul: 1.3, bounceAdd: 1 }, 1);
+        break;
+      }
+      case 'seq_spark_relay': {
+        if (slotIndex === 0) {
+          this.sequenceCombo.empowerNextBullet({ chainLightning: true, damageMul: 1.15 }, 1);
+        }
+        break;
+      }
+      case 'cadence_link_bolt': {
+        if (
+          prevRecord &&
+          (prevRecord.tags.includes('projectile') || prevRecord.tags.includes('cascade'))
+        ) {
+          this.sequenceCombo.comboLength = safeAdd(this.sequenceCombo.comboLength, 1);
+          extraRecoilMul = safeMul(extraRecoilMul, 0.7);
+        }
+        break;
+      }
+      case 'triad_resonance_arc': {
+        if (evalResult.tripletTriggered && evalResult.tripletKind === 'distinct') {
+          this.resolveDirectStrike(
+            { kind: 'chain_lightning', damageMul: safeMul(1.55, levelScale), radius: 320, targets: 3 },
+            levelScale
+          );
+        }
+        break;
+      }
+      case 'odd_chamber_amplifier': {
+        if (slotIndex >= 0 && slotIndex % 2 === 1) {
+          this.sequenceCombo.empowerNextBullet({ damageMul: 1.4, splitAdd: 1 }, 1);
+        }
+        break;
+      }
+      case 'even_chamber_stabilizer': {
+        if (slotIndex >= 0 && slotIndex % 2 === 0) {
+          this.sequenceCombo.empowerNextBullet({ recoilMul: 0.6 }, 1);
+          this.player.bulletTime = Math.min(
+            this.getMaxBulletTime(),
+            this.player.bulletTime + 8 * this.getStats().btGainMul
+          );
+        }
+        break;
+      }
+      case 'domino_tracer_round': {
+        this.sequenceCombo.empowerNextBullet({ damageMul: 1.25 }, 1);
+        this.sequenceCombo.guaranteedPairNext = true;
+        break;
+      }
+      case 'crescendo_rail_finale': {
+        const comboScale = this.sequenceCombo.computeCascadeScaling(
+          Math.max(1, evalResult.comboLength)
+        );
+        extraDamageMul = safeMul(extraDamageMul, comboScale);
+        break;
+      }
+      case 'law_of_unbroken_cadence': {
+        this.sequenceCombo.lawOfUnbrokenCadenceTimer = 18;
+        this.sequenceCombo.comboDecayTimer = 8.0;
+        break;
+      }
+      default:
+        break;
+    }
+
+    return { extraDamageMul, extraProjectiles, extraRecoilMul };
+  }
+
   public canPlayCard(card: CardInstance, fromAnchored = false): boolean {
     if (this.phase !== 'playing') return false;
     const def = getCardDef(card.defId);
@@ -903,13 +1323,61 @@ export class GameEngine {
     }
 
     const st = this.getStats();
+    const slotIndex = fromAnchored
+      ? -1
+      : this.deck.hand.findIndex((c) => c.uid === card.uid);
+    const prevHist = this.sequenceCombo.getHistory();
+    const prevRecord = prevHist.length > 0 ? prevHist[prevHist.length - 1] : null;
+    const seqEval = this.sequenceCombo.evaluateCardPlay(def, slotIndex, fromAnchored);
     const levelScale = 1 + card.upgradeLevel * 0.28 + card.overlimitStacks * 0.45;
+    const hookBonus = this.applySequenceCardHook(
+      card,
+      def,
+      slotIndex,
+      seqEval,
+      levelScale,
+      prevRecord
+    );
+    const effectiveLevelScale = safeMul(
+      safeMul(levelScale, seqEval.damageMul),
+      hookBonus.extraDamageMul
+    );
     const fx = def.effects;
     const repeatCount =
       def.lifecycle === 'SPECIAL' && def.specialRule === 'ECHO_REPEAT' ? 2 : 1;
 
     for (let rep = 0; rep < repeatCount; rep++) {
-      this.applyCardEffectBundle(card, def, fx, st, levelScale, false);
+      this.applyCardEffectBundle(
+        card,
+        def,
+        fx,
+        st,
+        effectiveLevelScale,
+        false,
+        seqEval,
+        hookBonus.extraProjectiles
+      );
+    }
+
+    if (seqEval.chainLightning && this.enemies.length > 0) {
+      this.resolveDirectStrike(
+        { kind: 'chain_lightning', damageMul: 0.9, radius: 260, targets: 3 },
+        levelScale
+      );
+    }
+    if ((seqEval.burnDps > 0 || seqEval.vulnerableMul > 1) && this.enemies.length > 0) {
+      for (const e of this.enemies) {
+        if (Math.hypot(e.x - this.player.aimX, e.y - this.player.aimY) <= 220) {
+          if (seqEval.burnDps > 0) {
+            e.burnSec = Math.max(e.burnSec, 3.5);
+            e.burnDps = Math.max(e.burnDps, safeMul(seqEval.burnDps, st.damageMul));
+          }
+          if (seqEval.vulnerableMul > 1) {
+            e.vulnerableSec = Math.max(e.vulnerableSec, 3.5);
+            e.vulnerableMul = Math.max(e.vulnerableMul, seqEval.vulnerableMul);
+          }
+        }
+      }
     }
 
     if (
@@ -918,7 +1386,14 @@ export class GameEngine {
       this.lastPlayedCardDefId
     ) {
       const copiedDef = getCardDef(this.lastPlayedCardDefId);
-      this.applyCardEffectBundle(card, copiedDef, copiedDef.effects, st, levelScale, true);
+      this.applyCardEffectBundle(
+        card,
+        copiedDef,
+        copiedDef.effects,
+        st,
+        effectiveLevelScale,
+        true
+      );
     }
 
     const prevDef = this.lastPlayedCardDefId ? getCardDef(this.lastPlayedCardDefId) : null;
@@ -931,7 +1406,36 @@ export class GameEngine {
       this.lastPlayedCardDefId = card.defId;
     }
 
+    if (seqEval.tripletTriggered && seqEval.tripletKind && !this.resolvingSequenceHook) {
+      this.resolvingSequenceHook = true;
+      try {
+        this.triggerTripletCascadeBurst(seqEval.tripletKind);
+      } finally {
+        this.resolvingSequenceHook = false;
+      }
+    }
+
+    if (def.recoilWeight && def.recoilWeight > 0) {
+      const recoilDelay = safeMul(
+        safeMul(def.recoilWeight, seqEval.recoilMul),
+        hookBonus.extraRecoilMul
+      );
+      this.player.fireCooldown = Math.max(this.player.fireCooldown, Math.min(0.65, recoilDelay));
+    }
+
     resolveCardPostPlay(this.deck, card, fromAnchored, this.bus);
+    if (seqEval.pairTriggered || seqEval.tripletTriggered || seqEval.empoweredConsumed) {
+      this.bus.emit('onSequenceCombo', {
+        cardId: card.defId,
+        slotIndex,
+        comboLength: seqEval.comboLength,
+        pairTriggered: seqEval.pairTriggered,
+        tripletTriggered: seqEval.tripletTriggered,
+        tripletKind: seqEval.tripletKind,
+        empowered: seqEval.empoweredConsumed,
+        damageMul: seqEval.damageMul
+      });
+    }
     this.stats.cardsPlayed += 1;
     this.pushAudio({ type: 'card_play', combo: this.player.comboCount });
 
@@ -962,14 +1466,22 @@ export class GameEngine {
       this.notifySynthesisFuse();
     }
 
-    // Cascade archetype: INSTANT_CHAIN auto-dumps 0-cost ephemeral cards when chain buff active
+    // Cascade archetype: INSTANT_CHAIN auto-dumps 0-cost ephemeral cards with sequence combo scaling
     if (
       (this.player.archetype === 'cascade' || st.autoChainNext) &&
       def.lifecycle !== 'EPHEMERAL' &&
       !fromAnchored &&
       !bypassChecks
     ) {
-      const maxChain = 1 + st.chainTriggerBonus + (st.autoChainNext ? 1 : 0);
+      const maxChain = Math.min(
+        5,
+        Math.round(
+          safeAdd(
+            safeAdd(1 + st.chainTriggerBonus + (st.autoChainNext ? 1 : 0), seqEval.cascadeChainBonus),
+            0
+          )
+        )
+      );
       let chained = 0;
       while (chained < maxChain) {
         const epIdx = this.deck.hand.findIndex(
@@ -993,13 +1505,19 @@ export class GameEngine {
     fx: CardEffectBundle,
     st: ReturnType<GameEngine['getStats']>,
     levelScale: number,
-    skipSelfDamage: boolean
+    skipSelfDamage: boolean,
+    seqEval?: SequenceEvalResult,
+    extraProjectiles = 0
   ): void {
       if (fx.fireProjectile) {
         const bonus = def.overlimitScalable ? st.bonusProjectiles : 0;
         const totalCount = Math.min(
           40,
-          fx.fireProjectile.count + bonus + card.overlimitStacks
+          fx.fireProjectile.count +
+            bonus +
+            card.overlimitStacks +
+            (seqEval?.bonusProjectiles ?? 0) +
+            extraProjectiles
         );
         this.firePlayerVolley(
           this.player.x,
@@ -1010,11 +1528,13 @@ export class GameEngine {
             ...fx.fireProjectile,
             count: totalCount,
             damageMul: safeMul(fx.fireProjectile.damageMul, levelScale),
-            pierce: (fx.fireProjectile.pierce ?? 0) + st.pierceAdd,
-            bounces: (fx.fireProjectile.bounces ?? 0) + st.bounceAdd,
-            splitCount: (fx.fireProjectile.splitCount ?? 0) + st.splitAdd
+            pierce: (fx.fireProjectile.pierce ?? 0) + st.pierceAdd + (seqEval?.pierceAdd ?? 0),
+            bounces: (fx.fireProjectile.bounces ?? 0) + st.bounceAdd + (seqEval?.bounceAdd ?? 0),
+            splitCount:
+              (fx.fireProjectile.splitCount ?? 0) + st.splitAdd + (seqEval?.splitAdd ?? 0)
           },
-          'player'
+          'player',
+          seqEval?.critChanceAdd ?? 0
         );
       }
 
@@ -1445,18 +1965,20 @@ export class GameEngine {
     tx: number,
     ty: number,
     spec: NonNullable<ReturnType<typeof getCardDef>['effects']['fireProjectile']>,
-    source: 'player' | 'summon'
+    source: 'player' | 'summon',
+    bonusCritChance = 0
   ): void {
     const st = this.getStats();
     const lawSpeedMul = this.getEffectiveLawProjectileSpeedMul(true);
     const baseAngle = Math.atan2(ty - oy, tx - ox);
     const count = Math.max(1, spec.count);
     const spreadRad = ((spec.spreadDeg || 0) * Math.PI) / 180;
+    const effectiveCritChance = Math.min(0.95, safeAdd(st.critChance, bonusCritChance));
 
     for (let i = 0; i < count; i++) {
       const t = count === 1 ? 0 : i / (count - 1) - 0.5;
       const angle = baseAngle + t * spreadRad;
-      const isCrit = this.rng.next() < st.critChance;
+      const isCrit = this.rng.next() < effectiveCritChance;
       let dmg = safeMul(this.player.baseDamage * spec.damageMul, st.damageMul);
       if (isCrit) dmg = safeMul(dmg, st.critMul);
       const speed = spec.speed * lawSpeedMul;
@@ -1651,6 +2173,7 @@ export class GameEngine {
       this.player.energy + this.player.energyRegen * st.energyRegenMul * dt
     );
     tickAnchoredCooldowns(this.deck, dt);
+    this.sequenceCombo.tick(dt);
 
     if (this.player.comboTimer > 0) {
       this.player.comboTimer = Math.max(0, this.player.comboTimer - dt);
