@@ -71,6 +71,7 @@ import {
   generateEndlessFloor
 } from './levelGen.ts';
 import {
+  MAGAZINE_CONFIG,
   applyShotBallistics,
   computeHeatSoftPenalties,
   createInitialMagazineState,
@@ -111,6 +112,7 @@ import {
   isSequenceComboPair
 } from './tactileFeedback.ts';
 import {
+  composeChamberVolleyWithStance,
   computeBackstabDamage,
   computeFlankTargetPoint,
   computeRecoilOffset,
@@ -118,7 +120,8 @@ import {
   isRearArcHit,
   popFallenSummons,
   recordFallenSummon,
-  resolvePrimaryVolleyFromStance
+  resolvePrimaryVolleyFromStance,
+  type StanceVolleyResolution
 } from './weaponBackstabRevive.ts';
 import type {
   ArchetypeId,
@@ -1687,10 +1690,31 @@ export class GameEngine {
     }
   }
 
+  /**
+   * Clears the active weapon stance back to null so primary fire returns to the
+   * default archetype weapon / Barrage chamber pattern.
+   */
+  public clearWeaponStance(): boolean {
+    if (!this.player.weaponStance) return false;
+    this.player.weaponStance = null;
+    this.player.fireCooldown = Math.min(this.player.fireCooldown, 0.08);
+    this.bursts.push({
+      x: this.player.x,
+      y: this.player.y,
+      radius: 36,
+      color: '#94a3b8',
+      age: 0,
+      maxAge: 0.2,
+      kind: 'ring'
+    });
+    return true;
+  }
+
   private executeCard(
     card: CardInstance,
     fromAnchored: boolean,
-    bypassChecks = false
+    bypassChecks = false,
+    stanceResolution: StanceVolleyResolution | null = null
   ): boolean {
     const def = getCardDef(card.defId);
     if (!bypassChecks && !this.canPlayCard(card, fromAnchored)) return false;
@@ -1771,10 +1795,13 @@ export class GameEngine {
       if (shotBallistics.caliberWeight >= 1.4 && !shotBallistics.recoilCancelled) {
         this.addShake(Math.min(5.5, shotBallistics.caliberWeight * 2.4));
       }
-      const scaledRecovery = Math.max(
+      const baseRecovery = Math.max(
         0.06,
         shotBallistics.recoveryDelaySec / Math.max(0.75, st.fireRateMul)
       );
+      const scaledRecovery = stanceResolution
+        ? Math.max(0.05, Math.min(0.85, safeMul(baseRecovery, stanceResolution.fireIntervalMul)))
+        : baseRecovery;
       this.player.fireCooldown = Math.max(this.player.fireCooldown, scaledRecovery);
     }
 
@@ -1789,7 +1816,8 @@ export class GameEngine {
         seqEval,
         hookBonus.extraProjectiles,
         rep === 0 ? shotBallistics : null,
-        false
+        false,
+        stanceResolution
       );
     }
 
@@ -1850,11 +1878,22 @@ export class GameEngine {
     }
 
     if (def.recoilWeight && def.recoilWeight > 0) {
-      const recoilDelay = safeMul(
+      const baseRecoilDelay = safeMul(
         safeMul(def.recoilWeight, seqEval.recoilMul),
         hookBonus.extraRecoilMul
       );
+      const recoilDelay = stanceResolution
+        ? safeMul(baseRecoilDelay, stanceResolution.fireIntervalMul)
+        : baseRecoilDelay;
       this.player.fireCooldown = Math.max(this.player.fireCooldown, Math.min(0.65, recoilDelay));
+    }
+
+    if (stanceResolution) {
+      this.applyStanceRecoilAndSlash(
+        stanceResolution,
+        st,
+        Boolean(shotBallistics?.recoilCancelled)
+      );
     }
 
     resolveCardPostPlay(this.deck, card, fromAnchored, this.bus);
@@ -2035,7 +2074,8 @@ export class GameEngine {
     seqEval?: SequenceEvalResult,
     extraProjectiles = 0,
     shotBallistics: ShotBallisticsOutcome | null = null,
-    fromOverdraw = false
+    fromOverdraw = false,
+    stanceResolution: StanceVolleyResolution | null = null
   ): void {
       let effectiveScale = levelScale;
       if (fx.verdictCharge) {
@@ -2165,30 +2205,47 @@ export class GameEngine {
 
       if (fx.fireProjectile) {
         const bonus = def.overlimitScalable ? st.bonusProjectiles : 0;
-        const totalCount = Math.min(
-          40,
-          fx.fireProjectile.count +
-            bonus +
-            card.overlimitStacks +
-            (seqEval?.bonusProjectiles ?? 0) +
-            extraProjectiles
-        );
+        const cardBonusProj =
+          bonus +
+          card.overlimitStacks +
+          (seqEval?.bonusProjectiles ?? 0) +
+          extraProjectiles;
+        const volleySpec = stanceResolution
+          ? composeChamberVolleyWithStance(
+              fx.fireProjectile,
+              stanceResolution,
+              effectiveScale,
+              cardBonusProj,
+              st.pierceAdd,
+              st.bounceAdd,
+              st.splitAdd,
+              seqEval?.pierceAdd ?? 0,
+              seqEval?.bounceAdd ?? 0,
+              seqEval?.splitAdd ?? 0
+            )
+          : {
+              ...fx.fireProjectile,
+              count: Math.min(40, fx.fireProjectile.count + cardBonusProj),
+              damageMul: safeMul(fx.fireProjectile.damageMul, effectiveScale),
+              pierce: (fx.fireProjectile.pierce ?? 0) + st.pierceAdd + (seqEval?.pierceAdd ?? 0),
+              bounces: (fx.fireProjectile.bounces ?? 0) + st.bounceAdd + (seqEval?.bounceAdd ?? 0),
+              splitCount:
+                (fx.fireProjectile.splitCount ?? 0) + st.splitAdd + (seqEval?.splitAdd ?? 0)
+            };
+        const critOverride = stanceResolution
+          ? {
+              critChanceAdd: safeAdd(seqEval?.critChanceAdd ?? 0, stanceResolution.critChanceAdd),
+              critMulAdd: stanceResolution.critMulAdd
+            }
+          : (seqEval?.critChanceAdd ?? 0);
         this.firePlayerVolley(
           this.player.x,
           this.player.y,
           this.player.aimX,
           this.player.aimY,
-          {
-            ...fx.fireProjectile,
-            count: totalCount,
-            damageMul: safeMul(fx.fireProjectile.damageMul, effectiveScale),
-            pierce: (fx.fireProjectile.pierce ?? 0) + st.pierceAdd + (seqEval?.pierceAdd ?? 0),
-            bounces: (fx.fireProjectile.bounces ?? 0) + st.bounceAdd + (seqEval?.bounceAdd ?? 0),
-            splitCount:
-              (fx.fireProjectile.splitCount ?? 0) + st.splitAdd + (seqEval?.splitAdd ?? 0)
-          },
+          volleySpec,
           'player',
-          seqEval?.critChanceAdd ?? 0,
+          critOverride,
           shotBallistics,
           fromOverdraw
         );
@@ -2341,21 +2398,25 @@ export class GameEngine {
         this.resolveTacticalEffect(fx.tactical, levelScale, fromOverdraw);
       }
       if (fx.setWeaponStance) {
-        this.player.weaponStance = {
-          spec: { ...fx.setWeaponStance },
-          sustainedShots: 0,
-          idleTimer: 0
-        };
-        this.player.fireCooldown = Math.min(this.player.fireCooldown, 0.08);
-        this.bursts.push({
-          x: this.player.x,
-          y: this.player.y,
-          radius: 48,
-          color: '#38bdf8',
-          age: 0,
-          maxAge: 0.25,
-          kind: 'ring'
-        });
+        if (this.player.weaponStance?.spec.stanceId === fx.setWeaponStance.stanceId) {
+          this.clearWeaponStance();
+        } else {
+          this.player.weaponStance = {
+            spec: { ...fx.setWeaponStance },
+            sustainedShots: 0,
+            idleTimer: 0
+          };
+          this.player.fireCooldown = Math.min(this.player.fireCooldown, 0.08);
+          this.bursts.push({
+            x: this.player.x,
+            y: this.player.y,
+            radius: 48,
+            color: '#38bdf8',
+            age: 0,
+            maxAge: 0.25,
+            kind: 'ring'
+          });
+        }
       }
       if (fx.backstabAction) {
         this.resolveBackstabAction(fx.backstabAction, levelScale);
@@ -3139,7 +3200,13 @@ export class GameEngine {
         ? ballistics
           ? ballistics.bloomDeg
           : this.player.archetype === 'barrage'
-            ? this.player.magazine.spreadBloomDeg
+            ? Math.min(
+                MAGAZINE_CONFIG.maxBloomDeg,
+                safeAdd(
+                  this.player.magazine.spreadBloomDeg,
+                  computeHeatSoftPenalties(this.player.magazine).bloomAddDeg
+                )
+              )
             : 0
         : 0;
     const bloomRad = (bloomDeg * Math.PI) / 180;
@@ -3537,117 +3604,72 @@ export class GameEngine {
 
     if (this.input.fireHeld && this.player.fireCooldown <= 0) {
       const stance = this.player.weaponStance;
-      if (stance) {
-        const resolved = resolvePrimaryVolleyFromStance(
-          stance,
-          st.bonusProjectiles,
-          st.pierceAdd,
-          st.bounceAdd,
-          st.splitAdd
-        );
-        const interval = Math.max(
-          0.05,
-          (this.player.fireInterval * resolved.fireIntervalMul) / st.fireRateMul
-        );
-        this.player.fireCooldown = interval;
-        stance.idleTimer = 0;
-        stance.sustainedShots = Math.min(16, stance.sustainedShots + 1);
+      const resolvedStance = stance
+        ? resolvePrimaryVolleyFromStance(
+            stance,
+            st.bonusProjectiles,
+            st.pierceAdd,
+            st.bounceAdd,
+            st.splitAdd
+          )
+        : null;
 
-        this.firePlayerVolley(
-          this.player.x,
-          this.player.y,
-          this.player.aimX,
-          this.player.aimY,
-          resolved.projectileSpec,
-          'player',
-          {
-            critChanceAdd: resolved.critChanceAdd,
-            critMulAdd: resolved.critMulAdd
+      let firedChamberRound = false;
+      if (this.player.archetype === 'barrage' && this.deck.hand.length > 0) {
+        const chamberCard = this.deck.hand[0];
+        const chamberDef = getCardDef(chamberCard.defId);
+        if (
+          resolveBallisticsForCard(chamberDef) !== null &&
+          this.canPlayCard(chamberCard, false)
+        ) {
+          if (stance && resolvedStance) {
+            stance.idleTimer = 0;
+            stance.sustainedShots = Math.min(16, stance.sustainedShots + 1);
           }
-        );
+          firedChamberRound = this.executeCard(chamberCard, false, false, resolvedStance);
+        }
+      }
 
-        if (resolved.recoilImpulse > 0) {
-          const recoil = computeRecoilOffset(
+      if (!firedChamberRound) {
+        const heatPen =
+          this.player.archetype === 'barrage'
+            ? computeHeatSoftPenalties(this.player.magazine)
+            : null;
+
+        if (stance && resolvedStance) {
+          const interval = Math.max(
+            0.05,
+            safeMul(
+              (this.player.fireInterval * resolvedStance.fireIntervalMul) /
+                Math.max(0.25, st.fireRateMul),
+              heatPen ? heatPen.cadenceScale : 1
+            )
+          );
+          this.player.fireCooldown = interval;
+          stance.idleTimer = 0;
+          stance.sustainedShots = Math.min(16, stance.sustainedShots + 1);
+
+          this.firePlayerVolley(
             this.player.x,
             this.player.y,
             this.player.aimX,
             this.player.aimY,
-            resolved.recoilImpulse
-          );
-          const pushed = clampToArena(
-            this.player.x + recoil.dx,
-            this.player.y + recoil.dy,
-            this.player.radius,
-            this.clampScratch
-          );
-          this.player.x = pushed.x;
-          this.player.y = pushed.y;
-        }
-
-        if (resolved.hybridSlashRadius > 0 && resolved.hybridSlashDamageMul > 0) {
-          const aimAngle = Math.atan2(
-            this.player.aimY - this.player.y,
-            this.player.aimX - this.player.x
-          );
-          const slashDmg = safeMul(
-            this.player.baseDamage * resolved.hybridSlashDamageMul,
-            st.damageMul
-          );
-          for (const e of [...this.enemies]) {
-            const dx = e.x - this.player.x;
-            const dy = e.y - this.player.y;
-            const dist = Math.hypot(dx, dy);
-            if (dist <= resolved.hybridSlashRadius + e.radius) {
-              const diff = Math.abs(
-                Math.atan2(
-                  Math.sin(Math.atan2(dy, dx) - aimAngle),
-                  Math.cos(Math.atan2(dy, dx) - aimAngle)
-                )
-              );
-              if (diff <= 0.95) {
-                this.applyDamageToEnemy(
-                  e,
-                  slashDmg,
-                  this.rng.next() < st.critChance,
-                  Math.cos(aimAngle),
-                  Math.sin(aimAngle),
-                  { originX: this.player.x, originY: this.player.y }
-                );
-              }
+            resolvedStance.projectileSpec,
+            'player',
+            {
+              critChanceAdd: resolvedStance.critChanceAdd,
+              critMulAdd: resolvedStance.critMulAdd
             }
-          }
-          this.bursts.push({
-            x: this.player.x,
-            y: this.player.y,
-            radius: resolved.hybridSlashRadius,
-            color: '#67e8f9',
-            age: 0,
-            maxAge: 0.16,
-            kind: 'slash',
-            angle: aimAngle
-          });
-        }
-      } else {
-        let firedChamberRound = false;
-        if (this.player.archetype === 'barrage' && this.deck.hand.length > 0) {
-          const chamberCard = this.deck.hand[0];
-          const chamberDef = getCardDef(chamberCard.defId);
-          if (
-            resolveBallisticsForCard(chamberDef) !== null &&
-            this.canPlayCard(chamberCard, false)
-          ) {
-            firedChamberRound = this.executeCard(chamberCard, false);
-          }
-        }
+          );
 
-        if (!firedChamberRound) {
-          const heatPen =
-            this.player.archetype === 'barrage'
-              ? computeHeatSoftPenalties(this.player.magazine)
-              : null;
+          this.applyStanceRecoilAndSlash(resolvedStance, st, false);
+        } else {
           const interval = Math.max(
             0.06,
-            (this.player.fireInterval / st.fireRateMul) * (heatPen ? heatPen.cadenceScale : 1)
+            safeMul(
+              this.player.fireInterval / Math.max(0.25, st.fireRateMul),
+              heatPen ? heatPen.cadenceScale : 1
+            )
           );
           this.player.fireCooldown = interval;
           this.firePlayerVolley(
@@ -3679,6 +3701,12 @@ export class GameEngine {
         } else {
           const modIdx = this.deck.hand.findIndex((c) => {
             const d = getCardDef(c.defId);
+            if (
+              d.effects.setWeaponStance &&
+              this.player.weaponStance?.spec.stanceId === d.effects.setWeaponStance.stanceId
+            ) {
+              return false;
+            }
             return d.category === 'ATTACK_MOD' && d.cost <= this.player.energy && d.cost <= 1;
           });
           if (modIdx >= 0) {
@@ -3686,6 +3714,74 @@ export class GameEngine {
           }
         }
       }
+    }
+  }
+
+  private applyStanceRecoilAndSlash(
+    resolved: StanceVolleyResolution,
+    st: ComputedPlayerStats,
+    recoilCancelled: boolean
+  ): void {
+    if (resolved.recoilImpulse > 0 && !recoilCancelled) {
+      const recoil = computeRecoilOffset(
+        this.player.x,
+        this.player.y,
+        this.player.aimX,
+        this.player.aimY,
+        resolved.recoilImpulse
+      );
+      const pushed = clampToArena(
+        this.player.x + recoil.dx,
+        this.player.y + recoil.dy,
+        this.player.radius,
+        this.clampScratch
+      );
+      this.player.x = pushed.x;
+      this.player.y = pushed.y;
+    }
+
+    if (resolved.hybridSlashRadius > 0 && resolved.hybridSlashDamageMul > 0) {
+      const aimAngle = Math.atan2(
+        this.player.aimY - this.player.y,
+        this.player.aimX - this.player.x
+      );
+      const slashDmg = safeMul(
+        safeMul(this.player.baseDamage, resolved.hybridSlashDamageMul),
+        st.damageMul
+      );
+      for (const e of [...this.enemies]) {
+        const dx = e.x - this.player.x;
+        const dy = e.y - this.player.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist <= resolved.hybridSlashRadius + e.radius) {
+          const diff = Math.abs(
+            Math.atan2(
+              Math.sin(Math.atan2(dy, dx) - aimAngle),
+              Math.cos(Math.atan2(dy, dx) - aimAngle)
+            )
+          );
+          if (diff <= 0.95) {
+            this.applyDamageToEnemy(
+              e,
+              slashDmg,
+              this.rng.next() < st.critChance,
+              Math.cos(aimAngle),
+              Math.sin(aimAngle),
+              { originX: this.player.x, originY: this.player.y }
+            );
+          }
+        }
+      }
+      this.bursts.push({
+        x: this.player.x,
+        y: this.player.y,
+        radius: resolved.hybridSlashRadius,
+        color: '#67e8f9',
+        age: 0,
+        maxAge: 0.16,
+        kind: 'slash',
+        angle: aimAngle
+      });
     }
   }
 
