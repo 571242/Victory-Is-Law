@@ -370,6 +370,10 @@ export class RenderRegistry {
     registerPlayerProj('proj_verdict', '#e879f9', '#c084fc');
     registerPlayerProj('proj_shatter_nova', '#f472b6', '#ec4899');
     registerPlayerProj('proj_hex_shard', '#a78bfa', '#8b5cf6');
+    registerPlayerProj('proj_brass_shrapnel', '#f59e0b', '#fbbf24');
+    registerPlayerProj('proj_rail_slug', '#f8fafc', '#38bdf8');
+    registerPlayerProj('proj_cadence_bolt', '#34d399', '#22d3ee');
+    registerPlayerProj('proj_triad_arc', '#c084fc', '#38bdf8');
 
     this.registerVector('proj_verdict_arc', (ctx, p) => {
       ctx.translate(p.x, p.y);
@@ -925,6 +929,88 @@ export class RenderRegistry {
       ctx.lineTo(0, 12);
       ctx.stroke();
     });
+
+    // Sequence, Discard & Swap synergy card emblems (24 cards)
+    const registerCardBadge = (
+      spriteId: string,
+      fill: string,
+      stroke: string,
+      glyph: 'eject' | 'swap' | 'chain'
+    ): void => {
+      this.registerVector(spriteId, (ctx, p) => {
+        ctx.translate(p.x, p.y);
+        ctx.fillStyle = fill;
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, p.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.strokeStyle = '#f8fafc';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        if (glyph === 'eject') {
+          ctx.moveTo(-p.radius * 0.45, p.radius * 0.25);
+          ctx.lineTo(0, -p.radius * 0.4);
+          ctx.lineTo(p.radius * 0.45, p.radius * 0.25);
+        } else if (glyph === 'swap') {
+          ctx.moveTo(-p.radius * 0.45, -p.radius * 0.2);
+          ctx.lineTo(p.radius * 0.45, -p.radius * 0.2);
+          ctx.moveTo(p.radius * 0.45, p.radius * 0.2);
+          ctx.lineTo(-p.radius * 0.45, p.radius * 0.2);
+        } else {
+          ctx.moveTo(-p.radius * 0.45, 0);
+          ctx.lineTo(0, -p.radius * 0.38);
+          ctx.lineTo(p.radius * 0.45, 0);
+          ctx.lineTo(0, p.radius * 0.38);
+          ctx.closePath();
+        }
+        ctx.stroke();
+      });
+    };
+
+    const discardCardSprites = [
+      'card_eject_shrapnel_casing',
+      'card_discard_vent_capacitor',
+      'card_shell_recycler_loader',
+      'card_scrap_salvo_primer',
+      'card_hot_brass_overload',
+      'card_ejection_magnet_coil',
+      'card_jettison_rail_slug',
+      'card_law_of_spent_brass'
+    ];
+    for (const id of discardCardSprites) {
+      registerCardBadge(id, '#451a03', '#f59e0b', 'eject');
+    }
+
+    const swapCardSprites = [
+      'card_tactical_slide_swap',
+      'card_chamber_index_pulse',
+      'card_parity_flip_barrel',
+      'card_kinetic_rack_shift',
+      'card_twin_chamber_sync',
+      'card_revolver_spin_gambit',
+      'card_breach_order_breaker',
+      'card_law_of_chamber_order'
+    ];
+    for (const id of swapCardSprites) {
+      registerCardBadge(id, '#083344', '#22d3ee', 'swap');
+    }
+
+    const chainCardSprites = [
+      'card_seq_spark_relay',
+      'card_cadence_link_bolt',
+      'card_triad_resonance_arc',
+      'card_odd_chamber_amplifier',
+      'card_even_chamber_stabilizer',
+      'card_domino_tracer_round',
+      'card_crescendo_rail_finale',
+      'card_law_of_unbroken_cadence'
+    ];
+    for (const id of chainCardSprites) {
+      registerCardBadge(id, '#2e1065', '#c084fc', 'chain');
+    }
 
     // Fallback node
     this.registerVector('fallback_node', (ctx, p) => {

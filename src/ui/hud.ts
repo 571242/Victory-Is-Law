@@ -37,6 +37,9 @@ export interface HudCallbacks {
   onStartRun: (mode: GameMode, archetype: ArchetypeId) => void;
   onPlayAnchored: (index: number) => void;
   onPlayHand: (index: number) => void;
+  onDiscardHand: (index: number) => void;
+  onSwapHand: (indexA: number, indexB: number) => void;
+  onRotateHand: (direction: 'left' | 'right') => void;
   onPickReward: (index: number) => void;
   onSkipReward: () => void;
   onOpenShop: () => void;
@@ -57,7 +60,10 @@ export class GameHud {
   private isRebuildingCards = false;
   private cardDock = document.querySelector<HTMLElement>('.card-dock')!;
   private elArchetypeStrip!: HTMLElement;
+  private elChamberBar!: HTMLElement;
+  private elSeqStatus!: HTMLElement;
   private elTooltip!: HTMLElement;
+  private lastChamberSig = '';
 
   private elModeBadge = document.getElementById('hud-mode-badge')!;
   private elArchBadge = document.getElementById('hud-archetype-badge')!;
@@ -111,6 +117,32 @@ export class GameHud {
     this.elArchetypeStrip.className = 'archetype-status-strip';
     this.elArchetypeStrip.setAttribute('aria-label', '流派实时状态');
     this.cardDock.prepend(this.elArchetypeStrip);
+
+    this.elChamberBar = document.createElement('div');
+    this.elChamberBar.id = 'chamber-control-bar';
+    this.elChamberBar.className = 'chamber-control-bar';
+    this.elChamberBar.setAttribute('aria-label', '弹夹序位操控');
+    this.elChamberBar.innerHTML = `
+      <div class="chamber-actions">
+        <button type="button" class="chamber-btn" data-chamber-act="rot-left" title="滚轮上 / [">⟲ 左旋 [</button>
+        <button type="button" class="chamber-btn" data-chamber-act="swap-01" title="R / Alt+1..7">⇄ 换位 R</button>
+        <button type="button" class="chamber-btn chamber-btn-eject" data-chamber-act="eject-0" title="X / 中键卡牌">⏏ 退壳 X</button>
+        <button type="button" class="chamber-btn" data-chamber-act="rot-right" title="滚轮下 / ]">右旋 ⟳ ]</button>
+      </div>
+      <div id="sequence-combo-status" class="sequence-combo-status">顺序连击 0 · 滚轮旋膛 · 中键退壳</div>
+    `;
+    this.elArchetypeStrip.insertAdjacentElement('afterend', this.elChamberBar);
+    this.elSeqStatus = this.elChamberBar.querySelector<HTMLElement>('#sequence-combo-status')!;
+
+    this.elChamberBar.addEventListener('click', (ev) => {
+      const target = (ev.target as HTMLElement | null)?.closest<HTMLButtonElement>('[data-chamber-act]');
+      if (!target || this.isAnyModalOpen()) return;
+      const act = target.dataset.chamberAct;
+      if (act === 'rot-left') this.callbacks.onRotateHand('left');
+      else if (act === 'rot-right') this.callbacks.onRotateHand('right');
+      else if (act === 'swap-01') this.callbacks.onSwapHand(0, 1);
+      else if (act === 'eject-0') this.callbacks.onDiscardHand(0);
+    });
 
     this.elTooltip = document.createElement('div');
     this.elTooltip.id = 'card-tooltip';
@@ -341,6 +373,7 @@ export class GameHud {
 
     this.syncMinimap(engine);
     this.syncArchetypeStrip(engine);
+    this.syncChamberBar(engine);
     this.syncCards(engine);
     this.syncModals(engine);
     if (this.isAnyModalOpen() || engine.phase !== 'playing') {
@@ -400,6 +433,33 @@ export class GameHud {
     }
   }
 
+  private syncChamberBar(engine: GameEngine): void {
+    const sc = engine.sequenceCombo;
+    const empowered = sc.hasPendingEmpowerment();
+    const pending = sc.getPendingEmpowerment();
+    const sig = `${sc.comboLength}|${empowered ? pending.charges : 0}|${sc.roomDiscardCount}|${sc.swapRotateStacks}|${sc.parityFlipTimer > 0 ? 1 : 0}|${sc.lastTriggerLabel}`;
+    if (sig === this.lastChamberSig) return;
+    this.lastChamberSig = sig;
+
+    const parts: string[] = [`顺序连击 <strong>${sc.comboLength}</strong>`];
+    if (sc.lastTriggerLabel) {
+      parts.push(`<span class="seq-badge">${sc.lastTriggerLabel}</span>`);
+    }
+    if (empowered) {
+      parts.push(`<span class="seq-badge seq-empowered">下一发充能×${pending.charges}</span>`);
+    }
+    if (sc.roomDiscardCount > 0) {
+      parts.push(`本房退壳 <strong>${sc.roomDiscardCount}</strong>`);
+    }
+    if (sc.swapRotateStacks > 0) {
+      parts.push(`调膛蓄能 <strong>${sc.swapRotateStacks}</strong>`);
+    }
+    if (sc.parityFlipTimer > 0) {
+      parts.push(`<span class="seq-badge">奇偶翻倍</span>`);
+    }
+    this.elSeqStatus.innerHTML = parts.join(' · ');
+  }
+
   private showCardTooltip(
     btn: HTMLButtonElement,
     card: CardInstance,
@@ -433,10 +493,18 @@ export class GameHud {
     }
 
     const ready = engine.canPlayCard(card, fromAnchored);
+    const recoilLabel =
+      def.recoilWeight !== undefined
+        ? def.recoilWeight >= 0.4
+          ? '重后座'
+          : def.recoilWeight >= 0.22
+            ? '中后座'
+            : '轻后座'
+        : '';
     this.elTooltip.innerHTML = `
       <div class="tooltip-head">
         <strong class="tooltip-title">${def.name}${card.upgradeLevel > 0 ? ` +${card.upgradeLevel}` : ''}</strong>
-        <span class="tooltip-pill">${lifeLabel} · ${catLabel}</span>
+        <span class="tooltip-pill">${lifeLabel} · ${catLabel}${recoilLabel ? ` · ${recoilLabel}` : ''}</span>
       </div>
       <div class="tooltip-meta">
         <span>${costLabel}</span>
@@ -532,6 +600,7 @@ export class GameHud {
       engine.deck.drawPile.length,
       engine.deck.discardPile.length,
       engine.deck.exhaustCount,
+      engine.sequenceCombo.hasPendingEmpowerment() ? 1 : 0,
       engine.deck.anchored
         .map((c) => `${c.uid}:${c.upgradeLevel}:${Math.ceil(c.cooldownRemaining * 5)}`)
         .join(','),
@@ -634,7 +703,15 @@ export class GameHud {
 
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = `card-btn lifecycle-${def.lifecycle} rarity-${def.rarity}${lowWarn ? ' card-warn-low' : ''}`;
+      const slotRoleClass =
+        idx === 0
+          ? engine.sequenceCombo.hasPendingEmpowerment()
+            ? ' slot-chamber-lead slot-empowered'
+            : ' slot-chamber-lead'
+          : idx % 2 === 1
+            ? ' slot-odd'
+            : ' slot-even';
+      btn.className = `card-btn lifecycle-${def.lifecycle} rarity-${def.rarity}${lowWarn ? ' card-warn-low' : ''}${slotRoleClass}`;
       if (!playable) btn.setAttribute('aria-disabled', 'true');
 
       let tag = '普通';
@@ -669,14 +746,28 @@ export class GameHud {
         progressPct = Math.min(100, Math.round((engine.player.energy / def.cost) * 100));
       }
 
+      const slotBadge = idx === 0 ? '首' : idx % 2 === 1 ? '奇' : '偶';
       btn.innerHTML = `
-        <div class="card-head"><span class="card-key">[${idx + 1}] ${tag}</span><span class="card-cost">${costText}</span></div>
+        <div class="card-head"><span class="card-key">[${idx + 1}${slotBadge}] ${tag}</span><span class="card-cost">${costText}</span></div>
         <div class="card-name">${def.name}${card.upgradeLevel > 0 ? `+${card.upgradeLevel}` : ''}</div>
         <div class="card-meta">${badge} · ${catLabel}</div>
         <div class="card-progress-track" aria-hidden="true"><div class="card-progress-fill${playable ? ' ready' : ''}" style="width:${progressPct}%"></div></div>
       `;
       btn.addEventListener('click', () => {
         if (playable) this.callbacks.onPlayHand(idx);
+      });
+      btn.addEventListener('mousedown', (ev) => {
+        if (ev.button === 1) {
+          ev.preventDefault();
+        }
+      });
+      btn.addEventListener('auxclick', (ev) => {
+        if (ev.button === 1) {
+          ev.preventDefault();
+          if (!this.isAnyModalOpen() && engine.phase === 'playing') {
+            this.callbacks.onDiscardHand(idx);
+          }
+        }
       });
       attachCardInteractions(btn, card, false);
       this.elHand.appendChild(btn);
