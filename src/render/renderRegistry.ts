@@ -585,13 +585,32 @@ export class RenderRegistry {
       ctx.stroke();
       ctx.restore();
 
-      // Inner counter-rotating ring
+      // Inner counter-rotating ring (morphs with boss phase)
+      const phase = p.phase ?? 1;
       ctx.save();
-      ctx.rotate(-t * 1.4);
+      ctx.rotate(-t * (1.4 + (phase - 1) * 0.45));
       ctx.strokeStyle = secondary;
-      ctx.lineWidth = 2;
+      ctx.lineWidth = phase >= 3 ? 2.6 : 2;
       ctx.strokeRect(-p.radius * 0.42, -p.radius * 0.42, p.radius * 0.84, p.radius * 0.84);
+      if (phase >= 2) {
+        ctx.rotate(Math.PI / 4);
+        ctx.strokeStyle = phase >= 3 ? '#fb923c' : secondary;
+        ctx.strokeRect(-p.radius * 0.34, -p.radius * 0.34, p.radius * 0.68, p.radius * 0.68);
+      }
       ctx.restore();
+
+      if (phase >= 3) {
+        ctx.save();
+        ctx.rotate(t * 2.1);
+        ctx.strokeStyle = '#f43f5e';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 6]);
+        ctx.beginPath();
+        ctx.arc(0, 0, p.radius + 7, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+      }
 
       // Directional shield arc (Order Arbiter)
       if (p.shieldAngle !== undefined) {
