@@ -3547,6 +3547,792 @@
     }
   },
   {
+    "id": "weapon_shotgun_stance",
+    "name": "破阵霰弹姿态",
+    "nameEn": "Buckshot Breaker",
+    "lifecycle": "STANDARD",
+    "maxUses": 6,
+    "category": "ATTACK_MOD",
+    "archetype": "barrage",
+    "rarity": "common",
+    "cost": 1,
+    "spriteId": "card_weapon_shotgun",
+    "description": "【武器姿态】切换为近距重霰弹：宽扇面齐射多发破甲弹丸，近身爆发极高但伴随沉重后坐力与较慢射速。",
+    "tags": [
+      "weapon_stance",
+      "barrage",
+      "shotgun",
+      "recoil"
+    ],
+    "overlimitScalable": true,
+    "effects": {
+      "setWeaponStance": {
+        "stanceId": "shotgun",
+        "name": "破阵霰弹",
+        "projectileCount": 6,
+        "damageMul": 0.52,
+        "speed": 620,
+        "spreadDeg": 44,
+        "radius": 4.5,
+        "fireIntervalMul": 1.65,
+        "recoilImpulse": 24,
+        "maxAge": 0.55,
+        "spriteId": "proj_buckshot"
+      }
+    }
+  },
+  {
+    "id": "weapon_railgun_stance",
+    "name": "线性磁轨姿态",
+    "nameEn": "Linear Railgun",
+    "lifecycle": "STANDARD",
+    "maxUses": 5,
+    "category": "ATTACK_MOD",
+    "archetype": "verdict",
+    "rarity": "rare",
+    "cost": 1,
+    "spriteId": "card_weapon_railgun",
+    "description": "【武器姿态】切换为高速磁轨炮：零散布贯穿整排敌人的高能射线弹芯，射速较缓且带有强劲后坐冲击。",
+    "tags": [
+      "weapon_stance",
+      "verdict",
+      "railgun",
+      "pierce"
+    ],
+    "overlimitScalable": true,
+    "effects": {
+      "setWeaponStance": {
+        "stanceId": "railgun",
+        "name": "线性磁轨",
+        "projectileCount": 1,
+        "damageMul": 2.65,
+        "speed": 1120,
+        "spreadDeg": 0,
+        "radius": 6.5,
+        "fireIntervalMul": 1.75,
+        "recoilImpulse": 20,
+        "pierce": 6,
+        "isLaser": true,
+        "spriteId": "proj_railgun_slug"
+      },
+      "verdictCharge": {
+        "stacks": 2,
+        "multPerStack": 0.65
+      }
+    }
+  },
+  {
+    "id": "weapon_gatling_stance",
+    "name": "火神转管姿态",
+    "nameEn": "Vulcan Gatling",
+    "lifecycle": "STANDARD",
+    "maxUses": 6,
+    "category": "ATTACK_MOD",
+    "archetype": "barrage",
+    "rarity": "common",
+    "cost": 1,
+    "spriteId": "card_weapon_gatling",
+    "description": "【武器姿态】切换为火神转管机枪：倾泻超高射速弹流，持续扫射时散布逐步扩大并伴随轻度后坐推力。",
+    "tags": [
+      "weapon_stance",
+      "barrage",
+      "gatling",
+      "rapid"
+    ],
+    "overlimitScalable": true,
+    "effects": {
+      "setWeaponStance": {
+        "stanceId": "gatling",
+        "name": "火神转管",
+        "projectileCount": 1,
+        "damageMul": 0.56,
+        "speed": 740,
+        "spreadDeg": 5,
+        "progressiveSpreadDeg": 3.2,
+        "maxProgressiveSpreadDeg": 34,
+        "radius": 4,
+        "fireIntervalMul": 0.48,
+        "recoilImpulse": 5,
+        "spriteId": "proj_gatling_round"
+      }
+    }
+  },
+  {
+    "id": "weapon_sniper_stance",
+    "name": "精密狙击姿态",
+    "nameEn": "Precision Longshot",
+    "lifecycle": "STANDARD",
+    "maxUses": 5,
+    "category": "ATTACK_MOD",
+    "archetype": "verdict",
+    "rarity": "rare",
+    "cost": 1,
+    "spriteId": "card_weapon_sniper",
+    "description": "【武器姿态】切换为精密长狙：极慢射速换取针尖精度与极高暴击威力，专精点杀精英与弱点收割。",
+    "tags": [
+      "weapon_stance",
+      "verdict",
+      "sniper",
+      "crit"
+    ],
+    "overlimitScalable": true,
+    "effects": {
+      "setWeaponStance": {
+        "stanceId": "sniper",
+        "name": "精密长狙",
+        "projectileCount": 1,
+        "damageMul": 2.55,
+        "speed": 1080,
+        "spreadDeg": 0,
+        "radius": 5,
+        "fireIntervalMul": 1.8,
+        "recoilImpulse": 18,
+        "pierce": 2,
+        "critChanceAdd": 0.55,
+        "critMulAdd": 1.1,
+        "maxAge": 2.8,
+        "spriteId": "proj_sniper_round"
+      },
+      "gainBulletTime": 15
+    }
+  },
+  {
+    "id": "weapon_plasma_cannon_stance",
+    "name": "新星等离子炮姿态",
+    "nameEn": "Nova Plasma Cannon",
+    "lifecycle": "STANDARD",
+    "maxUses": 5,
+    "category": "ATTACK_MOD",
+    "archetype": "universal",
+    "rarity": "epic",
+    "cost": 2,
+    "spriteId": "card_weapon_plasma",
+    "description": "【武器姿态】切换为重型等离子炮：发射缓速高能星核球，命中瞬间引爆大范围等离子冲击波。",
+    "tags": [
+      "weapon_stance",
+      "universal",
+      "plasma",
+      "aoe"
+    ],
+    "overlimitScalable": true,
+    "effects": {
+      "setWeaponStance": {
+        "stanceId": "plasma_cannon",
+        "name": "新星等离子炮",
+        "projectileCount": 1,
+        "damageMul": 1.85,
+        "speed": 430,
+        "spreadDeg": 0,
+        "radius": 9.5,
+        "fireIntervalMul": 1.85,
+        "recoilImpulse": 16,
+        "aoeRadius": 96,
+        "spriteId": "proj_plasma_orb"
+      }
+    }
+  },
+  {
+    "id": "weapon_blade_gun_stance",
+    "name": "刃枪卡宾姿态",
+    "nameEn": "Edge Carbine",
+    "lifecycle": "STANDARD",
+    "maxUses": 6,
+    "category": "ATTACK_MOD",
+    "archetype": "cascade",
+    "rarity": "rare",
+    "cost": 1,
+    "spriteId": "card_weapon_blade_gun",
+    "description": "【武器姿态】切换为混合刃枪：每次开火同时向前斩出近距月牙刃弧并齐射光弹，攻守兼备。",
+    "tags": [
+      "weapon_stance",
+      "cascade",
+      "melee",
+      "hybrid"
+    ],
+    "overlimitScalable": true,
+    "effects": {
+      "setWeaponStance": {
+        "stanceId": "blade_gun",
+        "name": "刃枪卡宾",
+        "projectileCount": 2,
+        "damageMul": 0.86,
+        "speed": 720,
+        "spreadDeg": 12,
+        "radius": 4.8,
+        "fireIntervalMul": 0.98,
+        "recoilImpulse": 4,
+        "hybridSlashRadius": 108,
+        "hybridSlashDamageMul": 1.05,
+        "spriteId": "proj_blade_bolt"
+      },
+      "generateCard": {
+        "cardId": "temp_shard_bolt",
+        "count": 1,
+        "toHand": true
+      },
+      "drawCards": 1
+    }
+  },
+  {
+    "id": "weapon_ricochet_carbine_stance",
+    "name": "折跃卡宾姿态",
+    "nameEn": "Bankshot Carbine",
+    "lifecycle": "STANDARD",
+    "maxUses": 6,
+    "category": "ATTACK_MOD",
+    "archetype": "barrage",
+    "rarity": "common",
+    "cost": 1,
+    "spriteId": "card_weapon_ricochet",
+    "description": "【武器姿态】切换为折跃卡宾枪：紧凑散布的连发子弹自带多次墙面反弹，在密室中织出立体弹网。",
+    "tags": [
+      "weapon_stance",
+      "barrage",
+      "ricochet",
+      "bounce"
+    ],
+    "overlimitScalable": true,
+    "effects": {
+      "setWeaponStance": {
+        "stanceId": "ricochet_carbine",
+        "name": "折跃卡宾",
+        "projectileCount": 2,
+        "damageMul": 0.74,
+        "speed": 760,
+        "spreadDeg": 8,
+        "radius": 4.5,
+        "fireIntervalMul": 0.88,
+        "recoilImpulse": 6,
+        "bounces": 3,
+        "spriteId": "proj_ricochet_carbine"
+      }
+    }
+  },
+  {
+    "id": "weapon_mortar_stance",
+    "name": "攻城迫击炮姿态",
+    "nameEn": "Siege Arc Mortar",
+    "lifecycle": "STANDARD",
+    "maxUses": 5,
+    "category": "ATTACK_MOD",
+    "archetype": "universal",
+    "rarity": "epic",
+    "cost": 2,
+    "spriteId": "card_weapon_mortar",
+    "description": "【武器姿态】切换为攻城迫击炮：抛射延时引爆的重型榴弹，落地爆裂并覆盖大片敌群。",
+    "tags": [
+      "weapon_stance",
+      "universal",
+      "mortar",
+      "aoe"
+    ],
+    "overlimitScalable": true,
+    "effects": {
+      "setWeaponStance": {
+        "stanceId": "mortar",
+        "name": "攻城迫击炮",
+        "projectileCount": 1,
+        "damageMul": 1.95,
+        "speed": 390,
+        "spreadDeg": 6,
+        "radius": 8.5,
+        "fireIntervalMul": 1.95,
+        "recoilImpulse": 22,
+        "delayDetonateSec": 0.65,
+        "aoeRadius": 112,
+        "splitCount": 3,
+        "spriteId": "proj_mortar_shell"
+      }
+    }
+  },
+  {
+    "id": "flank_blink_behind",
+    "name": "影步背袭",
+    "nameEn": "Shadow Step Behind",
+    "lifecycle": "STANDARD",
+    "maxUses": 6,
+    "category": "TACTICAL",
+    "archetype": "verdict",
+    "rarity": "common",
+    "cost": 1,
+    "spriteId": "card_flank_blink",
+    "description": "【背刺·位移】瞬移至瞄准目标的正后方并发动背弧重斩，触发背刺加成与短暂无敌。",
+    "tags": [
+      "backstab",
+      "flank",
+      "verdict",
+      "blink"
+    ],
+    "overlimitScalable": true,
+    "effects": {
+      "backstabAction": {
+        "kind": "blink_behind",
+        "radius": 118,
+        "power": 2.2
+      },
+      "gainBulletTime": 12,
+      "statSurvive": {
+        "shield": 10
+      }
+    }
+  },
+  {
+    "id": "flank_shadow_decoy",
+    "name": "幻影诱饵",
+    "nameEn": "Phantom Decoy",
+    "lifecycle": "STANDARD",
+    "maxUses": 5,
+    "category": "SUMMON",
+    "archetype": "universal",
+    "rarity": "common",
+    "cost": 1,
+    "spriteId": "card_flank_decoy",
+    "description": "【背刺·诱饵】在场上部署全息幻影诱饵，强制吸引敌人转向诱饵并暴露整个背后弱点。",
+    "tags": [
+      "backstab",
+      "flank",
+      "decoy",
+      "summon"
+    ],
+    "overlimitScalable": false,
+    "effects": {
+      "spawnSummon": {
+        "summonType": "decoy",
+        "count": 1,
+        "hp": 90,
+        "damageMul": 0.1,
+        "fireInterval": 99,
+        "durationSec": 7.5,
+        "inheritMods": false,
+        "spriteId": "summon_shadow_decoy"
+      }
+    }
+  },
+  {
+    "id": "flank_rear_crit_law",
+    "name": "背脊处决律令",
+    "nameEn": "Dorsal Execution Law",
+    "lifecycle": "STANDARD",
+    "maxUses": 4,
+    "category": "BUFF_LAW",
+    "archetype": "verdict",
+    "rarity": "epic",
+    "cost": 1,
+    "spriteId": "card_flank_rear_crit",
+    "description": "【背刺·法则】开启背脊处决律令：所有命中敌人背弧的攻击必定暴击并大幅提升暴击倍率。",
+    "tags": [
+      "backstab",
+      "flank",
+      "verdict",
+      "crit",
+      "law"
+    ],
+    "overlimitScalable": true,
+    "effects": {
+      "addBuffLaw": {
+        "durationSec": 7.5,
+        "critChanceAdd": 0.15,
+        "rearCritGuaranteed": true,
+        "rearCritMulAdd": 0.85
+      },
+      "gainBulletTime": 14
+    }
+  },
+  {
+    "id": "flank_silent_chamber",
+    "name": "消音弹膛",
+    "nameEn": "Silenced Chamber",
+    "lifecycle": "STANDARD",
+    "maxUses": 6,
+    "category": "BUFF_LAW",
+    "archetype": "cascade",
+    "rarity": "common",
+    "cost": 0,
+    "spriteId": "card_flank_silent",
+    "description": "【背刺·隐匿】获得短暂潜行移速加成，使下一次背弧命中造成巨额伏击增伤。",
+    "tags": [
+      "backstab",
+      "flank",
+      "cascade",
+      "stealth"
+    ],
+    "overlimitScalable": true,
+    "effects": {
+      "addBuffLaw": {
+        "durationSec": 5.5,
+        "moveSpeedMul": 1.35,
+        "nextRearVolleyMul": 1.75
+      },
+      "generateCard": {
+        "cardId": "temp_shard_bolt",
+        "count": 1,
+        "toHand": true
+      },
+      "drawCards": 1,
+      "gainBulletTime": 10
+    }
+  },
+  {
+    "id": "flank_spine_rend",
+    "name": "裂脊弧斩",
+    "nameEn": "Spine Rend Slash",
+    "lifecycle": "STANDARD",
+    "maxUses": 6,
+    "category": "DIRECT_STRIKE",
+    "archetype": "verdict",
+    "rarity": "rare",
+    "cost": 1,
+    "spriteId": "card_flank_spine_rend",
+    "description": "【背刺·近战】向前方扇面挥出重型裂脊斩；若从背后命中敌人，额外施加深度易伤。",
+    "tags": [
+      "backstab",
+      "flank",
+      "verdict",
+      "vulnerable"
+    ],
+    "overlimitScalable": true,
+    "effects": {
+      "backstabAction": {
+        "kind": "spine_rend",
+        "radius": 155,
+        "power": 2,
+        "vulnerableMul": 1.45,
+        "durationSec": 5.5
+      },
+      "statSurvive": {
+        "shield": 14
+      }
+    }
+  },
+  {
+    "id": "flank_blindspot_volley",
+    "name": "盲区折翼齐射",
+    "nameEn": "Blindspot Volley",
+    "lifecycle": "STANDARD",
+    "maxUses": 6,
+    "category": "ATTACK_MOD",
+    "archetype": "barrage",
+    "rarity": "rare",
+    "cost": 1,
+    "spriteId": "card_flank_blindspot",
+    "description": "【背刺·曲射】射出绕翼弧线光弹，自动拐弯绕向目标背后盲区发动背刺打击。",
+    "tags": [
+      "backstab",
+      "flank",
+      "barrage",
+      "homing"
+    ],
+    "overlimitScalable": true,
+    "effects": {
+      "fireProjectile": {
+        "count": 4,
+        "damageMul": 0.95,
+        "speed": 640,
+        "spreadDeg": 42,
+        "radius": 5,
+        "homing": 8.5,
+        "flankCurve": true,
+        "spriteId": "proj_blindspot_bolt"
+      }
+    }
+  },
+  {
+    "id": "flank_cloak_pivot",
+    "name": "烟幕折步",
+    "nameEn": "Smoke Pivot",
+    "lifecycle": "STANDARD",
+    "maxUses": 5,
+    "category": "TACTICAL",
+    "archetype": "cascade",
+    "rarity": "common",
+    "cost": 1,
+    "spriteId": "card_flank_cloak",
+    "description": "【背刺·战术】释放减速烟幕并获得短暂无敌闪避，顺势折步绕至最近敌人背后。",
+    "tags": [
+      "backstab",
+      "flank",
+      "cascade",
+      "dodge"
+    ],
+    "overlimitScalable": false,
+    "effects": {
+      "backstabAction": {
+        "kind": "cloak_pivot",
+        "radius": 180,
+        "power": 1,
+        "slowMul": 0.52,
+        "durationSec": 4
+      },
+      "statSurvive": {
+        "shield": 14
+      },
+      "generateCard": {
+        "cardId": "temp_flux_charge",
+        "count": 1,
+        "toHand": true
+      },
+      "drawCards": 1
+    }
+  },
+  {
+    "id": "flank_ambush_mark",
+    "name": "背袭连锁印记",
+    "nameEn": "Rear Ambush Mark",
+    "lifecycle": "STANDARD",
+    "maxUses": 5,
+    "category": "CURSE_DEBUFF",
+    "archetype": "universal",
+    "rarity": "rare",
+    "cost": 1,
+    "spriteId": "card_flank_ambush_mark",
+    "description": "【背刺·诅咒】标记瞄准目标：后续每次背弧命中都会引爆连锁暗影伤害波及周围敌人。",
+    "tags": [
+      "backstab",
+      "flank",
+      "debuff",
+      "chain"
+    ],
+    "overlimitScalable": true,
+    "effects": {
+      "backstabAction": {
+        "kind": "ambush_mark",
+        "radius": 150,
+        "power": 1,
+        "chainDamageMul": 0.65,
+        "durationSec": 7
+      }
+    }
+  },
+  {
+    "id": "revive_necro_rebuild",
+    "name": "死灵重铸",
+    "nameEn": "Necro Rebuild",
+    "lifecycle": "STANDARD",
+    "maxUses": 5,
+    "category": "SUMMON",
+    "archetype": "swarm",
+    "rarity": "common",
+    "cost": 1,
+    "spriteId": "card_revive_necro",
+    "description": "【苏生·重铸】从房间召唤墓地唤回至多 2 个近期陨落单位，并以强化幽影形态重返战场。",
+    "tags": [
+      "revive",
+      "graveyard",
+      "swarm",
+      "summon"
+    ],
+    "overlimitScalable": true,
+    "effects": {
+      "reviveSummon": {
+        "kind": "necro_rebuild",
+        "maxRevive": 2,
+        "damageMul": 1.25,
+        "hpMul": 1.2,
+        "spriteId": "summon_necro_echo"
+      }
+    }
+  },
+  {
+    "id": "revive_martyr_detonate",
+    "name": "殉爆超载",
+    "nameEn": "Martyr Overdrive",
+    "lifecycle": "STANDARD",
+    "maxUses": 5,
+    "category": "DIRECT_STRIKE",
+    "archetype": "swarm",
+    "rarity": "rare",
+    "cost": 1,
+    "spriteId": "card_revive_martyr",
+    "description": "【苏生·献祭】立即引爆场上所有存活召唤物造成范围爆破伤害，并将它们全部记入墓地队列。",
+    "tags": [
+      "revive",
+      "graveyard",
+      "swarm",
+      "detonate"
+    ],
+    "overlimitScalable": true,
+    "effects": {
+      "reviveSummon": {
+        "kind": "martyr_detonate",
+        "radius": 155,
+        "damageMul": 2.25
+      }
+    }
+  },
+  {
+    "id": "revive_soul_link",
+    "name": "魂链导管",
+    "nameEn": "Soul Link Conduit",
+    "lifecycle": "STANDARD",
+    "maxUses": 4,
+    "category": "BUFF_LAW",
+    "archetype": "swarm",
+    "rarity": "rare",
+    "cost": 1,
+    "spriteId": "card_revive_soul_link",
+    "description": "【苏生·法则】将场上召唤物与墓地回响相连，墓地中每存在 1 个陨落单位便持续强化全体召唤物火力。",
+    "tags": [
+      "revive",
+      "graveyard",
+      "swarm",
+      "buff"
+    ],
+    "overlimitScalable": true,
+    "effects": {
+      "addBuffLaw": {
+        "durationSec": 8,
+        "soulLinkPerEchoMul": 0.16
+      },
+      "reviveSummon": {
+        "kind": "soul_link"
+      }
+    }
+  },
+  {
+    "id": "revive_phantom_turret",
+    "name": "幽灵炮台回响",
+    "nameEn": "Phantom Turret Echo",
+    "lifecycle": "STANDARD",
+    "maxUses": 5,
+    "category": "SUMMON",
+    "archetype": "swarm",
+    "rarity": "epic",
+    "cost": 1,
+    "spriteId": "card_revive_phantom_turret",
+    "description": "【苏生·炮台】消耗至多 2 条墓地记录，凝聚出继承玩家全部攻击词条的幽灵炮台。",
+    "tags": [
+      "revive",
+      "graveyard",
+      "swarm",
+      "turret"
+    ],
+    "overlimitScalable": true,
+    "effects": {
+      "reviveSummon": {
+        "kind": "phantom_turret",
+        "maxRevive": 2,
+        "damageMul": 1.2,
+        "hpMul": 1,
+        "spriteId": "summon_phantom_turret"
+      }
+    }
+  },
+  {
+    "id": "revive_graveyard_rally",
+    "name": "墓地号角",
+    "nameEn": "Graveyard Rally",
+    "lifecycle": "STANDARD",
+    "maxUses": 5,
+    "category": "STAT_SURVIVE",
+    "archetype": "swarm",
+    "rarity": "common",
+    "cost": 1,
+    "spriteId": "card_revive_rally",
+    "description": "【苏生·整备】回复所有存活召唤物的生命并延长驻场时长，同时苏生最近陨落的 1 个单位。",
+    "tags": [
+      "revive",
+      "graveyard",
+      "swarm",
+      "heal"
+    ],
+    "overlimitScalable": false,
+    "effects": {
+      "reviveSummon": {
+        "kind": "graveyard_rally",
+        "maxRevive": 1,
+        "durationSec": 6,
+        "damageMul": 1.1,
+        "hpMul": 1.15
+      }
+    }
+  },
+  {
+    "id": "revive_drone_resurgence",
+    "name": "无人机复苏潮",
+    "nameEn": "Drone Resurgence",
+    "lifecycle": "STANDARD",
+    "maxUses": 5,
+    "category": "SUMMON",
+    "archetype": "swarm",
+    "rarity": "rare",
+    "cost": 1,
+    "spriteId": "card_revive_drone",
+    "description": "【苏生·蜂群】将墓地中的陨落无人机重构为高速环绕机，登场瞬间立刻倾泻一轮齐射。",
+    "tags": [
+      "revive",
+      "graveyard",
+      "swarm",
+      "drone"
+    ],
+    "overlimitScalable": true,
+    "effects": {
+      "reviveSummon": {
+        "kind": "drone_resurgence",
+        "maxRevive": 2,
+        "damageMul": 1.15,
+        "hpMul": 1,
+        "spriteId": "summon_resurgent_drone"
+      }
+    }
+  },
+  {
+    "id": "revive_echo_harvest",
+    "name": "魂响收割",
+    "nameEn": "Soul Echo Harvest",
+    "lifecycle": "STANDARD",
+    "maxUses": 5,
+    "category": "GENERATOR",
+    "archetype": "universal",
+    "rarity": "rare",
+    "cost": 0,
+    "spriteId": "card_revive_harvest",
+    "description": "【苏生·转化】消耗墓地中的陨落回响，按数量转化为能量、子弹时间与临时射速激增。",
+    "tags": [
+      "revive",
+      "graveyard",
+      "universal",
+      "energy"
+    ],
+    "overlimitScalable": false,
+    "effects": {
+      "reviveSummon": {
+        "kind": "echo_harvest",
+        "maxRevive": 4,
+        "energyPerEcho": 0.65,
+        "bulletTimePerEcho": 9,
+        "fireRatePerEcho": 0.14,
+        "durationSec": 5.5
+      }
+    }
+  },
+  {
+    "id": "revive_undying_swarm",
+    "name": "不灭蜂群律令",
+    "nameEn": "Undying Swarm Decree",
+    "lifecycle": "SPECIAL",
+    "specialRule": "ECHO_REPEAT",
+    "category": "BUFF_LAW",
+    "archetype": "swarm",
+    "rarity": "law",
+    "cost": 2,
+    "spriteId": "card_revive_undying",
+    "description": "【特殊·苏生法则】施加房间级不灭律令：接下来陨落的召唤物将立即自动苏生重返战场。",
+    "tags": [
+      "revive",
+      "graveyard",
+      "swarm",
+      "law",
+      "special"
+    ],
+    "overlimitScalable": true,
+    "effects": {
+      "reviveSummon": {
+        "kind": "undying_swarm",
+        "charges": 1
+      }
+    }
+  },
+  {
     "id": "synth_cat_prism_core",
     "name": "棱镜催化核",
     "nameEn": "Prism Catalyst Core",
