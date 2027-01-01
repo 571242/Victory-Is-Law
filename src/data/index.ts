@@ -73,8 +73,8 @@ export const ARCHETYPES: Record<ArchetypeId, ArchetypeStarter> = {
       'bullet_purge_wave'
     ],
     starterRelicId: 'relic_prism_lens',
-    baseHp: 76,
-    baseDamage: 10.2,
+    baseHp: 86,
+    baseDamage: 8.8,
     fireInterval: 0.24
   },
   cascade: {
@@ -95,8 +95,8 @@ export const ARCHETYPES: Record<ArchetypeId, ArchetypeStarter> = {
       'phase_blink_slash'
     ],
     starterRelicId: 'relic_perpetual_printer',
-    baseHp: 74,
-    baseDamage: 9.8,
+    baseHp: 106,
+    baseDamage: 13.8,
     fireInterval: 0.24
   },
   swarm: {
@@ -117,8 +117,8 @@ export const ARCHETYPES: Record<ArchetypeId, ArchetypeStarter> = {
       'bullet_purge_wave'
     ],
     starterRelicId: 'relic_hive_crown',
-    baseHp: 120,
-    baseDamage: 14.8,
+    baseHp: 118,
+    baseDamage: 22.5,
     fireInterval: 0.25
   },
   verdict: {
@@ -139,8 +139,8 @@ export const ARCHETYPES: Record<ArchetypeId, ArchetypeStarter> = {
       'bullet_purge_wave'
     ],
     starterRelicId: 'relic_chrono_heart',
-    baseHp: 122,
-    baseDamage: 15.2,
+    baseHp: 114,
+    baseDamage: 17.8,
     fireInterval: 0.24
   }
 };

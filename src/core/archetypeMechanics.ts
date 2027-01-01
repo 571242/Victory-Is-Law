@@ -38,12 +38,12 @@ export const ARCHETYPE_MECHANICS_CONFIG = {
     laserLinkMaxCount: 6,
     laserLinkWidth: 16,
     laserLinkTickInterval: 0.25,
-    laserLinkDamageMul: 0.55,
+    laserLinkDamageMul: 0.45,
     kamikazeBlastRadius: 95,
     kamikazeChainRadius: 125,
     kamikazeMaxChainDepth: 4,
     kamikazeChainDamageMul: 1.15,
-    summonSynergyPerUnit: 0.06,
+    summonSynergyPerUnit: 0.04,
     summonSynergyMaxBonusStacks: 5
   },
   verdict: {
@@ -368,9 +368,9 @@ export function estimateVerdictSlashDamage(
   const effectiveStacks =
     rawStacks <= 10
       ? rawStacks
-      : safeAdd(10, safeMul(rawStacks - 10, 0.4));
+      : safeAdd(10, safeMul(rawStacks - 10, 0.6));
   const perStack = safeAdd(verdictMult, verdictMultBonus);
-  const stackMult = Math.min(9, safeAdd(1, safeMul(safeMul(effectiveStacks, perStack), 0.72)));
+  const stackMult = Math.min(12.5, safeAdd(1, safeMul(safeMul(effectiveStacks, perStack), 0.72)));
   return safeMul(
     safeMul(safeMul(safeMul(baseDamage, basePower), stackMult), damageMul),
     critMul
@@ -394,4 +394,63 @@ export function computeBossExecuteRatio(
     canExecute: safeDmg > 0 && safeDmg >= effectiveHp,
     thresholdRatio
   };
+}
+
+export const SYNERGY_DRAFT_TARGET_SHARE = 0.6;
+
+/**
+ * Weighted sampling without replacement that keeps synergy-aligned candidates
+ * near `targetSynergyShare` (default 60%, staying within 55%-65% even as the
+ * universal/other pool grows from 86 to 160+ cards).
+ */
+export function sampleSynergyWeighted<T>(
+  candidates: readonly T[],
+  isSynergy: (item: T) => boolean,
+  count: number,
+  rngNext: () => number,
+  targetSynergyShare = SYNERGY_DRAFT_TARGET_SHARE
+): T[] {
+  const limit = Math.max(0, Math.min(count, candidates.length));
+  if (limit === 0) return [];
+
+  const pool = candidates.map((item) => ({ item, synergy: isSynergy(item) }));
+  let synergyCount = 0;
+  for (let i = 0; i < pool.length; i++) {
+    if (pool[i].synergy) synergyCount++;
+  }
+  const otherCount = pool.length - synergyCount;
+  const clampedShare = Math.max(
+    0,
+    Math.min(1, safeNum(targetSynergyShare, SYNERGY_DRAFT_TARGET_SHARE))
+  );
+
+  const synergyWeight = synergyCount > 0 ? clampedShare / synergyCount : 0;
+  const otherWeight = otherCount > 0 ? (1 - clampedShare) / otherCount : 0;
+
+  const picked: T[] = [];
+  for (let step = 0; step < limit && pool.length > 0; step++) {
+    let totalWeight = 0;
+    for (let i = 0; i < pool.length; i++) {
+      totalWeight += pool[i].synergy ? synergyWeight : otherWeight;
+    }
+
+    let chosenIdx = pool.length - 1;
+    if (totalWeight <= 0) {
+      chosenIdx = Math.min(pool.length - 1, Math.floor(rngNext() * pool.length));
+    } else {
+      let roll = rngNext() * totalWeight;
+      for (let i = 0; i < pool.length; i++) {
+        roll -= pool[i].synergy ? synergyWeight : otherWeight;
+        if (roll <= 0) {
+          chosenIdx = i;
+          break;
+        }
+      }
+    }
+
+    picked.push(pool[chosenIdx].item);
+    pool.splice(chosenIdx, 1);
+  }
+
+  return picked;
 }

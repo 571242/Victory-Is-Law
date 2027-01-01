@@ -20,6 +20,7 @@ import {
   estimateVerdictSlashDamage,
   findChainKamikazeTargets,
   pointToSegmentDistance,
+  sampleSynergyWeighted,
   selectSwarmTarget
 } from './archetypeMechanics.ts';
 import { formatBigNumber, getDamageTier, safeAdd, safeMul, safeNum } from './bignum.ts';
@@ -3002,8 +3003,14 @@ export class GameEngine {
         hits++;
       }
     }
-    this.player.verdictStacks = 0;
-    this.player.verdictMult = 0.65;
+    if (hits === 0 && this.enemies.length > 0) {
+      this.player.verdictStacks = Math.floor(this.player.verdictStacks * 0.5);
+      const multBonusAboveBase = Math.max(0, safeAdd(this.player.verdictMult, -0.65));
+      this.player.verdictMult = safeAdd(0.65, safeMul(multBonusAboveBase, 0.5));
+    } else {
+      this.player.verdictStacks = 0;
+      this.player.verdictMult = 0.65;
+    }
     if (hits > 0) {
       this.player.shield = Math.min(this.player.maxHp * 1.5, this.player.shield + 12);
     }
@@ -5052,9 +5059,13 @@ export class GameEngine {
           (c.lifecycle === 'STANDARD' || c.lifecycle === 'SPECIAL') &&
           (c.archetype === this.player.archetype || c.archetype === 'universal')
       );
-      const copy = [...candidates];
-      this.rng.shuffle(copy);
-      for (const c of copy.slice(0, 3)) {
+      const picked = sampleSynergyWeighted(
+        candidates,
+        (c) => c.archetype === this.player.archetype,
+        3,
+        () => this.rng.next()
+      );
+      for (const c of picked) {
         const lifeTag =
           c.lifecycle === 'SPECIAL'
             ? `特殊 · ${c.specialRule}`
@@ -5077,9 +5088,15 @@ export class GameEngine {
             r.archetype === 'universal' ||
             (r.hybridArchetypes?.includes(this.player.archetype) ?? false))
       );
-      const copy = [...candidates];
-      this.rng.shuffle(copy);
-      for (const r of copy.slice(0, 3)) {
+      const picked = sampleSynergyWeighted(
+        candidates,
+        (r) =>
+          r.archetype === this.player.archetype ||
+          (r.hybridArchetypes?.includes(this.player.archetype) ?? false),
+        3,
+        () => this.rng.next()
+      );
+      for (const r of picked) {
         options.push({
           id: `rw_${r.id}`,
           kind: 'relic',
@@ -5103,9 +5120,15 @@ export class GameEngine {
             r.archetype === 'universal' ||
             (r.hybridArchetypes?.includes(this.player.archetype) ?? false))
       );
-      const copy = [...relicCandidates];
-      this.rng.shuffle(copy);
-      for (const r of copy.slice(0, 2)) {
+      const picked = sampleSynergyWeighted(
+        relicCandidates,
+        (r) =>
+          r.archetype === this.player.archetype ||
+          (r.hybridArchetypes?.includes(this.player.archetype) ?? false),
+        2,
+        () => this.rng.next()
+      );
+      for (const r of picked) {
         options.push({
           id: `rw_gauntlet_${r.id}`,
           kind: 'relic',
