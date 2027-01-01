@@ -1718,5 +1718,349 @@
         "spriteId": "proj_hex_shard"
       }
     }
+  },
+  {
+    "id": "quick_mag_dump",
+    "name": "速卸弹匣",
+    "nameEn": "Quick Mag Dump",
+    "lifecycle": "STANDARD",
+    "specialRule": "HAND_DUMP",
+    "category": "TACTICAL",
+    "archetype": "barrage",
+    "rarity": "common",
+    "cost": 1,
+    "maxUses": 8,
+    "spriteId": "card_quick_mag_dump",
+    "description": "【普通·快速倾泻】弃置其余全部手牌，每弃置 1 张强化本轮齐射伤害并回复子弹时间，随后清空手牌触发末发连携。",
+    "tags": ["last_shot", "hand_dump", "barrage"],
+    "overlimitScalable": true,
+    "effects": {
+      "handDump": { "mode": "discard", "maxCards": 6, "damageMulPerCard": 0.16, "gainBulletTimePerCard": 3 },
+      "fireProjectile": {
+        "count": 3,
+        "damageMul": 0.92,
+        "speed": 780,
+        "spreadDeg": 22,
+        "radius": 5,
+        "pierce": 1,
+        "spriteId": "proj_last_shot_round"
+      }
+    }
+  },
+  {
+    "id": "fan_the_hammer",
+    "name": "狂风压锤",
+    "nameEn": "Fan the Hammer",
+    "lifecycle": "SPECIAL",
+    "specialRule": "HAND_DUMP",
+    "category": "ATTACK_MOD",
+    "archetype": "universal",
+    "rarity": "rare",
+    "cost": 1,
+    "maxUses": 7,
+    "spriteId": "card_fan_the_hammer",
+    "description": "【特殊·快速倾泻】免费自动连续击发手中至多 2 张其余卡牌并补射 3 发高速穿透弹，瞬间压空弹匣进入末发循环。",
+    "tags": ["special", "last_shot", "hand_dump", "auto_cast"],
+    "overlimitScalable": true,
+    "effects": {
+      "handDump": { "mode": "auto_cast", "maxCards": 2, "gainBulletTimePerCard": 5 },
+      "fireProjectile": {
+        "count": 3,
+        "damageMul": 0.95,
+        "speed": 760,
+        "spreadDeg": 20,
+        "radius": 5,
+        "pierce": 1,
+        "spriteId": "proj_last_shot_round"
+      }
+    }
+  },
+  {
+    "id": "cascade_vent_purge",
+    "name": "过载排空阀",
+    "nameEn": "Overload Vent Purge",
+    "lifecycle": "STANDARD",
+    "specialRule": "HAND_DUMP",
+    "category": "GENERATOR",
+    "archetype": "cascade",
+    "rarity": "rare",
+    "cost": 0,
+    "maxUses": 7,
+    "spriteId": "card_cascade_vent_purge",
+    "description": "【普通·快速倾泻】0 费排空全部其余手牌，每排空 1 张回复能量与子弹时间，并短时提升射速。",
+    "tags": ["last_shot", "hand_dump", "energy", "cascade"],
+    "overlimitScalable": true,
+    "effects": {
+      "handDump": { "mode": "discard", "maxCards": 6, "gainEnergyPerCard": 0.45, "gainBulletTimePerCard": 5 },
+      "addBuffLaw": { "durationSec": 5.0, "fireRateMul": 1.25 }
+    }
+  },
+  {
+    "id": "verdict_empty_sheath",
+    "name": "空匣拔刀式",
+    "nameEn": "Empty Sheath Draw",
+    "lifecycle": "SPECIAL",
+    "specialRule": "HAND_DUMP",
+    "category": "BUFF_LAW",
+    "archetype": "verdict",
+    "rarity": "epic",
+    "cost": 1,
+    "maxUses": 6,
+    "spriteId": "card_verdict_empty_sheath",
+    "description": "【特殊·快速倾泻】弃置其余全部手牌强化电弧斩击、叠 2 层裁决蓄力并回复子弹时间，直接进入空手末发态。",
+    "tags": ["special", "last_shot", "hand_dump", "verdict"],
+    "overlimitScalable": true,
+    "effects": {
+      "handDump": { "mode": "discard", "maxCards": 6, "damageMulPerCard": 0.25, "gainBulletTimePerCard": 6 },
+      "verdictCharge": { "stacks": 2, "multPerStack": 0.8 },
+      "directStrike": { "kind": "chain_lightning", "damageMul": 1.4, "radius": 340, "targets": 3 }
+    }
+  },
+  {
+    "id": "empty_chamber_protocol",
+    "name": "空仓装填协议",
+    "nameEn": "Empty Chamber Protocol",
+    "lifecycle": "STANDARD",
+    "category": "GENERATOR",
+    "archetype": "universal",
+    "rarity": "common",
+    "cost": 1,
+    "maxUses": 6,
+    "spriteId": "card_empty_chamber_protocol",
+    "description": "【普通·空手供弹】回复子弹时间并激活 7 秒空仓协议：每次打空手牌时自动装填 1 张 0 费【终末孤弹】。",
+    "tags": ["last_shot", "empty_hand", "generator"],
+    "overlimitScalable": true,
+    "effects": {
+      "addBuffLaw": {
+        "durationSec": 7.0,
+        "emptyHandGenerateCardId": "temp_last_bullet",
+        "fireRateMul": 1.15
+      },
+      "gainBulletTime": 10
+    }
+  },
+  {
+    "id": "phantom_cylinder_loop",
+    "name": "幽影轮盘回路",
+    "nameEn": "Phantom Cylinder Loop",
+    "lifecycle": "STANDARD",
+    "category": "GENERATOR",
+    "archetype": "cascade",
+    "rarity": "rare",
+    "cost": 1,
+    "maxUses": 6,
+    "spriteId": "card_phantom_cylinder_loop",
+    "description": "【普通·空手供弹】立即衍生 1 张【终末孤弹】，并在 8 秒内于手牌清空时持续装填【回响终弹】。",
+    "tags": ["last_shot", "empty_hand", "generator", "cascade"],
+    "overlimitScalable": true,
+    "effects": {
+      "addBuffLaw": {
+        "durationSec": 8.0,
+        "emptyHandGenerateCardId": "temp_echo_final_round",
+        "damageMul": 1.12
+      },
+      "generateCard": { "cardId": "temp_last_bullet", "count": 1, "toHand": true }
+    }
+  },
+  {
+    "id": "hive_final_feeder",
+    "name": "蜂巢末弹供弹器",
+    "nameEn": "Hive Final Feeder",
+    "lifecycle": "STANDARD",
+    "category": "SUMMON",
+    "archetype": "swarm",
+    "rarity": "rare",
+    "cost": 1,
+    "maxUses": 6,
+    "spriteId": "card_hive_final_feeder",
+    "description": "【普通·空手供弹】部署 1 架护航无人机，并开启 7.5 秒末弹供弹回路：手牌打空时自动装填【末息蜂刺】。",
+    "tags": ["last_shot", "empty_hand", "summon", "swarm"],
+    "overlimitScalable": true,
+    "effects": {
+      "spawnSummon": {
+        "summonType": "drone",
+        "count": 1,
+        "hp": 50,
+        "damageMul": 1.0,
+        "fireInterval": 0.52,
+        "durationSec": 12,
+        "inheritMods": true,
+        "spriteId": "summon_drone"
+      },
+      "addBuffLaw": {
+        "durationSec": 7.5,
+        "emptyHandGenerateCardId": "temp_swarm_final_sting"
+      }
+    }
+  },
+  {
+    "id": "barrage_last_breech",
+    "name": "弹幕终末闭锁",
+    "nameEn": "Barrage Last Breech",
+    "lifecycle": "STANDARD",
+    "category": "ATTACK_MOD",
+    "archetype": "barrage",
+    "rarity": "epic",
+    "cost": 1,
+    "maxUses": 6,
+    "spriteId": "card_barrage_last_breech",
+    "description": "【普通·空手供弹】强化弹道齐射与弹射，同时开启 7 秒末发闭锁：手牌打空时自动装填【终末孤弹】。",
+    "tags": ["last_shot", "empty_hand", "attack_mod", "barrage"],
+    "overlimitScalable": true,
+    "effects": {
+      "addAttackMod": {
+        "durationSec": 5.5,
+        "bonusProjectiles": 1,
+        "bounceAdd": 1,
+        "critChanceAdd": 0.08,
+        "inheritToSummons": true
+      },
+      "addBuffLaw": {
+        "durationSec": 6.5,
+        "emptyHandGenerateCardId": "temp_last_bullet"
+      }
+    }
+  },
+  {
+    "id": "temp_last_bullet",
+    "name": "终末孤弹",
+    "nameEn": "Last Bullet",
+    "lifecycle": "EPHEMERAL",
+    "specialRule": "LAST_SHOT_AMPLIFY",
+    "category": "ATTACK_MOD",
+    "archetype": "universal",
+    "rarity": "common",
+    "cost": 0,
+    "expireInPlays": 2,
+    "spriteId": "card_temp_last_bullet",
+    "description": "【临时·末发增幅】0 费疾射 2 发高速追踪穿透弹；作为手牌唯一一张打出时随末发连击层数递增威力，并循环再装填 1 张【终末孤弹】！",
+    "tags": ["ephemeral", "zero_cost", "last_shot", "loop"],
+    "overlimitScalable": true,
+    "effects": {
+      "fireProjectile": {
+        "count": 2,
+        "damageMul": 1.25,
+        "speed": 840,
+        "spreadDeg": 8,
+        "radius": 6,
+        "pierce": 1,
+        "homing": 3.5,
+        "spriteId": "proj_last_shot_round"
+      },
+      "lastShotAmplify": {
+        "baseMul": 1.35,
+        "perStreakBonus": 0.22,
+        "maxStreakMul": 3.6,
+        "loopCardId": "temp_last_bullet"
+      },
+      "gainBulletTime": 4
+    }
+  },
+  {
+    "id": "temp_echo_final_round",
+    "name": "回响终弹",
+    "nameEn": "Echo Final Round",
+    "lifecycle": "EPHEMERAL",
+    "specialRule": "LAST_SHOT_AMPLIFY",
+    "category": "DIRECT_STRIKE",
+    "archetype": "cascade",
+    "rarity": "rare",
+    "cost": 0,
+    "expireInPlays": 2,
+    "spriteId": "card_temp_echo_final_round",
+    "description": "【临时·末发增幅】0 费发射分裂新星弹并劈落链式雷弧；作为唯一手牌打出时随末发连击递增威力，并自循环装填 1 张【回响终弹】！",
+    "tags": ["ephemeral", "zero_cost", "last_shot", "loop", "cascade"],
+    "overlimitScalable": true,
+    "effects": {
+      "fireProjectile": {
+        "count": 1,
+        "damageMul": 1.15,
+        "speed": 800,
+        "spreadDeg": 0,
+        "radius": 7,
+        "splitCount": 2,
+        "spriteId": "proj_last_shot_nova"
+      },
+      "directStrike": {
+        "kind": "chain_lightning",
+        "damageMul": 0.95,
+        "radius": 340,
+        "targets": 3
+      },
+      "lastShotAmplify": {
+        "baseMul": 1.4,
+        "perStreakBonus": 0.24,
+        "maxStreakMul": 3.8,
+        "loopCardId": "temp_echo_final_round"
+      }
+    }
+  },
+  {
+    "id": "temp_swarm_final_sting",
+    "name": "末息蜂刺",
+    "nameEn": "Final Hive Sting",
+    "lifecycle": "EPHEMERAL",
+    "specialRule": "LAST_SHOT_AMPLIFY",
+    "category": "SUMMON",
+    "archetype": "swarm",
+    "rarity": "rare",
+    "cost": 0,
+    "expireInPlays": 2,
+    "spriteId": "card_temp_swarm_final_sting",
+    "description": "【临时·末发增幅】0 费齐射 3 枚高追踪蜂刺并获少量护盾；作为唯一手牌打出时随末发连击递增威力并自循环装填！",
+    "tags": ["ephemeral", "zero_cost", "last_shot", "loop", "swarm"],
+    "overlimitScalable": true,
+    "effects": {
+      "fireProjectile": {
+        "count": 3,
+        "damageMul": 0.95,
+        "speed": 760,
+        "spreadDeg": 18,
+        "radius": 5,
+        "homing": 5.5,
+        "spriteId": "proj_last_shot_round"
+      },
+      "statSurvive": { "shield": 4 },
+      "lastShotAmplify": {
+        "baseMul": 1.35,
+        "perStreakBonus": 0.22,
+        "maxStreakMul": 3.5,
+        "loopCardId": "temp_swarm_final_sting"
+      }
+    }
+  },
+  {
+    "id": "spec_final_verdict_round",
+    "name": "终章裁决弹",
+    "nameEn": "Final Verdict Round",
+    "lifecycle": "SPECIAL",
+    "specialRule": "LAST_SHOT_AMPLIFY",
+    "category": "DIRECT_STRIKE",
+    "archetype": "verdict",
+    "rarity": "epic",
+    "cost": 1,
+    "maxUses": 6,
+    "spriteId": "card_spec_final_verdict_round",
+    "description": "【特殊·末发增幅】轰出重型穿透裁决弹并叠 2 层裁决蓄力；作为唯一手牌打出时获得巨额末发增幅并装填 1 张【终末孤弹】续接循环！",
+    "tags": ["special", "last_shot", "verdict", "loop"],
+    "overlimitScalable": true,
+    "effects": {
+      "fireProjectile": {
+        "count": 1,
+        "damageMul": 2.1,
+        "speed": 920,
+        "spreadDeg": 0,
+        "radius": 9,
+        "pierce": 3,
+        "spriteId": "proj_last_shot_nova"
+      },
+      "verdictCharge": { "stacks": 2, "multPerStack": 0.85 },
+      "lastShotAmplify": {
+        "baseMul": 1.6,
+        "perStreakBonus": 0.28,
+        "maxStreakMul": 4.2,
+        "loopCardId": "temp_last_bullet"
+      }
+    }
   }
 ]

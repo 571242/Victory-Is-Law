@@ -25,6 +25,16 @@ export const CORE_RELIC_TRIGGER_EVENTS: readonly GameEventName[] = [
   'onRoomClear'
 ];
 
+export const LAST_SHOT_RELIC_TRIGGER_EVENTS: readonly GameEventName[] = [
+  'onLastCardPlayed',
+  'onHandEmpty'
+];
+
+export const ALL_RELIC_TRIGGER_EVENTS: readonly GameEventName[] = [
+  ...CORE_RELIC_TRIGGER_EVENTS,
+  ...LAST_SHOT_RELIC_TRIGGER_EVENTS
+];
+
 export const DEFAULT_MAX_TRIGGERS_PER_ROOM = 24;
 
 export interface OwnedRelicRef {
@@ -96,7 +106,7 @@ export class RelicTriggerDispatcher {
   }
 
   public registerOnBus(bus: GameEventBus, ctx: RelicTriggerDispatchContext): void {
-    for (const ev of CORE_RELIC_TRIGGER_EVENTS) {
+    for (const ev of ALL_RELIC_TRIGGER_EVENTS) {
       bus.on(ev, (payload) => {
         this.dispatch(ev, payload as Record<string, unknown>, ctx);
       });

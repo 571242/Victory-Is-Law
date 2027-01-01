@@ -370,6 +370,8 @@ export class RenderRegistry {
     registerPlayerProj('proj_verdict', '#e879f9', '#c084fc');
     registerPlayerProj('proj_shatter_nova', '#f472b6', '#ec4899');
     registerPlayerProj('proj_hex_shard', '#a78bfa', '#8b5cf6');
+    registerPlayerProj('proj_last_shot_round', '#fde047', '#f59e0b');
+    registerPlayerProj('proj_last_shot_nova', '#67e8f9', '#facc15');
 
     this.registerVector('proj_verdict_arc', (ctx, p) => {
       ctx.translate(p.x, p.y);
@@ -925,6 +927,44 @@ export class RenderRegistry {
       ctx.lineTo(0, 12);
       ctx.stroke();
     });
+
+    // Last-shot card & relic vector icons (full RenderRegistry coverage)
+    const registerEmblem = (spriteId: string, primary: string, accent: string): void => {
+      this.registerVector(spriteId, (ctx, p) => {
+        ctx.translate(p.x, p.y);
+        ctx.strokeStyle = primary;
+        ctx.fillStyle = 'rgba(15,23,42,0.85)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, p.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = accent;
+        ctx.beginPath();
+        ctx.moveTo(p.radius * 0.65, 0);
+        ctx.lineTo(-p.radius * 0.45, -p.radius * 0.45);
+        ctx.lineTo(-p.radius * 0.2, 0);
+        ctx.lineTo(-p.radius * 0.45, p.radius * 0.45);
+        ctx.closePath();
+        ctx.fill();
+      });
+    };
+
+    registerEmblem('card_quick_mag_dump', '#22d3ee', '#fde047');
+    registerEmblem('card_fan_the_hammer', '#fbbf24', '#38bdf8');
+    registerEmblem('card_cascade_vent_purge', '#34d399', '#fde047');
+    registerEmblem('card_verdict_empty_sheath', '#c084fc', '#facc15');
+    registerEmblem('card_empty_chamber_protocol', '#38bdf8', '#fbbf24');
+    registerEmblem('card_phantom_cylinder_loop', '#34d399', '#67e8f9');
+    registerEmblem('card_hive_final_feeder', '#f59e0b', '#34d399');
+    registerEmblem('card_barrage_last_breech', '#22d3ee', '#fbbf24');
+    registerEmblem('card_temp_last_bullet', '#fde047', '#ffffff');
+    registerEmblem('card_temp_echo_final_round', '#67e8f9', '#fde047');
+    registerEmblem('card_temp_swarm_final_sting', '#fbbf24', '#34d399');
+    registerEmblem('card_spec_final_verdict_round', '#e879f9', '#fde047');
+    registerEmblem('relic_last_chamber_drum', '#facc15', '#38bdf8');
+    registerEmblem('relic_empty_mag_capacitor', '#34d399', '#22d3ee');
+    registerEmblem('relic_final_round_seal', '#c084fc', '#fbbf24');
 
     // Fallback node
     this.registerVector('fallback_node', (ctx, p) => {

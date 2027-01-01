@@ -570,5 +570,78 @@
         }
       }
     ]
+  },
+  {
+    "id": "relic_last_chamber_drum",
+    "name": "末发转轮鼓",
+    "nameEn": "Last Chamber Drum",
+    "spriteId": "relic_last_chamber_drum",
+    "archetype": "universal",
+    "overlimit": false,
+    "description": "【末发连携·通用】暴击率 +6%、伤害 ×1.08；每次手牌打空时自动装填 1 张 0 费【终末孤弹】并回复子弹时间（单房上限 10 次）。",
+    "stats": { "critChanceAdd": 0.06, "damageMul": 1.08 },
+    "triggers": [
+      {
+        "id": "empty_hand_gen_last_bullet",
+        "event": "onHandEmpty",
+        "cooldownSec": 0.45,
+        "maxPerRoom": 10,
+        "effect": {
+          "generateCard": { "cardId": "temp_last_bullet", "count": 1 },
+          "gainBulletTime": 6
+        }
+      }
+    ]
+  },
+  {
+    "id": "relic_empty_mag_capacitor",
+    "name": "空匣电容核",
+    "nameEn": "Empty Mag Capacitor",
+    "spriteId": "relic_empty_mag_capacitor",
+    "archetype": "cascade",
+    "hybridArchetypes": ["cascade", "barrage"],
+    "overlimit": false,
+    "description": "【跨流派·末发连携】回能速度提升、暴伤 +15%；每次打出最后一张手牌时回复能量并齐射 2 发追踪末发弹（单房上限 12 次）。",
+    "stats": { "energyRegenMul": 1.12, "critMulAdd": 0.15 },
+    "triggers": [
+      {
+        "id": "last_card_surge",
+        "event": "onLastCardPlayed",
+        "cooldownSec": 0.5,
+        "maxPerRoom": 12,
+        "effect": {
+          "gainEnergy": 0.8,
+          "fireHomingBolt": {
+            "count": 2,
+            "damageMul": 1.15,
+            "spriteId": "proj_last_shot_round"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "relic_final_round_seal",
+    "name": "孤注终弹印",
+    "nameEn": "Final Round Seal",
+    "spriteId": "relic_final_round_seal",
+    "archetype": "verdict",
+    "hybridArchetypes": ["verdict", "swarm"],
+    "overlimit": false,
+    "description": "【跨流派·末发连携】裁决倍率提升、伤害 ×1.10；每次打出最后一张手牌时叠 1 层裁决印、获护盾并短时增伤（单房上限 10 次）。",
+    "stats": { "verdictMultBonus": 0.2, "damageMul": 1.1 },
+    "triggers": [
+      {
+        "id": "last_card_verdict_shield",
+        "event": "onLastCardPlayed",
+        "cooldownSec": 0.6,
+        "maxPerRoom": 10,
+        "effect": {
+          "gainVerdictStacks": 1,
+          "gainShield": 8,
+          "addBuffLaw": { "durationSec": 3.0, "damageMul": 1.18 }
+        }
+      }
+    ]
   }
 ]

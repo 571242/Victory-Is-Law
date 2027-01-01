@@ -25,7 +25,13 @@ export interface GameEventPayloads {
     resonanceCount: number;
   };
   onKill: { enemyId: string; defId: string; isBoss: boolean; x: number; y: number };
-  onCardPlay: { cardId: string; lifecycle: string; category: string; cost: number };
+  onCardPlay: {
+    cardId: string;
+    lifecycle: string;
+    category: string;
+    cost: number;
+    handSizeAfter: number;
+  };
   onCardGenerated: { cardId: string; source: string };
   onCardExhausted: { cardId: string; count: number };
   onCardExpired: { cardId: string; count: number };
@@ -52,6 +58,19 @@ export interface GameEventPayloads {
     closestThreatDist: number;
   };
   onRoomClear: { roomId: string; roomType: string; chapterIndex: number; endlessFloor: number };
+  onLastCardPlayed: {
+    cardId: string;
+    lifecycle: string;
+    category: string;
+    streak: number;
+    multiplier: number;
+  };
+  onHandEmpty: {
+    lastCardId: string;
+    streak: number;
+    roomLoopCount: number;
+    maxLoopsPerRoom: number;
+  };
 }
 
 export type EventHandler<K extends GameEventName> = (

@@ -51,6 +51,7 @@ import {
   type ComputedPlayerStats
 } from './combat.ts';
 import { GameEventBus } from './eventBus.ts';
+import { LastShotController } from './lastShot.ts';
 import {
   ARENA_H,
   ARENA_W,
@@ -161,6 +162,7 @@ export class GameEngine {
   private currentAffixes: EnemyEntity['affixes'] = [];
   private bulletTimeWasActive = false;
   public readonly relicTriggerDispatcher = new RelicTriggerDispatcher(4);
+  public readonly lastShot = new LastShotController();
   public get relicTriggersFired(): number {
     return this.relicTriggerDispatcher.totalFired;
   }
@@ -247,6 +249,7 @@ export class GameEngine {
     this.timeScale = 1;
     this.bulletTimeWasActive = false;
     this.relicTriggerDispatcher.reset();
+    this.lastShot.resetRun();
     this.lastPlayedCardDefId = null;
     this.resolvingShieldBreakAuto = false;
     this.resolvingLifecycleEffect = false;
@@ -687,6 +690,7 @@ export class GameEngine {
     this.playerInLawZone = false;
     this.bursts = [];
     this.relicTriggerDispatcher.resetRoomCaps();
+    this.lastShot.resetRoom();
     purgeEphemeralOnRoomExit(this.deck, this.rng, this.bus);
 
     // Position player cleanly inside room away from doors
@@ -889,8 +893,24 @@ export class GameEngine {
     }
 
     const st = this.getStats();
-    const levelScale = 1 + card.upgradeLevel * 0.28 + card.overlimitStacks * 0.45;
+    const isSoleCardInHand =
+      !fromAnchored &&
+      this.deck.hand.length === 1 &&
+      this.deck.hand[0].uid === card.uid;
+    let levelScale = 1 + card.upgradeLevel * 0.28 + card.overlimitStacks * 0.45;
     const fx = def.effects;
+    if (
+      isSoleCardInHand &&
+      (fx.lastShotAmplify || def.specialRule === 'LAST_SHOT_AMPLIFY')
+    ) {
+      const ampSpec = fx.lastShotAmplify;
+      const ampMul = this.lastShot.computeLastShotAmplifyMul(
+        ampSpec?.baseMul ?? 1.35,
+        ampSpec?.perStreakBonus ?? 0.22,
+        ampSpec?.maxStreakMul ?? 4.0
+      );
+      levelScale = safeMul(levelScale, ampMul);
+    }
     const repeatCount =
       def.lifecycle === 'SPECIAL' && def.specialRule === 'ECHO_REPEAT' ? 2 : 1;
 
@@ -914,6 +934,55 @@ export class GameEngine {
     resolveCardPostPlay(this.deck, card, fromAnchored, this.bus);
     this.stats.cardsPlayed += 1;
     this.pushAudio({ type: 'card_play', combo: this.player.comboCount });
+
+    if (!fromAnchored && this.deck.hand.length === 0) {
+      const record = this.lastShot.recordLastCardPlayed();
+      this.bus.emit('onLastCardPlayed', {
+        cardId: card.defId,
+        lifecycle: def.lifecycle,
+        category: def.category,
+        streak: record.streak,
+        multiplier: record.multiplier
+      });
+
+      if (this.deck.hand.length === 0) {
+        this.bus.emit('onHandEmpty', {
+          lastCardId: card.defId,
+          streak: record.streak,
+          roomLoopCount: this.lastShot.roomLoopCount,
+          maxLoopsPerRoom: this.lastShot.maxLoopsPerRoom
+        });
+      }
+
+      if (this.deck.hand.length === 0 && this.lastShot.canTriggerLoopGeneration()) {
+        const loopCardId =
+          (isSoleCardInHand ? fx.lastShotAmplify?.loopCardId : undefined) ??
+          this.findActiveEmptyHandGeneratorCardId();
+        if (loopCardId) {
+          this.lastShot.recordLoopGeneration();
+          const created = generateEphemeralCard(
+            this.deck,
+            loopCardId,
+            1,
+            this.bus,
+            'last_shot_loop',
+            card.upgradeLevel
+          );
+          this.stats.ephemeralGenerated += created.length;
+          if (created.length > 0) {
+            this.pushAudio({ type: 'card_gen', combo: this.player.comboCount });
+          }
+        }
+      }
+
+      if (this.deck.hand.length === 0) {
+        this.lastShot.beginEmptyHandGrace();
+      } else {
+        this.lastShot.cancelEmptyHandGrace();
+      }
+    } else if (this.deck.hand.length > 0) {
+      this.lastShot.cancelEmptyHandGrace();
+    }
 
     // Cascade archetype: INSTANT_CHAIN auto-dumps 0-cost ephemeral cards when chain buff active
     if (
@@ -940,6 +1009,14 @@ export class GameEngine {
     return true;
   }
 
+  private findActiveEmptyHandGeneratorCardId(): string | null {
+    for (let i = this.player.activeBuffs.length - 1; i >= 0; i--) {
+      const id = this.player.activeBuffs[i].spec.emptyHandGenerateCardId;
+      if (id) return id;
+    }
+    return null;
+  }
+
   private applyCardEffectBundle(
     card: CardInstance,
     def: CardDef,
@@ -948,6 +1025,75 @@ export class GameEngine {
     levelScale: number,
     skipSelfDamage: boolean
   ): void {
+      let effectiveScale = levelScale;
+      if (fx.handDump && this.lastShot.enterFrameRecursion()) {
+        try {
+          const dump = fx.handDump;
+          const maxDump = Math.min(6, Math.max(1, dump.maxCards ?? 6));
+          const targets = this.deck.hand
+            .filter((c) => {
+              if (c.uid === card.uid) return false;
+              if (dump.mode === 'auto_cast') {
+                if (c.isInterference) return false;
+                const cDef = getCardDef(c.defId);
+                if (cDef.specialRule === 'HAND_DUMP' || cDef.effects.handDump) return false;
+              }
+              return true;
+            })
+            .slice(0, maxDump);
+
+          let dumpedCount = 0;
+          if (dump.mode === 'discard') {
+            for (const other of targets) {
+              const idx = this.deck.hand.findIndex((c) => c.uid === other.uid);
+              if (idx < 0) continue;
+              this.deck.hand.splice(idx, 1);
+              const otherDef = getCardDef(other.defId);
+              if (otherDef.lifecycle === 'EPHEMERAL') {
+                this.deck.exhaustCount += 1;
+                this.bus.emit('onCardExhausted', {
+                  cardId: other.defId,
+                  count: this.deck.exhaustCount
+                });
+              } else {
+                this.deck.discardPile.push(other);
+              }
+              dumpedCount += 1;
+            }
+          } else {
+            for (const other of targets) {
+              if (!this.deck.hand.some((c) => c.uid === other.uid)) continue;
+              if (this.executeCard(other, false, true)) {
+                dumpedCount += 1;
+              }
+            }
+          }
+
+          if (dumpedCount > 0) {
+            if (dump.damageMulPerCard) {
+              const bonus = safeAdd(1, safeMul(dumpedCount, dump.damageMulPerCard));
+              effectiveScale = safeMul(effectiveScale, bonus);
+            }
+            if (dump.gainEnergyPerCard) {
+              const energyAdd = safeMul(dumpedCount, dump.gainEnergyPerCard);
+              this.player.energy = Math.min(
+                this.player.maxEnergy + 3,
+                safeAdd(this.player.energy, energyAdd)
+              );
+            }
+            if (dump.gainBulletTimePerCard) {
+              const btAdd = safeMul(safeMul(dumpedCount, dump.gainBulletTimePerCard), st.btGainMul);
+              this.player.bulletTime = Math.min(
+                this.getMaxBulletTime(),
+                safeAdd(this.player.bulletTime, btAdd)
+              );
+            }
+          }
+        } finally {
+          this.lastShot.exitFrameRecursion();
+        }
+      }
+
       if (fx.fireProjectile) {
         const bonus = def.overlimitScalable ? st.bonusProjectiles : 0;
         const totalCount = Math.min(
@@ -962,7 +1108,7 @@ export class GameEngine {
           {
             ...fx.fireProjectile,
             count: totalCount,
-            damageMul: safeMul(fx.fireProjectile.damageMul, levelScale),
+            damageMul: safeMul(fx.fireProjectile.damageMul, effectiveScale),
             pierce: (fx.fireProjectile.pierce ?? 0) + st.pierceAdd,
             bounces: (fx.fireProjectile.bounces ?? 0) + st.bounceAdd,
             splitCount: (fx.fireProjectile.splitCount ?? 0) + st.splitAdd
@@ -972,7 +1118,7 @@ export class GameEngine {
       }
 
       if (fx.directStrike) {
-        this.resolveDirectStrike(fx.directStrike, levelScale);
+        this.resolveDirectStrike(fx.directStrike, effectiveScale);
       }
 
       if (fx.statSurvive) {
@@ -1608,9 +1754,13 @@ export class GameEngine {
       }
     }
 
-    // Auto refill hand if empty
+    // Bounded empty-hand grace window before fallback 3-card refill
     if (this.deck.hand.length === 0) {
-      this.drawAndTriggerAutoCards(3);
+      if (this.lastShot.tickGrace(dt, 0)) {
+        this.drawAndTriggerAutoCards(3);
+      }
+    } else {
+      this.lastShot.cancelEmptyHandGrace();
     }
 
     this.updatePlayerMovement(playerDt, st.moveSpeedMul);
@@ -3536,6 +3686,7 @@ export class GameEngine {
       verdictStacks: this.player.verdictStacks,
       cascadeStreak: this.player.cascadeStreak,
       cascadeTier: this.player.cascadeTier,
+      lastShotStreak: this.lastShot.lastShotStreak,
       swarmFocusActive: this.player.swarmFocusActive,
       swarmLinkCount: this.swarmLinks.length,
       perfectBulletTimeActive: this.player.perfectBulletTimeTimer > 0,

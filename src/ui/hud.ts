@@ -23,7 +23,9 @@ const SPECIAL_RULE_LABELS: Record<string, string> = {
   CHARGE_ON_KILL: '击杀充能',
   SHIELD_BREAK_AUTO: '破盾瞬发',
   COPY_LAST_PLAYED: '镜像复刻',
-  STREAK_FREE: '连杀免耗'
+  STREAK_FREE: '连杀免耗',
+  LAST_SHOT_AMPLIFY: '末发增幅',
+  HAND_DUMP: '快速倾泻'
 };
 
 const LIFECYCLE_LABELS: Record<string, string> = {
@@ -71,6 +73,7 @@ export class GameHud {
   private elGold = document.getElementById('gold-text')!;
   private elVerdict = document.getElementById('verdict-badge') as HTMLElement;
   private elArchGauge: HTMLElement;
+  private elLastShotBadge: HTMLElement;
   private elRoomLabel = document.getElementById('room-label')!;
   private elPerfBadge = document.getElementById('perf-badge')!;
   private elMinimap = document.getElementById('minimap-grid')!;
@@ -101,6 +104,11 @@ export class GameHud {
     this.elArchGauge.className = 'pill pill-gauge';
     this.elArchGauge.hidden = true;
     this.elVerdict.insertAdjacentElement('afterend', this.elArchGauge);
+    this.elLastShotBadge = document.createElement('span');
+    this.elLastShotBadge.id = 'last-shot-badge';
+    this.elLastShotBadge.className = 'pill pill-gauge is-active';
+    this.elLastShotBadge.hidden = true;
+    this.elArchGauge.insertAdjacentElement('afterend', this.elLastShotBadge);
     this.bindStaticEvents();
     this.renderArchetypeSelector();
   }
@@ -314,6 +322,13 @@ export class GameHud {
       this.elArchGauge.classList.toggle('is-active', snap.perfectBulletTimeActive);
     } else {
       this.elArchGauge.hidden = true;
+    }
+
+    if (snap.lastShotStreak > 0) {
+      this.elLastShotBadge.hidden = false;
+      this.elLastShotBadge.textContent = `末发连击 ×${snap.lastShotStreak}`;
+    } else {
+      this.elLastShotBadge.hidden = true;
     }
 
     this.btnShop.hidden = engine.currentRoom.type !== 'shop' || engine.phase !== 'playing';

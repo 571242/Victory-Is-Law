@@ -221,7 +221,8 @@ export function resolveCardPostPlay(
     cardId: card.defId,
     lifecycle: def.lifecycle,
     category: def.category,
-    cost: def.cost
+    cost: def.cost,
+    handSizeAfter: deck.hand.length
   });
 
   return { expiredOthers, depletedSelf };

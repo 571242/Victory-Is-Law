@@ -30,7 +30,9 @@ export type SpecialCardRule =
   | 'SHATTER_ON_DEPLETE'
   | 'TRIGGER_ON_EXPIRE'
   | 'COPY_LAST_PLAYED'
-  | 'STREAK_FREE';
+  | 'STREAK_FREE'
+  | 'LAST_SHOT_AMPLIFY'
+  | 'HAND_DUMP';
 
 export type CardRarity = 'common' | 'rare' | 'epic' | 'law' | 'curse';
 
@@ -53,7 +55,9 @@ export type GameEventName =
   | 'onDodge'
   | 'onBulletTimeEnter'
   | 'onPerfectBulletTime'
-  | 'onRoomClear';
+  | 'onRoomClear'
+  | 'onLastCardPlayed'
+  | 'onHandEmpty';
 
 export interface Vec2 {
   x: number;
@@ -125,6 +129,7 @@ export interface BuffLawEffectSpec {
   lifesteal?: number;
   exhaustToDamage?: number;
   autoChainNext?: boolean;
+  emptyHandGenerateCardId?: string;
 }
 
 export interface SummonEffectSpec {
@@ -169,6 +174,21 @@ export interface PassiveHandAuraSpec {
   btGainMul?: number;
 }
 
+export interface HandDumpEffectSpec {
+  mode: 'discard' | 'auto_cast';
+  maxCards?: number;
+  damageMulPerCard?: number;
+  gainEnergyPerCard?: number;
+  gainBulletTimePerCard?: number;
+}
+
+export interface LastShotAmplifyEffectSpec {
+  baseMul: number;
+  perStreakBonus: number;
+  maxStreakMul?: number;
+  loopCardId?: string;
+}
+
 export interface CardEffectBundle {
   fireProjectile?: ProjectileEffectSpec;
   addAttackMod?: AttackModEffectSpec;
@@ -185,6 +205,8 @@ export interface CardEffectBundle {
   tactical?: TacticalEffectSpec;
   verdictCharge?: VerdictChargeEffectSpec;
   selfDamage?: number;
+  handDump?: HandDumpEffectSpec;
+  lastShotAmplify?: LastShotAmplifyEffectSpec;
 }
 
 export interface CardDef {
@@ -772,6 +794,7 @@ export interface EngineSnapshot {
   verdictStacks: number;
   cascadeStreak: number;
   cascadeTier: number;
+  lastShotStreak: number;
   swarmFocusActive: boolean;
   swarmLinkCount: number;
   perfectBulletTimeActive: boolean;
