@@ -54,10 +54,12 @@ export class CanvasRenderer {
     this.drawDangerZones(ctx, engine, t);
     this.drawBursts(ctx, engine);
     this.drawOverflowShockwaves(ctx, engine);
+    this.drawSubArchetypeVfx(ctx, engine, t);
     this.drawAfterimages(ctx, engine);
     this.drawSummons(ctx, engine, t);
     this.drawEnemies(ctx, engine, t);
     this.drawPlayer(ctx, engine, t);
+    this.drawAmbushSlashes(ctx, engine);
     this.drawProjectiles(ctx, engine, t);
     this.drawCasings(ctx, engine);
     this.drawParticles(ctx, engine);
@@ -709,6 +711,16 @@ export class CanvasRenderer {
       ctx.restore();
     }
 
+    // Active weapon stance aura around player (cyan & gold semantic lock)
+    if (p.weaponStance) {
+      this.drawPlayerStanceAura(ctx, p.x, p.y, p.radius, p.weaponStance.spec.stanceId, t, engine.tactile.stanceSwapFlashSec);
+    }
+
+    // Fallen summon graveyard wisps around player (emerald semantic lock)
+    if (engine.summonGraveyard.length > 0) {
+      this.drawGraveyardWisps(ctx, p.x, p.y, p.radius, engine.summonGraveyard.length, t);
+    }
+
     const kickMag = this.reducedMotion ? 0 : engine.tactile.recoilKickPx;
     const drawX = p.x - Math.cos(engine.tactile.recoilAngle) * kickMag;
     const drawY = p.y - Math.sin(engine.tactile.recoilAngle) * kickMag;
@@ -793,6 +805,286 @@ export class CanvasRenderer {
       ctx.arc(sw.x, sw.y, innerR, 0, Math.PI * 2);
       ctx.stroke();
       ctx.setLineDash([]);
+      ctx.restore();
+    }
+  }
+
+  private drawPlayerStanceAura(
+    ctx: CanvasRenderingContext2D,
+    px: number,
+    py: number,
+    playerRadius: number,
+    stanceId: NonNullable<GameEngine['player']['weaponStance']>['spec']['stanceId'],
+    t: number,
+    swapFlashSec: number
+  ): void {
+    const isGold = stanceId === 'railgun' || stanceId === 'sniper' || stanceId === 'mortar';
+    const primary = isGold ? '#fde047' : '#22d3ee';
+    const secondary = isGold ? '#38bdf8' : '#fde047';
+    const auraR = playerRadius + 16;
+    const pulse = this.reducedMotion ? 0.72 : 0.62 + Math.sin(t * 6) * 0.14;
+    const flashBoost = swapFlashSec > 0 ? Math.min(0.28, swapFlashSec * 0.75) : 0;
+
+    ctx.save();
+    ctx.globalAlpha = Math.min(0.95, pulse + flashBoost);
+    ctx.strokeStyle = primary;
+    ctx.lineWidth = swapFlashSec > 0 ? 2.4 : 1.7;
+
+    if (stanceId === 'shotgun' || stanceId === 'gatling') {
+      // Twin wide ballistic arcs
+      const rot = this.reducedMotion ? 0 : t * (stanceId === 'gatling' ? 2.2 : 0.6);
+      for (let i = 0; i < 2; i++) {
+        const a0 = rot + i * Math.PI - 0.55;
+        ctx.beginPath();
+        ctx.arc(px, py, auraR, a0, a0 + 1.1);
+        ctx.stroke();
+      }
+    } else if (stanceId === 'railgun' || stanceId === 'sniper') {
+      // Precision cardinal lock-on ticks
+      ctx.setLineDash([4, 5]);
+      ctx.beginPath();
+      ctx.arc(px, py, auraR, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.strokeStyle = secondary;
+      for (let i = 0; i < 4; i++) {
+        const a = (Math.PI * 0.5) * i;
+        ctx.beginPath();
+        ctx.moveTo(px + Math.cos(a) * (auraR - 3), py + Math.sin(a) * (auraR - 3));
+        ctx.lineTo(px + Math.cos(a) * (auraR + 5), py + Math.sin(a) * (auraR + 5));
+        ctx.stroke();
+      }
+    } else if (stanceId === 'blade_gun' || stanceId === 'ricochet_carbine') {
+      // Angled 45-degree corner chevrons
+      const rot = this.reducedMotion ? Math.PI * 0.25 : Math.PI * 0.25 + t * 0.5;
+      for (let i = 0; i < 4; i++) {
+        const a = rot + i * (Math.PI * 0.5);
+        ctx.beginPath();
+        ctx.arc(px, py, auraR, a - 0.24, a + 0.24);
+        ctx.stroke();
+      }
+    } else {
+      // plasma_cannon / mortar: dashed outer charge ring
+      ctx.setLineDash([7, 4]);
+      ctx.beginPath();
+      ctx.arc(px, py, auraR + 1, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    ctx.restore();
+  }
+
+  private drawGraveyardWisps(
+    ctx: CanvasRenderingContext2D,
+    px: number,
+    py: number,
+    playerRadius: number,
+    graveyardCount: number,
+    t: number
+  ): void {
+    const count = Math.min(6, graveyardCount);
+    const orbitR = playerRadius + 24;
+    const baseAngle = this.reducedMotion ? -Math.PI * 0.5 : t * 1.35;
+
+    ctx.save();
+    for (let i = 0; i < count; i++) {
+      const a = baseAngle + (Math.PI * 2 * i) / count;
+      const wx = px + Math.cos(a) * orbitR;
+      const wy = py + Math.sin(a) * orbitR;
+      const glowAlpha = this.reducedMotion ? 0.72 : 0.58 + Math.sin(t * 5 + i * 1.3) * 0.22;
+
+      ctx.globalAlpha = glowAlpha * 0.42;
+      ctx.fillStyle = '#34d399';
+      ctx.beginPath();
+      ctx.arc(wx, wy, 5.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.globalAlpha = glowAlpha;
+      ctx.fillStyle = '#4ade80';
+      ctx.beginPath();
+      ctx.arc(wx, wy, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  private drawSubArchetypeVfx(
+    ctx: CanvasRenderingContext2D,
+    engine: GameEngine,
+    t: number
+  ): void {
+    // 1. Pooled weapon stance swap lock-in pulses (cyan & gold)
+    const stancePulses = engine.tactile.stancePulses;
+    for (let i = 0; i < stancePulses.length; i++) {
+      const sp = stancePulses[i];
+      if (!sp.active) continue;
+      const p = Math.min(1, sp.age / Math.max(0.01, sp.maxAge));
+      const eased = 1 - Math.pow(1 - p, 3);
+      const alpha = Math.max(0, 1 - p);
+      const r = 20 + eased * 44;
+
+      ctx.save();
+      ctx.globalAlpha = alpha * 0.85;
+      ctx.strokeStyle = sp.color;
+      ctx.lineWidth = 2.6 * alpha + 1;
+      ctx.beginPath();
+      ctx.arc(sp.x, sp.y, r, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.globalAlpha = alpha * 0.65;
+      ctx.strokeStyle = sp.accentColor;
+      ctx.lineWidth = 1.6;
+      const sides = 6;
+      const rot = this.reducedMotion ? 0 : p * 0.6;
+      ctx.beginPath();
+      for (let k = 0; k < sides; k++) {
+        const a = rot + (Math.PI * 2 * k) / sides;
+        const hx = sp.x + Math.cos(a) * (r * 0.78);
+        const hy = sp.y + Math.sin(a) * (r * 0.78);
+        if (k === 0) ctx.moveTo(hx, hy);
+        else ctx.lineTo(hx, hy);
+      }
+      ctx.closePath();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 2. Pooled summon revive beams (emerald & violet)
+    const beams = engine.tactile.reviveBeams;
+    for (let i = 0; i < beams.length; i++) {
+      const rb = beams[i];
+      if (!rb.active) continue;
+      const p = Math.min(1, rb.age / Math.max(0.01, rb.maxAge));
+      const alpha = Math.max(0, 1 - p);
+
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.globalAlpha = alpha * 0.48;
+      ctx.strokeStyle = rb.accentColor;
+      ctx.lineWidth = 6 * alpha + 1.5;
+      ctx.beginPath();
+      ctx.moveTo(rb.fromX, rb.fromY);
+      ctx.lineTo(rb.toX, rb.toY);
+      ctx.stroke();
+
+      ctx.globalAlpha = alpha * 0.92;
+      ctx.strokeStyle = rb.color;
+      ctx.lineWidth = 2.4 * alpha + 0.8;
+      ctx.beginPath();
+      ctx.moveTo(rb.fromX, rb.fromY);
+      ctx.lineTo(rb.toX, rb.toY);
+      ctx.stroke();
+
+      // Arrival resurrection ring at revived summon position
+      const ringR = 10 + (1 - Math.pow(1 - p, 2)) * 28;
+      ctx.globalAlpha = alpha * 0.8;
+      ctx.strokeStyle = rb.color;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(rb.toX, rb.toY, ringR, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 3. Pooled card growth pulses (emerald upward-chevron + dual ring)
+    const growths = engine.tactile.growthPulses;
+    for (let i = 0; i < growths.length; i++) {
+      const gp = growths[i];
+      if (!gp.active) continue;
+      const p = Math.min(1, gp.age / Math.max(0.01, gp.maxAge));
+      const eased = 1 - Math.pow(1 - p, 2);
+      const alpha = Math.max(0, 1 - p);
+      const r = 18 + eased * (36 + Math.min(20, gp.stacks * 4));
+
+      ctx.save();
+      ctx.globalAlpha = alpha * 0.85;
+      ctx.strokeStyle = gp.color;
+      ctx.lineWidth = 2.4 * alpha + 1;
+      ctx.beginPath();
+      ctx.arc(gp.x, gp.y, r, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Subtle rising emerald chevron above player (static offset under reducedMotion)
+      const lift = this.reducedMotion ? 22 : 18 + eased * 18;
+      const cy = gp.y - lift;
+      ctx.strokeStyle = gp.accentColor;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(gp.x - 7, cy + 4);
+      ctx.lineTo(gp.x, cy - 3);
+      ctx.lineTo(gp.x + 7, cy + 4);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 4. Pooled point-stack discharge waves (resonant violet)
+    const discharges = engine.tactile.pointDischarges;
+    for (let i = 0; i < discharges.length; i++) {
+      const pd = discharges[i];
+      if (!pd.active) continue;
+      const p = Math.min(1, pd.age / Math.max(0.01, pd.maxAge));
+      const eased = 1 - Math.pow(1 - p, 3);
+      const alpha = Math.max(0, 1 - p);
+      const outerR = Math.max(14, pd.maxRadius * eased);
+      const innerR = outerR * 0.68;
+
+      ctx.save();
+      ctx.globalAlpha = alpha * 0.86;
+      ctx.strokeStyle = pd.color;
+      ctx.lineWidth = 4 * alpha + 1.2;
+      ctx.beginPath();
+      ctx.arc(pd.x, pd.y, outerR, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.globalAlpha = alpha * 0.62;
+      ctx.strokeStyle = pd.accentColor;
+      ctx.lineWidth = 2 * alpha + 0.8;
+      ctx.setLineDash([8, 5]);
+      const arcStart = this.reducedMotion ? 0 : t * 2.4;
+      ctx.beginPath();
+      ctx.arc(pd.x, pd.y, innerR, arcStart, arcStart + Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
+  }
+
+  private drawAmbushSlashes(
+    ctx: CanvasRenderingContext2D,
+    engine: GameEngine
+  ): void {
+    const slashes = engine.tactile.ambushSlashes;
+    for (let i = 0; i < slashes.length; i++) {
+      const sl = slashes[i];
+      if (!sl.active) continue;
+      const p = Math.min(1, sl.age / Math.max(0.01, sl.maxAge));
+      const alpha = Math.max(0, 1 - p);
+      const r = sl.radius * (0.72 + p * 0.35);
+
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.globalAlpha = alpha * 0.92;
+      ctx.strokeStyle = sl.color;
+      ctx.lineWidth = 4.2 * alpha + 1.2;
+      ctx.beginPath();
+      ctx.arc(sl.x, sl.y, r, sl.angle - 0.72, sl.angle + 0.72);
+      ctx.stroke();
+
+      ctx.globalAlpha = alpha * 0.85;
+      ctx.strokeStyle = sl.accentColor;
+      ctx.lineWidth = 2.2 * alpha + 0.8;
+      ctx.beginPath();
+      ctx.arc(sl.x, sl.y, r * 0.82, sl.angle - 0.52, sl.angle + 0.52);
+      ctx.stroke();
+
+      // Directional ambush apex glint in gold
+      const tipX = sl.x + Math.cos(sl.angle) * (r + 4);
+      const tipY = sl.y + Math.sin(sl.angle) * (r + 4);
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.arc(tipX, tipY, 3 * alpha + 1, 0, Math.PI * 2);
+      ctx.fill();
       ctx.restore();
     }
   }
@@ -987,6 +1279,109 @@ export class CanvasRenderer {
         -Math.PI * 0.5 + Math.PI * 2 * heatRatio
       );
       ctx.stroke();
+    }
+
+    // Weapon stance-specific reticle geometry markers (cyan & gold semantic lock)
+    const stanceId = engine.player.weaponStance?.spec.stanceId;
+    if (stanceId) {
+      const markerColor = engine.player.bulletTimeActive
+        ? '#fde047'
+        : stanceId === 'railgun' || stanceId === 'sniper' || stanceId === 'mortar'
+          ? '#fde047'
+          : '#38bdf8';
+      const mr = ringRadius + 7;
+      ctx.strokeStyle = markerColor;
+      ctx.lineWidth = 1.6;
+      if (stanceId === 'shotgun') {
+        // Wide twin spread brackets
+        ctx.beginPath();
+        ctx.arc(x, y, mr + 2, -0.65, 0.65);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(x, y, mr + 2, Math.PI - 0.65, Math.PI + 0.65);
+        ctx.stroke();
+      } else if (stanceId === 'railgun') {
+        // Elongated horizontal rail guides + inner diamond
+        ctx.beginPath();
+        ctx.moveTo(x - mr - 9, y);
+        ctx.lineTo(x - mr - 1, y);
+        ctx.moveTo(x + mr + 1, y);
+        ctx.lineTo(x + mr + 9, y);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(x, y - 5);
+        ctx.lineTo(x + 5, y);
+        ctx.lineTo(x, y + 5);
+        ctx.lineTo(x - 5, y);
+        ctx.closePath();
+        ctx.stroke();
+      } else if (stanceId === 'gatling') {
+        // Four-point rotary pips
+        ctx.fillStyle = markerColor;
+        const rot = this.reducedMotion ? 0 : engine.stats.elapsedSec * 4.5;
+        for (let i = 0; i < 4; i++) {
+          const a = rot + i * (Math.PI * 0.5) + Math.PI * 0.25;
+          ctx.beginPath();
+          ctx.arc(x + Math.cos(a) * mr, y + Math.sin(a) * mr, 2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (stanceId === 'sniper') {
+        // Extended precision crosshairs + rangefinder ring
+        ctx.beginPath();
+        ctx.moveTo(x - mr - 11, y);
+        ctx.lineTo(x - mr - 2, y);
+        ctx.moveTo(x + mr + 2, y);
+        ctx.lineTo(x + mr + 11, y);
+        ctx.moveTo(x, y - mr - 11);
+        ctx.lineTo(x, y - mr - 2);
+        ctx.moveTo(x, y + mr + 2);
+        ctx.lineTo(x, y + mr + 11);
+        ctx.stroke();
+      } else if (stanceId === 'plasma_cannon') {
+        // Concentric charge arcs
+        ctx.beginPath();
+        ctx.arc(x, y, mr + 1, -Math.PI * 0.75, -Math.PI * 0.25);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(x, y, mr + 1, Math.PI * 0.25, Math.PI * 0.75);
+        ctx.stroke();
+      } else if (stanceId === 'blade_gun') {
+        // Diagonal 45-degree slash ticks
+        const d0 = ringRadius * 0.72;
+        const d1 = mr + 3;
+        ctx.beginPath();
+        for (let i = 0; i < 4; i++) {
+          const a = Math.PI * 0.25 + i * (Math.PI * 0.5);
+          ctx.moveTo(x + Math.cos(a) * d0, y + Math.sin(a) * d0);
+          ctx.lineTo(x + Math.cos(a) * d1, y + Math.sin(a) * d1);
+        }
+        ctx.stroke();
+      } else if (stanceId === 'ricochet_carbine') {
+        // Corner ricochet angle brackets
+        const c = mr * 0.76;
+        const len = 4.5;
+        ctx.beginPath();
+        ctx.moveTo(x - c, y - c + len);
+        ctx.lineTo(x - c, y - c);
+        ctx.lineTo(x - c + len, y - c);
+        ctx.moveTo(x + c - len, y - c);
+        ctx.lineTo(x + c, y - c);
+        ctx.lineTo(x + c, y - c + len);
+        ctx.moveTo(x - c, y + c - len);
+        ctx.lineTo(x - c, y + c);
+        ctx.lineTo(x - c + len, y + c);
+        ctx.moveTo(x + c - len, y + c);
+        ctx.lineTo(x + c, y + c);
+        ctx.lineTo(x + c, y + c - len);
+        ctx.stroke();
+      } else if (stanceId === 'mortar') {
+        // Dashed drop-zone outer ring
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.arc(x, y, mr + 3, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
     }
 
     // Subtle center precision dot

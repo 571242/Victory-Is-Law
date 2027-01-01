@@ -1090,7 +1090,13 @@ export interface AudioEvent {
     | 'reload_snap'
     | 'combo_arpeggio'
     | 'overflow_boom'
-    | 'synth_fuse';
+    | 'synth_fuse'
+    | 'stance_swap'
+    | 'backstab_crit'
+    | 'summon_revive'
+    | 'card_growth'
+    | 'point_spend'
+    | 'card_discard';
   intensity?: number;
   combo?: number;
   archetype?: ArchetypeId;
@@ -1099,6 +1105,7 @@ export interface AudioEvent {
   heatRatio?: number;
   comboTier?: number;
   bulletRole?: BulletRole;
+  stanceId?: WeaponStanceId;
 }
 
 export interface InputState {

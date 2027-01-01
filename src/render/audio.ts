@@ -253,6 +253,62 @@ export class ProceduralAudio {
         tone('sine', 1318.5, 1567.98, 0.24, 0.13, 0.085);
         break;
       }
+      case 'stance_swap': {
+        // Metallic weapon chamber lock-in + stance-inflected harmonic slide
+        const stancePitchMap: Record<string, number> = {
+          shotgun: 0.84,
+          railgun: 1.24,
+          gatling: 1.06,
+          sniper: 1.32,
+          plasma_cannon: 0.92,
+          blade_gun: 1.18,
+          ricochet_carbine: 1.12,
+          mortar: 0.78
+        };
+        const mul = ev.stanceId ? (stancePitchMap[ev.stanceId] ?? 1) : 1;
+        tone('square', 1120 * mul, 420 * mul, 0.032, 0.12, 0);
+        tone('triangle', 540 * mul, 1080 * mul, 0.075, 0.15, 0.028);
+        tone('sine', 1480 * mul, 1180 * mul, 0.095, 0.11, 0.052);
+        break;
+      }
+      case 'backstab_crit': {
+        // Sharp directional ambush blade slice + high-clarity critical sting
+        const power = Math.min(1.6, Math.max(0.85, ev.intensity ?? 1));
+        tone('sawtooth', 1640 * power, 520, 0.065, 0.16, 0);
+        tone('triangle', 1180, 2240 * power, 0.09, 0.18, 0.015);
+        tone('sine', 180, 62, 0.11, 0.15, 0.01);
+        break;
+      }
+      case 'summon_revive': {
+        // Ethereal emerald resurrection chord + crystalline overtone shimmer
+        const scale = Math.min(1.5, Math.max(0.85, ev.intensity ?? 1));
+        tone('sine', 293.66, 440 * Math.min(1.2, scale), 0.19, 0.16, 0);
+        tone('triangle', 440, 659.25, 0.21, 0.14, 0.045);
+        tone('sine', 880, 1174.66, 0.22, 0.11, 0.095);
+        break;
+      }
+      case 'card_growth': {
+        // Rising botanical/upgrade pentatonic chime
+        const base = 392 * Math.min(1.5, 0.92 + (ev.intensity ?? 1) * 0.12) * Math.min(1.4, pitchMul);
+        tone('sine', base, base * 1.12, 0.09, 0.14, 0);
+        tone('triangle', base * 1.25, base * 1.38, 0.11, 0.14, 0.042);
+        tone('sine', base * 1.5, base * 1.88, 0.14, 0.13, 0.088);
+        break;
+      }
+      case 'point_spend': {
+        // Resonant violet point-stack discharge wave
+        const power = Math.min(1.8, Math.max(0.85, ev.intensity ?? 1));
+        tone('sine', 220 * power, 72, 0.28, 0.22, 0);
+        tone('triangle', 440, 880 * Math.min(1.3, power), 0.18, 0.15, 0.02);
+        tone('sine', 659.25, 1318.5, 0.2, 0.12, 0.055);
+        break;
+      }
+      case 'card_discard': {
+        // Crisp tactile card-eject flick + subtle release click
+        tone('triangle', 680, 240, 0.055, 0.12, 0);
+        tone('square', 1320, 640, 0.024, 0.075, 0.024);
+        break;
+      }
     }
   }
 }
