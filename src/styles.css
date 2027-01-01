@@ -152,6 +152,18 @@ body {
   color: #f5d0fe;
 }
 
+.pill-gauge {
+  border-color: #475569;
+  color: #e2e8f0;
+  font-variant-numeric: tabular-nums;
+}
+
+.pill-gauge.is-active {
+  border-color: var(--gold);
+  background: rgba(251, 191, 36, 0.14);
+  color: #fef08a;
+}
+
 .top-actions {
   display: flex;
   align-items: center;

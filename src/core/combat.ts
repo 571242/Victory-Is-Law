@@ -31,11 +31,17 @@ export interface ComputedPlayerStats {
   autoChainNext: boolean;
 }
 
+export interface ArenaPoint {
+  x: number;
+  y: number;
+}
+
 export function computePlayerStats(
   player: PlayerState,
   hand: readonly CardInstance[] = [],
   lawCritBonus = 0,
-  lawGenBonus = 0
+  lawGenBonus = 0,
+  out?: ComputedPlayerStats
 ): ComputedPlayerStats {
   let damageMul = 1;
   let critChance = 0.14 + lawCritBonus;
@@ -123,27 +129,47 @@ export function computePlayerStats(
     critChance = 1;
   }
 
-  return {
-    damageMul: safeNum(damageMul, 1),
-    critChance: Math.max(0, Math.min(1, critChance)),
-    critMul: safeNum(critMul, 1.75),
-    bonusProjectiles: Math.min(48, bonusProjectiles),
-    bounceAdd: Math.min(12, bounceAdd),
-    pierceAdd: Math.min(20, pierceAdd),
-    splitAdd: Math.min(8, splitAdd),
-    summonCap: Math.min(36, summonCap),
-    fireRateMul: Math.min(4.5, Math.max(0.4, fireRateMul)),
-    moveSpeedMul: Math.min(2.2, Math.max(0.5, moveSpeedMul)),
-    btDrainMul: Math.max(0.2, Math.min(2, btDrainMul)),
-    btGainMul,
-    energyRegenMul: Math.min(5, energyRegenMul),
-    lifesteal: Math.min(0.45, lifesteal),
-    exhaustToDamage,
-    genCardBonus: Math.min(6, genCardBonus),
-    chainTriggerBonus: Math.min(6, chainTriggerBonus),
-    verdictMultBonus,
-    autoChainNext
+  const target: ComputedPlayerStats = out ?? {
+    damageMul: 1,
+    critChance: 0,
+    critMul: 1.75,
+    bonusProjectiles: 0,
+    bounceAdd: 0,
+    pierceAdd: 0,
+    splitAdd: 0,
+    summonCap: 5,
+    fireRateMul: 1,
+    moveSpeedMul: 1,
+    btDrainMul: 1,
+    btGainMul: 1,
+    energyRegenMul: 1,
+    lifesteal: 0,
+    exhaustToDamage: 0,
+    genCardBonus: 0,
+    chainTriggerBonus: 0,
+    verdictMultBonus: 0,
+    autoChainNext: false
   };
+  target.damageMul = safeNum(damageMul, 1);
+  target.critChance = Math.max(0, Math.min(1, critChance));
+  target.critMul = safeNum(critMul, 1.75);
+  target.bonusProjectiles = Math.min(48, bonusProjectiles);
+  target.bounceAdd = Math.min(12, bounceAdd);
+  target.pierceAdd = Math.min(20, pierceAdd);
+  target.splitAdd = Math.min(8, splitAdd);
+  target.summonCap = Math.min(36, summonCap);
+  target.fireRateMul = Math.min(4.5, Math.max(0.4, fireRateMul));
+  target.moveSpeedMul = Math.min(2.2, Math.max(0.5, moveSpeedMul));
+  target.btDrainMul = Math.max(0.2, Math.min(2, btDrainMul));
+  target.btGainMul = btGainMul;
+  target.energyRegenMul = Math.min(5, energyRegenMul);
+  target.lifesteal = Math.min(0.45, lifesteal);
+  target.exhaustToDamage = exhaustToDamage;
+  target.genCardBonus = Math.min(6, genCardBonus);
+  target.chainTriggerBonus = Math.min(6, chainTriggerBonus);
+  target.verdictMultBonus = verdictMultBonus;
+  target.autoChainNext = autoChainNext;
+  return target;
 }
 
 let enemyUidSeq = 1;
@@ -224,10 +250,15 @@ export function spawnEnemyEntity(
 export function clampToArena(
   x: number,
   y: number,
-  radius: number
-): { x: number; y: number } {
-  return {
-    x: Math.max(WALL_PAD + radius, Math.min(ARENA_W - WALL_PAD - radius, x)),
-    y: Math.max(WALL_PAD + radius, Math.min(ARENA_H - WALL_PAD - radius, y))
-  };
+  radius: number,
+  out?: ArenaPoint
+): ArenaPoint {
+  const cx = Math.max(WALL_PAD + radius, Math.min(ARENA_W - WALL_PAD - radius, x));
+  const cy = Math.max(WALL_PAD + radius, Math.min(ARENA_H - WALL_PAD - radius, y));
+  if (out) {
+    out.x = cx;
+    out.y = cy;
+    return out;
+  }
+  return { x: cx, y: cy };
 }

@@ -67,6 +67,7 @@ export class GameHud {
   private elEnergy = document.getElementById('energy-text')!;
   private elGold = document.getElementById('gold-text')!;
   private elVerdict = document.getElementById('verdict-badge') as HTMLElement;
+  private elArchGauge: HTMLElement;
   private elRoomLabel = document.getElementById('room-label')!;
   private elPerfBadge = document.getElementById('perf-badge')!;
   private elMinimap = document.getElementById('minimap-grid')!;
@@ -92,6 +93,11 @@ export class GameHud {
   constructor(callbacks: HudCallbacks) {
     this.callbacks = callbacks;
     this.mountDynamicHudNodes();
+    this.elArchGauge = document.createElement('span');
+    this.elArchGauge.id = 'archetype-gauge-badge';
+    this.elArchGauge.className = 'pill pill-gauge';
+    this.elArchGauge.hidden = true;
+    this.elVerdict.insertAdjacentElement('afterend', this.elArchGauge);
     this.bindStaticEvents();
     this.renderArchetypeSelector();
   }
@@ -260,9 +266,48 @@ export class GameHud {
 
     if (p.verdictStacks > 0) {
       this.elVerdict.hidden = false;
-      this.elVerdict.textContent = `裁决 ${p.verdictStacks}层`;
+      this.elVerdict.textContent =
+        p.perfectBulletTimeTimer > 0
+          ? `⚡极限裁决 ${p.verdictStacks}层`
+          : `裁决 ${p.verdictStacks}层`;
     } else {
       this.elVerdict.hidden = true;
+    }
+
+    // Archetype signature mechanic gauge feedback
+    const snap = engine.getSnapshot();
+    if (p.archetype === 'barrage') {
+      this.elArchGauge.hidden = false;
+      this.elArchGauge.textContent =
+        snap.maxProjectileResonance > 0
+          ? `弹道共振 Lv.${snap.maxProjectileResonance}`
+          : '弹道共振 就绪';
+      this.elArchGauge.classList.toggle('is-active', snap.maxProjectileResonance > 0);
+    } else if (p.archetype === 'cascade') {
+      this.elArchGauge.hidden = false;
+      this.elArchGauge.textContent = `衍生连击 ${snap.cascadeStreak}/10`;
+      this.elArchGauge.classList.toggle('is-active', snap.cascadeStreak >= 3);
+    } else if (p.archetype === 'swarm') {
+      this.elArchGauge.hidden = false;
+      const focusTag = snap.swarmFocusActive ? '集火锁定' : '蜂群待命';
+      this.elArchGauge.textContent =
+        snap.swarmLinkCount > 0
+          ? `${focusTag} · 光束×${snap.swarmLinkCount}`
+          : focusTag;
+      this.elArchGauge.classList.toggle(
+        'is-active',
+        snap.swarmFocusActive || snap.swarmLinkCount > 0
+      );
+    } else if (p.archetype === 'verdict') {
+      this.elArchGauge.hidden = false;
+      this.elArchGauge.textContent = snap.perfectBulletTimeActive
+        ? '极限时停 触发!'
+        : snap.verdictExecutePreview > 0
+          ? `拔刀预估 ${formatBigNumber(snap.verdictExecutePreview)}`
+          : '贴弹慢放 蓄印';
+      this.elArchGauge.classList.toggle('is-active', snap.perfectBulletTimeActive);
+    } else {
+      this.elArchGauge.hidden = true;
     }
 
     this.btnShop.hidden = engine.currentRoom.type !== 'shop' || engine.phase !== 'playing';

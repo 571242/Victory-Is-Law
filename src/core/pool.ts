@@ -41,6 +41,7 @@ export class ProjectilePool {
       age: 0,
       maxAge: 2,
       condensedCount: 1,
+      resonanceCount: 0,
       spriteId: 'proj_player_bolt',
       hitIds: new Set<string>()
     };
@@ -50,22 +51,31 @@ export class ProjectilePool {
     while (this.activeItems.length > 0) {
       const p = this.activeItems.pop()!;
       p.active = false;
+      p.resonanceCount = 0;
       p.hitIds.clear();
       this.freeList.push(p);
     }
     this.activeCount = 0;
   }
 
-  spawn(init: Omit<Projectile, 'active' | 'id' | 'hitIds' | 'condensedCount'>): Projectile {
+  spawn(
+    init: Omit<Projectile, 'active' | 'id' | 'hitIds' | 'condensedCount' | 'resonanceCount'> & {
+      resonanceCount?: number;
+    }
+  ): Projectile {
+    const initResonance = init.resonanceCount ?? 0;
     // High-energy condensation when active friendly projectiles exceed threshold
     if (init.friendly && this.activeCount >= PROJECTILE_CONDENSE_THRESHOLD) {
       const target = this.findNearestFriendly(init.x, init.y, init.vx, init.vy);
       if (target) {
         target.damage = safeAdd(target.damage, init.damage);
         target.condensedCount += 1;
+        target.resonanceCount = Math.max(target.resonanceCount, initResonance);
         target.radius = Math.min(20, 6 + Math.log2(target.condensedCount + 1) * 2.4);
         target.pierceLeft = Math.max(target.pierceLeft, init.pierceLeft);
         target.bouncesLeft = Math.max(target.bouncesLeft, init.bouncesLeft);
+        target.splitCount = Math.max(target.splitCount, init.splitCount);
+        target.homing = Math.max(target.homing, init.homing);
         target.isCrit = target.isCrit || init.isCrit;
         this.condensedMerges += 1;
         return target;
@@ -82,7 +92,13 @@ export class ProjectilePool {
         if (init.friendly && fallback && fallback.friendly) {
           fallback.damage = safeAdd(fallback.damage, init.damage);
           fallback.condensedCount += 1;
+          fallback.resonanceCount = Math.max(fallback.resonanceCount, initResonance);
           fallback.radius = Math.min(20, fallback.radius + 0.5);
+          fallback.pierceLeft = Math.max(fallback.pierceLeft, init.pierceLeft);
+          fallback.bouncesLeft = Math.max(fallback.bouncesLeft, init.bouncesLeft);
+          fallback.splitCount = Math.max(fallback.splitCount, init.splitCount);
+          fallback.homing = Math.max(fallback.homing, init.homing);
+          fallback.isCrit = fallback.isCrit || init.isCrit;
           this.condensedMerges += 1;
           return fallback;
         }
@@ -117,6 +133,7 @@ export class ProjectilePool {
     slot.delayDetonateSec = init.delayDetonateSec;
     slot.isLaser = init.isLaser;
     slot.condensedCount = 1;
+    slot.resonanceCount = initResonance;
     slot.spriteId = init.spriteId;
     slot.hitIds.clear();
     this.activeItems.push(slot);
@@ -127,6 +144,7 @@ export class ProjectilePool {
   release(p: Projectile): void {
     if (!p.active) return;
     p.active = false;
+    p.resonanceCount = 0;
     p.hitIds.clear();
     const idx = this.activeItems.indexOf(p);
     if (idx >= 0) {
@@ -145,6 +163,17 @@ export class ProjectilePool {
       if (this.activeItems[i].condensedCount > 1) count += 1;
     }
     return count;
+  }
+
+  getMaxResonance(): number {
+    let maxRes = 0;
+    for (let i = 0; i < this.activeItems.length; i++) {
+      const p = this.activeItems[i];
+      if (p.active && p.friendly && p.resonanceCount > maxRes) {
+        maxRes = p.resonanceCount;
+      }
+    }
+    return maxRes;
   }
 
   private findNearestFriendly(
