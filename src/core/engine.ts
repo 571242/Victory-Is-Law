@@ -25,6 +25,11 @@ import {
 } from './archetypeMechanics.ts';
 import { formatBigNumber, getDamageTier, safeAdd, safeMul, safeNum } from './bignum.ts';
 import {
+  ARCHETYPE_LABELS,
+  CARD_CATEGORY_LABELS,
+  SPECIAL_RULE_LABELS
+} from './labels.ts';
+import {
   fireBossPattern,
   getTelegraphDuration,
   updateBossFrame,
@@ -5169,13 +5174,13 @@ export class GameEngine {
       for (const c of picked) {
         const lifeTag =
           c.lifecycle === 'SPECIAL'
-            ? `特殊 · ${c.specialRule}`
+            ? `特殊 · ${c.specialRule ? SPECIAL_RULE_LABELS[c.specialRule] : '特殊规则'}`
             : `普通 · ${c.maxUses ?? 6}次耐久`;
         options.push({
           id: `rw_${c.id}`,
           kind: 'card',
           title: c.name,
-          subtitle: `${lifeTag} · ${c.category} · ${c.cost}费`,
+          subtitle: `${lifeTag} · ${CARD_CATEGORY_LABELS[c.category]} · ${c.cost}费`,
           description: c.description,
           rarity: c.rarity,
           refId: c.id
@@ -5204,7 +5209,7 @@ export class GameEngine {
           title: r.name,
           subtitle:
             r.hybridArchetypes && r.hybridArchetypes.length >= 2
-              ? `跨流派杂交遗物 · ${r.hybridArchetypes.join(' × ')}`
+              ? `跨流派杂交遗物 · ${r.hybridArchetypes.map((a) => ARCHETYPE_LABELS[a]).join(' × ')}`
               : r.triggers && r.triggers.length > 0
                 ? '跨流派杂交遗物'
                 : '核心遗物',

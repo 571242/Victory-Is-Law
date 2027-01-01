@@ -1,37 +1,15 @@
 import { formatBigNumber } from '../core/bignum.ts';
 import type { GameEngine } from '../core/engine.ts';
+import { CARD_CATEGORY_LABELS, SPECIAL_RULE_LABELS } from '../core/labels.ts';
 import {
   getQualitativeBallisticsCues,
   resolveBallisticsForCard
 } from '../core/magazine.ts';
 import { detectComboPairLinks } from '../core/tactileFeedback.ts';
-import type { ArchetypeId, CardCategory, CardInstance, GameMode } from '../core/types.ts';
+import type { ArchetypeId, CardInstance, GameMode } from '../core/types.ts';
 import { ARCHETYPES, ARCHETYPE_LIST, RELIC_MAP, getCardDef } from '../data/index.ts';
 
-export const CARD_CATEGORY_LABELS: Record<CardCategory, string> = {
-  ATTACK_MOD: '弹道改装',
-  DIRECT_STRIKE: '直接打击',
-  STAT_SURVIVE: '属性续航',
-  BUFF_LAW: '律法增益',
-  SUMMON: '召唤协同',
-  GENERATOR: '衍生造牌',
-  TACTICAL: '战术位移',
-  CURSE_DEBUFF: '诅咒减益'
-};
-
-const SPECIAL_RULE_LABELS: Record<string, string> = {
-  AUTO_ON_DRAW: '抽即触发',
-  PASSIVE_IN_HAND: '手持光环',
-  BLOOD_PACT: '血契免能',
-  ECHO_REPEAT: '双重回响',
-  ONLY_IN_BULLET_TIME: '仅限慢放',
-  CHARGE_ON_KILL: '击杀充能',
-  SHIELD_BREAK_AUTO: '破盾瞬发',
-  COPY_LAST_PLAYED: '镜像复刻',
-  STREAK_FREE: '连杀免耗',
-  LAST_SHOT_AMPLIFY: '末发增幅',
-  HAND_DUMP: '快速倾泻'
-};
+export { CARD_CATEGORY_LABELS };
 
 const LIFECYCLE_LABELS: Record<string, string> = {
   ANCHORED: '∞ 固定牌',
@@ -649,7 +627,7 @@ export class GameHud {
     } else if (def.lifecycle === 'EPHEMERAL') {
       statusLine = `临时倒计时：剩余 ${card.playsUntilExpire ?? 0} 次出牌后消散`;
     } else if (def.lifecycle === 'SPECIAL') {
-      const ruleText = SPECIAL_RULE_LABELS[def.specialRule ?? ''] ?? '特殊规则';
+      const ruleText = def.specialRule ? SPECIAL_RULE_LABELS[def.specialRule] : '特殊规则';
       statusLine =
         def.specialRule === 'CHARGE_ON_KILL'
           ? `${ruleText}（${card.killCharge}/${def.killChargeRequired ?? 4} 击杀）`
@@ -997,7 +975,7 @@ export class GameHud {
         if (def.specialRule === 'CHARGE_ON_KILL') {
           badge = `充能 ${card.killCharge}/${def.killChargeRequired ?? 4}`;
         } else {
-          badge = SPECIAL_RULE_LABELS[def.specialRule ?? ''] ?? '特殊规则';
+          badge = def.specialRule ? SPECIAL_RULE_LABELS[def.specialRule] : '特殊规则';
         }
       }
 
