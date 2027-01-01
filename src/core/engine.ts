@@ -54,6 +54,7 @@ import {
   type ComputedPlayerStats
 } from './combat.ts';
 import { GameEventBus } from './eventBus.ts';
+import { LastShotController } from './lastShot.ts';
 import {
   ARENA_H,
   ARENA_W,
@@ -61,6 +62,18 @@ import {
   generateChapterFloor,
   generateEndlessFloor
 } from './levelGen.ts';
+import {
+  applyShotBallistics,
+  computeHeatSoftPenalties,
+  createInitialMagazineState,
+  reorderHandCard,
+  resolveBallisticsForCard,
+  rotateBackToChamberFront,
+  rotateChamberFrontToBack,
+  swapHandCards,
+  tickMagazineState,
+  type ShotBallisticsOutcome
+} from './magazine.ts';
 import { DamageNumberPool, DangerZonePool, ParticlePool, ProjectilePool } from './pool.ts';
 import { SeededRng } from './rng.ts';
 import {
@@ -75,6 +88,14 @@ import {
   SequenceComboEngine,
   type SequenceEvalResult
 } from './sequenceCombo.ts';
+import {
+  computeFusionPowerScale,
+  computeScaledDuration,
+  createForgedCardInstance,
+  findSynthesisPairsInHand,
+  resolveSynthesisMatch,
+  shouldSequenceAutoSynthesize
+} from './synthesis.ts';
 import { RelicTriggerDispatcher } from './triggers.ts';
 import {
   TactileFeedbackController,
@@ -115,7 +136,9 @@ import type {
   RoomNode,
   RunStats,
   SummonEntity,
-  SwarmLaserLink
+  SwarmLaserLink,
+  SynthesisMatchResult,
+  SynthesisPreviewPair
 } from './types.ts';
 
 export { BATTLEFIELD_LAW_PRESETS };
@@ -190,13 +213,18 @@ export class GameEngine {
   private currentAffixes: EnemyEntity['affixes'] = [];
   private bulletTimeWasActive = false;
   public readonly relicTriggerDispatcher = new RelicTriggerDispatcher(4);
+  public readonly lastShot = new LastShotController();
   public get relicTriggersFired(): number {
     return this.relicTriggerDispatcher.totalFired;
   }
   public lastPlayedCardDefId: string | null = null;
+  public pendingSequenceCard: CardInstance | null = null;
+  public lastSynthesizedCardId: string | null = null;
+  public lastSynthesisFlashTimer = 0;
   public readonly sequenceCombo = new SequenceComboEngine(8);
   private resolvingShieldBreakAuto = false;
   private resolvingLifecycleEffect = false;
+  private resolvingSequenceHook = false;
   private resolvingOverdrawEffect = false;
   private overdrawGenFrameCount = 0;
   private overdrawGenWindowTimes: number[] = [];
@@ -204,7 +232,6 @@ export class GameEngine {
   private overdrawDetonateWindowTimes: number[] = [];
   private onHitGenCooldownRemaining = 0;
   public overdrawFlashTimer = 0;
-  private resolvingSequenceHook = false;
   public activeBattlefieldLaw: BattlefieldLawSpec | null = null;
   public activeLawMod: BattlefieldLawSpec | null = null;
   public playerInLawZone = false;
@@ -229,12 +256,12 @@ export class GameEngine {
     chainTriggerBonus: 0,
     verdictMultBonus: 0,
     autoChainNext: false,
-    onHitGenerateSpecs: [],
-    volatileOverdrawDamageMul: 0,
     rearCritGuaranteed: false,
     rearCritMulAdd: 0,
     nextRearVolleyMul: 1,
-    soulLinkPerEchoMul: 0
+    soulLinkPerEchoMul: 0,
+    onHitGenerateSpecs: [],
+    volatileOverdrawDamageMul: 0
   };
   private readonly clampScratch: ArenaPoint = { x: 0, y: 0 };
 
@@ -259,6 +286,7 @@ export class GameEngine {
       ephemeralExpired: 0,
       standardDepleted: 0,
       cardsOverdrawn: 0,
+      cardsSynthesized: 0,
       maxSingleHit: 0,
       peakProjectiles: 0,
       condensedMerges: 0,
@@ -296,10 +324,15 @@ export class GameEngine {
     this.timeScale = 1;
     this.bulletTimeWasActive = false;
     this.relicTriggerDispatcher.reset();
+    this.lastShot.resetRun();
     this.lastPlayedCardDefId = null;
+    this.pendingSequenceCard = null;
+    this.lastSynthesizedCardId = null;
+    this.lastSynthesisFlashTimer = 0;
     this.sequenceCombo.reset();
     this.resolvingShieldBreakAuto = false;
     this.resolvingLifecycleEffect = false;
+    this.resolvingSequenceHook = false;
     this.resolvingOverdrawEffect = false;
     this.overdrawGenFrameCount = 0;
     this.overdrawGenWindowTimes = [];
@@ -307,7 +340,6 @@ export class GameEngine {
     this.overdrawDetonateWindowTimes = [];
     this.onHitGenCooldownRemaining = 0;
     this.overdrawFlashTimer = 0;
-    this.resolvingSequenceHook = false;
     this.activeBattlefieldLaw = null;
     this.btHeartbeatTimer = 0;
     this.mode = mode;
@@ -355,6 +387,7 @@ export class GameEngine {
       perfectBulletTimeCooldown: 0,
       archetype,
       playMode: starter.playMode,
+      magazine: createInitialMagazineState(),
       activeMods: [],
       activeBuffs: [],
       relics: [{ id: starter.starterRelicId, stacks: 1 }],
@@ -530,7 +563,6 @@ export class GameEngine {
         return;
       }
 
-      // Copy specs before emitting nested card generation / overdraw events that reuse statsScratch
       const specs = hitGenSpecs.slice();
       for (const spec of specs) {
         if (
@@ -608,6 +640,7 @@ export class GameEngine {
             true,
             undefined,
             0,
+            null,
             true
           );
           this.spawnExplosionParticles(this.player.x, this.player.y, 12, '#fb923c');
@@ -906,8 +939,10 @@ export class GameEngine {
     this.playerInLawZone = false;
     this.bursts = [];
     this.relicTriggerDispatcher.resetRoomCaps();
+    this.lastShot.resetRoom();
     this.sequenceCombo.resetRoom();
     this.deck.roomDiscardCount = 0;
+    this.pendingSequenceCard = null;
     purgeEphemeralOnRoomExit(this.deck, this.rng, this.bus);
 
     // Position player cleanly inside room away from doors
@@ -1086,7 +1121,152 @@ export class GameEngine {
     const rotated = rotateMagazine(this.deck, direction, this.bus);
     if (!rotated) return false;
     this.sequenceCombo.recordSwapOrRotate(true);
+    this.pushAudio({
+      type: 'chamber_click',
+      comboTier: this.player.magazine.comboTier
+    });
     return true;
+  }
+
+  public reorderHand(fromIndex: number, toIndex: number): boolean {
+    if (this.phase !== 'playing') return false;
+    const ok = reorderHandCard(this.deck.hand, fromIndex, toIndex);
+    if (ok) {
+      this.sequenceCombo.recordSwapOrRotate(fromIndex === 0 || toIndex === 0);
+      this.pushAudio({
+        type: 'chamber_click',
+        comboTier: this.player.magazine.comboTier
+      });
+    }
+    return ok;
+  }
+
+  public swapHand(idxA: number, idxB: number): boolean {
+    if (this.phase !== 'playing') return false;
+    const ok = swapHandCards(this.deck.hand, idxA, idxB);
+    if (ok) {
+      this.sequenceCombo.recordSwapOrRotate(idxA === 0 || idxB === 0);
+      this.pushAudio({
+        type: 'chamber_click',
+        comboTier: this.player.magazine.comboTier
+      });
+    }
+    return ok;
+  }
+
+  public rotateMagazine(direction: 1 | -1 = 1): boolean {
+    if (this.phase !== 'playing') return false;
+    const ok =
+      direction >= 0
+        ? rotateBackToChamberFront(this.deck.hand)
+        : rotateChamberFrontToBack(this.deck.hand);
+    if (ok) {
+      this.sequenceCombo.recordSwapOrRotate(true);
+      this.pushAudio({
+        type: 'chamber_click',
+        comboTier: this.player.magazine.comboTier
+      });
+    }
+    return ok;
+  }
+
+  public getSynthesisPairs(): SynthesisPreviewPair[] {
+    return findSynthesisPairsInHand(this.deck.hand);
+  }
+
+  public previewSynthesis(
+    indexA: number,
+    indexB: number
+  ): SynthesisMatchResult | null {
+    if (indexA === indexB) return null;
+    const cardA = this.deck.hand[indexA];
+    const cardB = this.deck.hand[indexB];
+    if (!cardA || !cardB) return null;
+    return resolveSynthesisMatch(cardA, cardB);
+  }
+
+  public fuseHandCards(indexA: number, indexB: number): CardInstance | null {
+    if (this.phase !== 'playing') return null;
+    if (indexA === indexB) return null;
+    const cardA = this.deck.hand[indexA];
+    const cardB = this.deck.hand[indexB];
+    if (!cardA || !cardB) return null;
+
+    const match = resolveSynthesisMatch(cardA, cardB);
+    if (!match) return null;
+
+    const hi = Math.max(indexA, indexB);
+    const lo = Math.min(indexA, indexB);
+    this.deck.hand.splice(hi, 1);
+    this.deck.hand.splice(lo, 1);
+
+    const forged = createForgedCardInstance(cardA, cardB, match);
+    this.placeForgedCardInHand(forged);
+    this.recordSynthesisEvent('manual', match, [cardA.defId, cardB.defId]);
+    return forged;
+  }
+
+  public quickFuseTopPair(): CardInstance | null {
+    if (this.phase !== 'playing') return null;
+    const pairs = this.getSynthesisPairs();
+    if (pairs.length === 0) return null;
+    return this.fuseHandCards(pairs[0].indexA, pairs[0].indexB);
+  }
+
+  private placeForgedCardInHand(forged: CardInstance): void {
+    if (this.deck.hand.length < this.deck.maxHandSize) {
+      this.deck.hand.push(forged);
+    } else {
+      const replaceIdx = this.deck.hand.findIndex(
+        (c) =>
+          getCardDef(c.defId).lifecycle === 'EPHEMERAL' &&
+          !getCardDef(c.defId).tags.includes('forged') &&
+          !c.isInterference
+      );
+      if (replaceIdx >= 0) {
+        this.deck.hand.splice(replaceIdx, 1);
+        this.deck.hand.push(forged);
+      } else {
+        this.deck.hand.push(forged);
+      }
+    }
+    this.deck.generatedCount += 1;
+    this.stats.ephemeralGenerated += 1;
+  }
+
+  private recordSynthesisEvent(
+    trigger: 'manual' | 'sequence',
+    match: SynthesisMatchResult,
+    inputCardIds: [string, string]
+  ): void {
+    this.stats.cardsSynthesized += 1;
+    this.lastSynthesizedCardId = match.resultCardId;
+    this.lastSynthesisFlashTimer = 1.6;
+    const resultDef = getCardDef(match.resultCardId);
+    this.pushAudio({ type: 'card_synth', combo: this.player.comboCount });
+    this.notifySynthesisFuse();
+    this.bursts.push({
+      x: this.player.x,
+      y: this.player.y,
+      radius: 92,
+      color: '#fde047',
+      age: 0,
+      maxAge: 0.42,
+      kind: 'ring'
+    });
+    this.showBanner(
+      `${trigger === 'manual' ? '手牌合成' : '连锁合成'} · ${resultDef.name} (时长×${match.durationScale.toFixed(2)})`,
+      1.6
+    );
+    this.bus.emit('onCardSynthesized', {
+      trigger,
+      mode: match.mode,
+      recipeId: match.recipeId,
+      inputCardIds,
+      resultCardId: match.resultCardId,
+      fusionTier: match.fusionTier,
+      durationScale: match.durationScale
+    });
   }
 
   private handleDiscardSynergyHook(
@@ -1522,13 +1702,34 @@ export class GameEngine {
     }
 
     const st = this.getStats();
+    const isSoleCardInHand =
+      !fromAnchored &&
+      this.deck.hand.length === 1 &&
+      this.deck.hand[0].uid === card.uid;
     const slotIndex = fromAnchored
       ? -1
       : this.deck.hand.findIndex((c) => c.uid === card.uid);
     const prevHist = this.sequenceCombo.getHistory();
     const prevRecord = prevHist.length > 0 ? prevHist[prevHist.length - 1] : null;
     const seqEval = this.sequenceCombo.evaluateCardPlay(def, slotIndex, fromAnchored);
-    const levelScale = 1 + card.upgradeLevel * 0.28 + card.overlimitStacks * 0.45;
+    const fusionPower = computeFusionPowerScale(card.fusionTier);
+    let levelScale = safeMul(
+      1 + card.upgradeLevel * 0.28 + card.overlimitStacks * 0.45,
+      fusionPower
+    );
+    const fx = def.effects;
+    if (
+      isSoleCardInHand &&
+      (fx.lastShotAmplify || def.specialRule === 'LAST_SHOT_AMPLIFY')
+    ) {
+      const ampSpec = fx.lastShotAmplify;
+      const ampMul = this.lastShot.computeLastShotAmplifyMul(
+        ampSpec?.baseMul ?? 1.35,
+        ampSpec?.perStreakBonus ?? 0.22,
+        ampSpec?.maxStreakMul ?? 4.0
+      );
+      levelScale = safeMul(levelScale, ampMul);
+    }
     const hookBonus = this.applySequenceCardHook(
       card,
       def,
@@ -1541,9 +1742,31 @@ export class GameEngine {
       safeMul(levelScale, seqEval.damageMul),
       hookBonus.extraDamageMul
     );
-    const fx = def.effects;
     const repeatCount =
       def.lifecycle === 'SPECIAL' && def.specialRule === 'ECHO_REPEAT' ? 2 : 1;
+
+    const cardBallistics =
+      !fromAnchored && (this.player.archetype === 'barrage' || Boolean(def.ballistics))
+        ? resolveBallisticsForCard(def)
+        : null;
+    const shotBallistics = cardBallistics
+      ? applyShotBallistics(
+          this.player.magazine,
+          cardBallistics,
+          Math.atan2(this.player.aimY - this.player.y, this.player.aimX - this.player.x)
+        )
+      : null;
+
+    if (shotBallistics) {
+      if (shotBallistics.caliberWeight >= 1.4 && !shotBallistics.recoilCancelled) {
+        this.addShake(Math.min(5.5, shotBallistics.caliberWeight * 2.4));
+      }
+      const scaledRecovery = Math.max(
+        0.06,
+        shotBallistics.recoveryDelaySec / Math.max(0.75, st.fireRateMul)
+      );
+      this.player.fireCooldown = Math.max(this.player.fireCooldown, scaledRecovery);
+    }
 
     for (let rep = 0; rep < repeatCount; rep++) {
       this.applyCardEffectBundle(
@@ -1554,7 +1777,9 @@ export class GameEngine {
         effectiveLevelScale,
         false,
         seqEval,
-        hookBonus.extraProjectiles
+        hookBonus.extraProjectiles,
+        rep === 0 ? shotBallistics : null,
+        false
       );
     }
 
@@ -1623,6 +1848,13 @@ export class GameEngine {
     }
 
     resolveCardPostPlay(this.deck, card, fromAnchored, this.bus);
+    if (shotBallistics?.shouldRotateBackToFront && this.deck.hand.length >= 2) {
+      rotateBackToChamberFront(this.deck.hand);
+      this.pushAudio({
+        type: 'chamber_click',
+        comboTier: this.player.magazine.comboTier
+      });
+    }
     if (seqEval.pairTriggered || seqEval.tripletTriggered || seqEval.empoweredConsumed) {
       this.bus.emit('onSequenceCombo', {
         cardId: card.defId,
@@ -1636,7 +1868,84 @@ export class GameEngine {
       });
     }
     this.stats.cardsPlayed += 1;
-    this.pushAudio({ type: 'card_play', combo: this.player.comboCount });
+    this.pushAudio({
+      type: 'card_play',
+      combo: this.player.comboCount,
+      comboTier: shotBallistics?.comboTier
+    });
+
+    // Played-sequence auto-synthesis: resolves recipe/tag-pair when two compatible hand cards execute in sequence
+    if (!fromAnchored && !bypassChecks) {
+      const prevSeq = this.pendingSequenceCard;
+      if (prevSeq && shouldSequenceAutoSynthesize(prevSeq, card)) {
+        const seqMatch = resolveSynthesisMatch(prevSeq, card);
+        if (seqMatch) {
+          const forged = createForgedCardInstance(prevSeq, card, seqMatch);
+          this.placeForgedCardInHand(forged);
+          this.pendingSequenceCard = null;
+          this.recordSynthesisEvent('sequence', seqMatch, [prevSeq.defId, card.defId]);
+        } else if (!def.tags.includes('forged') && def.rarity !== 'curse' && !card.isInterference) {
+          this.pendingSequenceCard = { ...card };
+        }
+      } else if (
+        !def.tags.includes('forged') &&
+        def.rarity !== 'curse' &&
+        !card.isInterference &&
+        def.lifecycle !== 'ANCHORED'
+      ) {
+        this.pendingSequenceCard = { ...card };
+      }
+    }
+
+    // Last-shot state machine: emit onLastCardPlayed / onHandEmpty and run bounded loop generation before grace refill
+    if (!fromAnchored && this.deck.hand.length === 0) {
+      const record = this.lastShot.recordLastCardPlayed();
+      this.bus.emit('onLastCardPlayed', {
+        cardId: card.defId,
+        lifecycle: def.lifecycle,
+        category: def.category,
+        streak: record.streak,
+        multiplier: record.multiplier
+      });
+
+      if (this.deck.hand.length === 0) {
+        this.bus.emit('onHandEmpty', {
+          lastCardId: card.defId,
+          streak: record.streak,
+          roomLoopCount: this.lastShot.roomLoopCount,
+          maxLoopsPerRoom: this.lastShot.maxLoopsPerRoom
+        });
+      }
+
+      if (this.deck.hand.length === 0 && this.lastShot.canTriggerLoopGeneration()) {
+        const loopCardId =
+          (isSoleCardInHand ? fx.lastShotAmplify?.loopCardId : undefined) ??
+          this.findActiveEmptyHandGeneratorCardId();
+        if (loopCardId) {
+          this.lastShot.recordLoopGeneration();
+          const created = generateEphemeralCard(
+            this.deck,
+            loopCardId,
+            1,
+            this.bus,
+            'last_shot_loop',
+            card.upgradeLevel
+          );
+          this.stats.ephemeralGenerated += created.length;
+          if (created.length > 0) {
+            this.pushAudio({ type: 'card_gen', combo: this.player.comboCount });
+          }
+        }
+      }
+
+      if (this.deck.hand.length === 0) {
+        this.lastShot.beginEmptyHandGrace();
+      } else {
+        this.lastShot.cancelEmptyHandGrace();
+      }
+    } else if (this.deck.hand.length > 0) {
+      this.lastShot.cancelEmptyHandGrace();
+    }
 
     const chamberClicked = this.tactile.recordShot(
       this.player.x,
@@ -1698,6 +2007,14 @@ export class GameEngine {
     return true;
   }
 
+  private findActiveEmptyHandGeneratorCardId(): string | null {
+    for (let i = this.player.activeBuffs.length - 1; i >= 0; i--) {
+      const id = this.player.activeBuffs[i].spec.emptyHandGenerateCardId;
+      if (id) return id;
+    }
+    return null;
+  }
+
   private applyCardEffectBundle(
     card: CardInstance,
     def: CardDef,
@@ -1707,8 +2024,78 @@ export class GameEngine {
     skipSelfDamage: boolean,
     seqEval?: SequenceEvalResult,
     extraProjectiles = 0,
+    shotBallistics: ShotBallisticsOutcome | null = null,
     fromOverdraw = false
   ): void {
+      let effectiveScale = levelScale;
+      if (fx.handDump && this.lastShot.enterFrameRecursion()) {
+        try {
+          const dump = fx.handDump;
+          const maxDump = Math.min(6, Math.max(1, dump.maxCards ?? 6));
+          const targets = this.deck.hand
+            .filter((c) => {
+              if (c.uid === card.uid) return false;
+              if (dump.mode === 'auto_cast') {
+                if (c.isInterference) return false;
+                const cDef = getCardDef(c.defId);
+                if (cDef.specialRule === 'HAND_DUMP' || cDef.effects.handDump) return false;
+              }
+              return true;
+            })
+            .slice(0, maxDump);
+
+          let dumpedCount = 0;
+          if (dump.mode === 'discard') {
+            for (const other of targets) {
+              const idx = this.deck.hand.findIndex((c) => c.uid === other.uid);
+              if (idx < 0) continue;
+              this.deck.hand.splice(idx, 1);
+              const otherDef = getCardDef(other.defId);
+              if (otherDef.lifecycle === 'EPHEMERAL') {
+                this.deck.exhaustCount += 1;
+                this.bus.emit('onCardExhausted', {
+                  cardId: other.defId,
+                  count: this.deck.exhaustCount
+                });
+              } else {
+                this.deck.discardPile.push(other);
+              }
+              dumpedCount += 1;
+            }
+          } else {
+            for (const other of targets) {
+              if (!this.deck.hand.some((c) => c.uid === other.uid)) continue;
+              if (this.executeCard(other, false, true)) {
+                dumpedCount += 1;
+              }
+            }
+          }
+
+          if (dumpedCount > 0) {
+            if (dump.damageMulPerCard) {
+              const bonus = safeAdd(1, safeMul(dumpedCount, dump.damageMulPerCard));
+              effectiveScale = safeMul(effectiveScale, bonus);
+            }
+            if (dump.gainEnergyPerCard) {
+              const energyAdd = safeMul(dumpedCount, dump.gainEnergyPerCard);
+              this.player.energy = Math.min(
+                this.player.maxEnergy + 3,
+                safeAdd(this.player.energy, energyAdd)
+              );
+            }
+            if (dump.gainBulletTimePerCard) {
+              const btAdd = safeMul(safeMul(dumpedCount, dump.gainBulletTimePerCard), st.btGainMul);
+              this.player.bulletTime = Math.min(
+                this.getMaxBulletTime(),
+                safeAdd(this.player.bulletTime, btAdd)
+              );
+            }
+          }
+        } finally {
+          this.lastShot.exitFrameRecursion();
+        }
+      }
+
       if (fx.fireProjectile) {
         const bonus = def.overlimitScalable ? st.bonusProjectiles : 0;
         const totalCount = Math.min(
@@ -1727,7 +2114,7 @@ export class GameEngine {
           {
             ...fx.fireProjectile,
             count: totalCount,
-            damageMul: safeMul(fx.fireProjectile.damageMul, levelScale),
+            damageMul: safeMul(fx.fireProjectile.damageMul, effectiveScale),
             pierce: (fx.fireProjectile.pierce ?? 0) + st.pierceAdd + (seqEval?.pierceAdd ?? 0),
             bounces: (fx.fireProjectile.bounces ?? 0) + st.bounceAdd + (seqEval?.bounceAdd ?? 0),
             splitCount:
@@ -1735,12 +2122,13 @@ export class GameEngine {
           },
           'player',
           seqEval?.critChanceAdd ?? 0,
+          shotBallistics,
           fromOverdraw
         );
       }
 
       if (fx.directStrike) {
-        this.resolveDirectStrike(fx.directStrike, levelScale, fromOverdraw);
+        this.resolveDirectStrike(fx.directStrike, effectiveScale, fromOverdraw);
       }
 
       if (fx.statSurvive) {
@@ -1766,21 +2154,24 @@ export class GameEngine {
         }
       }
 
+      const durationScale = card.durationScale ?? 1;
+
       if (fx.debuffEnemies) {
         const db = fx.debuffEnemies;
+        const scaledDur = computeScaledDuration(db.durationSec, durationScale);
         for (const e of this.enemies) {
           if (Math.hypot(e.x - this.player.aimX, e.y - this.player.aimY) <= db.radius ||
               Math.hypot(e.x - this.player.x, e.y - this.player.y) <= db.radius) {
             if (db.vulnerableMul) {
-              e.vulnerableSec = Math.max(e.vulnerableSec, db.durationSec);
+              e.vulnerableSec = Math.max(e.vulnerableSec, scaledDur);
               e.vulnerableMul = Math.max(e.vulnerableMul, db.vulnerableMul);
             }
             if (db.slowMul) {
-              e.slowSec = Math.max(e.slowSec, db.durationSec);
+              e.slowSec = Math.max(e.slowSec, scaledDur);
               e.slowMul = Math.min(e.slowMul, db.slowMul);
             }
             if (db.burnDps) {
-              e.burnSec = Math.max(e.burnSec, db.durationSec);
+              e.burnSec = Math.max(e.burnSec, scaledDur);
               e.burnDps = Math.max(e.burnDps, safeMul(db.burnDps, st.damageMul));
             }
           }
@@ -1797,19 +2188,22 @@ export class GameEngine {
       }
 
       if (fx.addAttackMod) {
+        const scaledDur = computeScaledDuration(fx.addAttackMod.durationSec, durationScale);
         this.player.activeMods.push({
           spec: {
             ...fx.addAttackMod,
+            durationSec: scaledDur,
             bonusProjectiles:
               (fx.addAttackMod.bonusProjectiles ?? 0) +
               Math.floor(card.overlimitStacks / 2)
           },
-          remaining: fx.addAttackMod.durationSec
+          remaining: scaledDur
         });
       }
 
       if (fx.addBuffLaw) {
         const b = fx.addBuffLaw;
+        const scaledDur = computeScaledDuration(b.durationSec, durationScale);
         if (b.shield) {
           this.player.shield = Math.min(
             this.player.maxHp * 1.5,
@@ -1822,14 +2216,21 @@ export class GameEngine {
             this.player.hp + Math.round(b.heal * levelScale)
           );
         }
-        this.player.activeBuffs.push({ spec: { ...b }, remaining: b.durationSec });
+        this.player.activeBuffs.push({
+          spec: { ...b, durationSec: scaledDur },
+          remaining: scaledDur
+        });
       }
 
       if (fx.spawnSummon) {
         const sp = fx.spawnSummon;
+        const scaledSp =
+          durationScale > 1
+            ? { ...sp, durationSec: computeScaledDuration(sp.durationSec, durationScale) }
+            : sp;
         const spawnCount = sp.count + Math.floor(card.overlimitStacks / 2);
         for (let i = 0; i < spawnCount; i++) {
-          this.spawnSummonUnit(sp, levelScale, i, spawnCount);
+          this.spawnSummonUnit(scaledSp, levelScale, i, spawnCount);
         }
       }
 
@@ -2553,8 +2954,7 @@ export class GameEngine {
       if (Math.hypot(e.x - p.x, e.y - p.y) <= aoeRadius + e.radius) {
         this.applyDamageToEnemy(e, splashDmg, p.isCrit, 0, 0, {
           originX: p.x,
-          originY: p.y,
-          fromOverdraw: Boolean(p.fromOverdraw)
+          originY: p.y
         });
       }
     }
@@ -2633,6 +3033,7 @@ export class GameEngine {
     spec: NonNullable<ReturnType<typeof getCardDef>['effects']['fireProjectile']>,
     source: 'player' | 'summon',
     critOverride?: number | { critChanceAdd?: number; critMulAdd?: number },
+    ballistics: ShotBallisticsOutcome | null = null,
     fromOverdraw = false
   ): void {
     const st = this.getStats();
@@ -2640,6 +3041,18 @@ export class GameEngine {
     const baseAngle = Math.atan2(ty - oy, tx - ox);
     const count = Math.max(1, spec.count);
     const spreadRad = ((spec.spreadDeg || 0) * Math.PI) / 180;
+    const bloomDeg =
+      source === 'player'
+        ? ballistics
+          ? ballistics.bloomDeg
+          : this.player.archetype === 'barrage'
+            ? this.player.magazine.spreadBloomDeg
+            : 0
+        : 0;
+    const bloomRad = (bloomDeg * Math.PI) / 180;
+    const comboDamageMul = ballistics ? ballistics.damageMul : 1;
+    const speedScale = ballistics ? ballistics.speedMul : 1;
+    const homingBonus = ballistics ? ballistics.homingBonus : 0;
     const effCritChance =
       typeof critOverride === 'number'
         ? Math.min(0.95, safeAdd(st.critChance, critOverride))
@@ -2651,11 +3064,16 @@ export class GameEngine {
 
     for (let i = 0; i < count; i++) {
       const t = count === 1 ? 0 : i / (count - 1) - 0.5;
-      const angle = baseAngle + t * spreadRad;
+      const bloomJitter =
+        bloomRad > 0 ? this.rng.range(-bloomRad * 0.5, bloomRad * 0.5) : 0;
+      const angle = baseAngle + t * spreadRad + bloomJitter;
       const isCrit = this.rng.next() < effCritChance;
-      let dmg = safeMul(this.player.baseDamage * spec.damageMul, st.damageMul);
+      let dmg = safeMul(
+        safeMul(this.player.baseDamage * spec.damageMul, st.damageMul),
+        comboDamageMul
+      );
       if (isCrit) dmg = safeMul(dmg, effCritMul);
-      const speed = spec.speed * lawSpeedMul;
+      const speed = spec.speed * lawSpeedMul * speedScale;
 
       this.projectiles.spawn({
         friendly: true,
@@ -2669,18 +3087,18 @@ export class GameEngine {
         pierceLeft: spec.pierce ?? 0,
         bouncesLeft: spec.bounces ?? 0,
         splitCount: spec.splitCount ?? 0,
-        homing: spec.homing ?? 0,
+        homing: (spec.homing ?? 0) + homingBonus,
         age: 0,
         maxAge: spec.orbitSec ?? (spec.delayDetonateSec ?? spec.maxAge ?? 2.2),
         orbitAngle: spec.orbitSec ? (Math.PI * 2 * i) / count : undefined,
         orbitRadius: spec.orbitSec ? 64 : undefined,
         delayDetonateSec: spec.delayDetonateSec,
         isLaser: spec.isLaser,
-        fromOverdraw,
         aoeRadius: spec.aoeRadius,
         flankCurve: spec.flankCurve,
         applyRearVulnerableMul: spec.applyRearVulnerableMul,
         applyRearVulnerableSec: spec.applyRearVulnerableSec,
+        fromOverdraw,
         spriteId: spec.spriteId
       });
     }
@@ -2696,7 +3114,17 @@ export class GameEngine {
     }
 
     if (source === 'player') {
-      this.pushAudio({ type: 'shoot', archetype: this.player.archetype });
+      const heatRatio =
+        ballistics?.heatRatio ??
+        computeHeatSoftPenalties(this.player.magazine).heatRatio;
+      this.pushAudio({
+        type: 'shoot',
+        archetype: this.player.archetype,
+        caliberWeight: ballistics?.caliberWeight ?? 0.75,
+        heatRatio,
+        comboTier: ballistics?.comboTier ?? this.player.magazine.comboTier,
+        bulletRole: ballistics?.bulletRole
+      });
       const clicked = this.tactile.recordShot(
         ox,
         oy,
@@ -2709,7 +3137,10 @@ export class GameEngine {
       }
     }
     this.bus.emit('onAttack', {
-      damage: safeMul(this.player.baseDamage * spec.damageMul, st.damageMul),
+      damage: safeMul(
+        safeMul(this.player.baseDamage * spec.damageMul, st.damageMul),
+        comboDamageMul
+      ),
       projectileCount: count,
       source
     });
@@ -2729,6 +3160,9 @@ export class GameEngine {
     }
 
     if (this.bannerTimer > 0) this.bannerTimer = Math.max(0, this.bannerTimer - dt);
+    if (this.lastSynthesisFlashTimer > 0) {
+      this.lastSynthesisFlashTimer = Math.max(0, this.lastSynthesisFlashTimer - dt);
+    }
     if (this.shakeIntensity > 0) {
       this.shakeIntensity = Math.max(0, this.shakeIntensity * Math.pow(0.004, dt) - dt * 1.5);
     }
@@ -2861,6 +3295,7 @@ export class GameEngine {
       this.player.energy + this.player.energyRegen * st.energyRegenMul * dt
     );
     tickAnchoredCooldowns(this.deck, dt);
+    tickMagazineState(this.player.magazine, dt);
     this.sequenceCombo.tick(dt);
 
     if (this.player.comboTimer > 0) {
@@ -2881,10 +3316,16 @@ export class GameEngine {
       }
     }
 
-    // Auto refill hand if empty
+    // Bounded empty-hand grace window before fallback 3-card refill
     if (this.deck.hand.length === 0) {
-      this.tactile.startReload(0.4);
-      this.drawAndTriggerAutoCards(3);
+      if (!this.tactile.reloadActive) {
+        this.tactile.startReload(0.35);
+      }
+      if (this.lastShot.tickGrace(dt, 0)) {
+        this.drawAndTriggerAutoCards(3);
+      }
+    } else {
+      this.lastShot.cancelEmptyHandGrace();
     }
 
     const tactileStep = this.tactile.step(dt);
@@ -2966,8 +3407,8 @@ export class GameEngine {
         my /= len;
       }
       const speed = this.player.moveSpeed * moveSpeedMul;
-      this.player.vx = mx * speed;
-      this.player.vy = my * speed;
+      this.player.vx = mx * speed + this.player.magazine.recoilVelX;
+      this.player.vy = my * speed + this.player.magazine.recoilVelY;
     }
 
     const next = clampToArena(
@@ -3094,26 +3535,47 @@ export class GameEngine {
           });
         }
       } else {
-        const interval = Math.max(0.06, this.player.fireInterval / st.fireRateMul);
-        this.player.fireCooldown = interval;
-        this.firePlayerVolley(
-          this.player.x,
-          this.player.y,
-          this.player.aimX,
-          this.player.aimY,
-          {
-            count: 1 + st.bonusProjectiles,
-            damageMul: 1.0,
-            speed: 680,
-            spreadDeg: st.bonusProjectiles > 0 ? Math.min(48, 8 + st.bonusProjectiles * 5) : 0,
-            radius: 5,
-            pierce: st.pierceAdd,
-            bounces: st.bounceAdd,
-            splitCount: st.splitAdd,
-            spriteId: 'proj_player_bolt'
-          },
-          'player'
-        );
+        let firedChamberRound = false;
+        if (this.player.archetype === 'barrage' && this.deck.hand.length > 0) {
+          const chamberCard = this.deck.hand[0];
+          const chamberDef = getCardDef(chamberCard.defId);
+          if (
+            resolveBallisticsForCard(chamberDef) !== null &&
+            this.canPlayCard(chamberCard, false)
+          ) {
+            firedChamberRound = this.executeCard(chamberCard, false);
+          }
+        }
+
+        if (!firedChamberRound) {
+          const heatPen =
+            this.player.archetype === 'barrage'
+              ? computeHeatSoftPenalties(this.player.magazine)
+              : null;
+          const interval = Math.max(
+            0.06,
+            (this.player.fireInterval / st.fireRateMul) * (heatPen ? heatPen.cadenceScale : 1)
+          );
+          this.player.fireCooldown = interval;
+          this.firePlayerVolley(
+            this.player.x,
+            this.player.y,
+            this.player.aimX,
+            this.player.aimY,
+            {
+              count: 1 + st.bonusProjectiles,
+              damageMul: 1.0,
+              speed: 680,
+              spreadDeg: st.bonusProjectiles > 0 ? Math.min(48, 8 + st.bonusProjectiles * 5) : 0,
+              radius: 5,
+              pierce: st.pierceAdd,
+              bounces: st.bounceAdd,
+              splitCount: st.splitAdd,
+              spriteId: 'proj_player_bolt'
+            },
+            'player'
+          );
+        }
       }
 
       // Barrage archetype: RAPID_WEAVE automatically weaves ready 0-cost/anchored attack mod cards!
@@ -4153,14 +4615,14 @@ export class GameEngine {
                 isBackstab: rearHit,
                 originX: hitOriginX,
                 originY: hitOriginY,
-                fromOverdraw: Boolean(p.fromOverdraw),
                 applyRearVulnerable:
                   p.applyRearVulnerableMul && p.applyRearVulnerableSec
                     ? {
                         mul: p.applyRearVulnerableMul,
                         durationSec: p.applyRearVulnerableSec
                       }
-                    : undefined
+                    : undefined,
+                fromOverdraw: Boolean(p.fromOverdraw)
               }
             );
 
@@ -5109,6 +5571,7 @@ export class GameEngine {
       verdictStacks: this.player.verdictStacks,
       cascadeStreak: this.player.cascadeStreak,
       cascadeTier: this.player.cascadeTier,
+      lastShotStreak: this.lastShot.lastShotStreak,
       swarmFocusActive: this.player.swarmFocusActive,
       swarmLinkCount: this.swarmLinks.length,
       perfectBulletTimeActive: this.player.perfectBulletTimeTimer > 0,
@@ -5118,8 +5581,32 @@ export class GameEngine {
       rewardCount: this.rewards.length,
       playerInLawZone: this.playerInLawZone,
       activeLawModName: this.activeLawMod?.name ?? null,
+      barrelHeat: Number(this.player.magazine.barrelHeat.toFixed(1)),
+      spreadBloomDeg: Number(this.player.magazine.spreadBloomDeg.toFixed(2)),
+      recoilImpulse: Number(this.player.magazine.recoilImpulse.toFixed(3)),
+      magazineComboTier: this.player.magazine.comboTier,
+      chamberCardId: this.deck.hand[0]?.defId ?? null,
       cardsOverdrawn: this.stats.cardsOverdrawn,
       overdrawFlashActive: this.overdrawFlashTimer > 0,
+      synthesis: (() => {
+        const pairs = this.getSynthesisPairs();
+        const first = pairs[0];
+        return {
+          availablePairCount: pairs.length,
+          topPair: first
+            ? {
+                indexA: first.indexA,
+                indexB: first.indexB,
+                cardIdA: this.deck.hand[first.indexA]?.defId ?? '',
+                cardIdB: this.deck.hand[first.indexB]?.defId ?? '',
+                match: first.match
+              }
+            : null,
+          pendingSequenceCardId: this.pendingSequenceCard?.defId ?? null,
+          totalSynthesized: this.stats.cardsSynthesized,
+          lastSynthesizedCardId: this.lastSynthesizedCardId
+        };
+      })(),
       stats: { ...this.stats }
     };
   }

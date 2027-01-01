@@ -1,0 +1,204 @@
+{
+  "recipes": [
+    {
+      "id": "recipe_prism_lattice",
+      "name": "永恒折光锻造",
+      "inputs": ["synth_cat_prism_core", "synth_mat_refract_lens"],
+      "resultCardId": "forged_prism_lattice",
+      "durationScale": 1.65,
+      "powerBonus": 0.25,
+      "description": "棱镜催化核 + 折射晶镜 → 锻造·永恒折光网（长效穿透与弹射弹幕阵）"
+    },
+    {
+      "id": "recipe_supernova_volley",
+      "name": "超新星熵爆",
+      "inputs": ["synth_cat_flux_resonator", "synth_mat_ember_shard"],
+      "resultCardId": "forged_supernova_volley",
+      "durationScale": 1.45,
+      "powerBonus": 0.3,
+      "description": "熵流共振器 + 炽焰碎晶 → 锻造·超新星齐射（爆发齐射与范围灼烧）"
+    },
+    {
+      "id": "recipe_aegis_nexus",
+      "name": "蜂群要塞装配",
+      "inputs": ["synth_cat_hive_matrix", "synth_mat_drone_chassis"],
+      "resultCardId": "forged_aegis_nexus",
+      "durationScale": 1.7,
+      "powerBonus": 0.25,
+      "description": "蜂群熔炼矩阵 + 蜂巢机壳 → 锻造·蜂群要塞核（长效重装炮台与全军增伤）"
+    },
+    {
+      "id": "recipe_chrono_bastion",
+      "name": "时序圣域铸造",
+      "inputs": ["synth_cat_chrono_crucible", "synth_mat_chrono_coil"],
+      "resultCardId": "forged_chrono_bastion",
+      "durationScale": 1.8,
+      "powerBonus": 0.2,
+      "description": "时滞坩埚 + 延时光圈 → 锻造·时序圣域（超长效射速暴击护盾律法）"
+    },
+    {
+      "id": "recipe_inferno_lance",
+      "name": "炽裂穿刺熔炼",
+      "inputs": ["synth_cat_prism_core", "synth_mat_ember_shard"],
+      "resultCardId": "forged_inferno_lance",
+      "durationScale": 1.55,
+      "powerBonus": 0.28,
+      "description": "棱镜催化核 + 炽焰碎晶 → 锻造·炽裂穿刺枪（高穿透灼烧光矛）"
+    },
+    {
+      "id": "recipe_verdict_singularity",
+      "name": "终焉奇点熔铸",
+      "inputs": ["synth_cat_chrono_crucible", "synth_mat_ember_shard"],
+      "resultCardId": "forged_verdict_singularity",
+      "durationScale": 1.5,
+      "powerBonus": 0.35,
+      "description": "时滞坩埚 + 炽焰碎晶 → 锻造·终焉奇点斩（叠层裁决与处决光束）"
+    },
+    {
+      "id": "recipe_starter_barrage_refract",
+      "name": "弹幕折光共鸣",
+      "inputs": ["fan_scatter", "ricochet_prism"],
+      "resultCardId": "forged_prism_lattice",
+      "durationScale": 1.45,
+      "powerBonus": 0.18,
+      "description": "扇形散射 + 弹射棱镜 → 锻造·永恒折光网"
+    },
+    {
+      "id": "recipe_starter_cascade_nova",
+      "name": "链式熵流熔爆",
+      "inputs": ["chain_catalyst", "card_alchemy"],
+      "resultCardId": "forged_supernova_volley",
+      "durationScale": 1.4,
+      "powerBonus": 0.2,
+      "description": "链式催化剂 + 牌库炼金 → 锻造·超新星齐射"
+    },
+    {
+      "id": "recipe_starter_swarm_fortress",
+      "name": "机械蜂巢合体",
+      "inputs": ["seeker_beetle_pod", "aegis_drone_wing"],
+      "resultCardId": "forged_aegis_nexus",
+      "durationScale": 1.5,
+      "powerBonus": 0.2,
+      "description": "自爆甲虫舱 + 护盾无人机群 → 锻造·蜂群要塞核"
+    },
+    {
+      "id": "recipe_starter_verdict_singularity",
+      "name": "时滞裁决合鸣",
+      "inputs": ["chrono_overcharge", "absolute_crit_eye"],
+      "resultCardId": "forged_verdict_singularity",
+      "durationScale": 1.45,
+      "powerBonus": 0.22,
+      "description": "时滞过载 + 绝对暴击之眼 → 锻造·终焉奇点斩"
+    }
+  ],
+  "tagRules": [
+    {
+      "id": "tag_pierce_burn",
+      "name": "穿刺×灼烧融合",
+      "tags": ["pierce", "burn"],
+      "resultCardId": "forged_inferno_lance",
+      "durationScale": 1.45,
+      "powerBonus": 0.18,
+      "priority": 100
+    },
+    {
+      "id": "tag_pierce_bounce",
+      "name": "穿透×弹射融合",
+      "tags": ["pierce", "bounce"],
+      "resultCardId": "forged_prism_lattice",
+      "durationScale": 1.45,
+      "powerBonus": 0.16,
+      "priority": 95
+    },
+    {
+      "id": "tag_burst_burn",
+      "name": "爆发×灼烧融合",
+      "tags": ["burst", "burn"],
+      "resultCardId": "forged_supernova_volley",
+      "durationScale": 1.35,
+      "powerBonus": 0.2,
+      "priority": 92
+    },
+    {
+      "id": "tag_summon_buff",
+      "name": "召唤×增益融合",
+      "tags": ["summon", "buff"],
+      "resultCardId": "forged_aegis_nexus",
+      "durationScale": 1.5,
+      "powerBonus": 0.16,
+      "priority": 90
+    },
+    {
+      "id": "tag_summon_summon",
+      "name": "双召唤重构",
+      "tags": ["summon", "summon"],
+      "resultCardId": "forged_aegis_nexus",
+      "durationScale": 1.4,
+      "powerBonus": 0.14,
+      "priority": 85
+    },
+    {
+      "id": "tag_burst_buff",
+      "name": "爆发×增益融合",
+      "tags": ["burst", "buff"],
+      "resultCardId": "forged_verdict_singularity",
+      "durationScale": 1.35,
+      "powerBonus": 0.18,
+      "priority": 84
+    },
+    {
+      "id": "tag_buff_bullettime",
+      "name": "增益×时滞融合",
+      "tags": ["buff", "bullettime"],
+      "resultCardId": "forged_chrono_bastion",
+      "durationScale": 1.55,
+      "powerBonus": 0.15,
+      "priority": 82
+    },
+    {
+      "id": "tag_buff_charge",
+      "name": "增益×蓄力融合",
+      "tags": ["buff", "charge"],
+      "resultCardId": "forged_verdict_singularity",
+      "durationScale": 1.4,
+      "powerBonus": 0.16,
+      "priority": 80
+    },
+    {
+      "id": "tag_catalyst_material",
+      "name": "催化×素材通用锻造",
+      "tags": ["catalyst", "material"],
+      "resultCardId": "forged_supernova_volley",
+      "durationScale": 1.4,
+      "powerBonus": 0.18,
+      "priority": 75
+    },
+    {
+      "id": "tag_generator_burst",
+      "name": "衍生×爆发融合",
+      "tags": ["generator", "burst"],
+      "resultCardId": "forged_supernova_volley",
+      "durationScale": 1.3,
+      "powerBonus": 0.14,
+      "priority": 70
+    },
+    {
+      "id": "tag_barrage_bounce",
+      "name": "弹幕×折光融合",
+      "tags": ["barrage", "bounce"],
+      "resultCardId": "forged_prism_lattice",
+      "durationScale": 1.35,
+      "powerBonus": 0.12,
+      "priority": 65
+    },
+    {
+      "id": "tag_tactical_buff",
+      "name": "战术×律法融合",
+      "tags": ["tactical", "buff"],
+      "resultCardId": "forged_chrono_bastion",
+      "durationScale": 1.4,
+      "powerBonus": 0.12,
+      "priority": 60
+    }
+  ]
+}

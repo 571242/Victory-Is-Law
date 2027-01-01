@@ -64,9 +64,9 @@ export function createInitialDeck(
     depletedCount: 0,
     generatedCount: 0,
     playedCount: 0,
-    overdrawCount: 0,
     discardCount: 0,
     roomDiscardCount: 0,
+    overdrawCount: 0,
     maxHandSize: 7
   };
 
@@ -254,7 +254,8 @@ export function resolveCardPostPlay(
     cardId: card.defId,
     lifecycle: def.lifecycle,
     category: def.category,
-    cost: def.cost
+    cost: def.cost,
+    handSizeAfter: deck.hand.length
   });
 
   return { expiredOthers, depletedSelf };

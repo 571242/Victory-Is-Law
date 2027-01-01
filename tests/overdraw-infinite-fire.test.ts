@@ -9,7 +9,7 @@ import { spawnEnemyEntity } from '../src/core/combat.ts';
 import { GameEngine } from '../src/core/engine.ts';
 import { GameEventBus } from '../src/core/eventBus.ts';
 import { SeededRng } from '../src/core/rng.ts';
-import { CORE_RELIC_TRIGGER_EVENTS } from '../src/core/triggers.ts';
+import { ALL_RELIC_TRIGGER_EVENTS } from '../src/core/triggers.ts';
 import { CARDS } from '../src/data/index.ts';
 import { RenderRegistry } from '../src/render/renderRegistry.ts';
 
@@ -29,8 +29,8 @@ const NEW_OVERDRAW_CARD_IDS = [
 ] as const;
 
 describe('Overdraw Pipeline, On-Hit Generation, and Volatile Payload Cards', () => {
-  it('registers onCardOverdraw in CORE_RELIC_TRIGGER_EVENTS and emits it from drawCards and generateEphemeralCard at hand cap 7', () => {
-    expect(CORE_RELIC_TRIGGER_EVENTS).toContain('onCardOverdraw');
+  it('registers onCardOverdraw in ALL_RELIC_TRIGGER_EVENTS and emits it from drawCards and generateEphemeralCard at hand cap 7', () => {
+    expect(ALL_RELIC_TRIGGER_EVENTS).toContain('onCardOverdraw');
 
     const rng = new SeededRng(101);
     const bus = new GameEventBus();

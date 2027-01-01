@@ -2,6 +2,7 @@ import cardsRaw from './cards.json';
 import enemiesRaw from './enemies.json';
 import chaptersRaw from './chapters.json';
 import relicsRaw from './relics.json';
+import recipesRaw from './recipes.json';
 import type {
   ArchetypeId,
   CardDef,
@@ -9,7 +10,10 @@ import type {
   EndlessAffixDef,
   EnemyDef,
   PlayMode,
-  RelicDef
+  RelicDef,
+  SynthesisRecipeDef,
+  SynthesisRecipesData,
+  TagSynthesisRuleDef
 } from '../core/types.ts';
 
 export const CARDS: readonly CardDef[] = cardsRaw as CardDef[];
@@ -18,6 +22,9 @@ export const ENDLESS_AFFIXES: readonly EndlessAffixDef[] =
   enemiesRaw.affixes as EndlessAffixDef[];
 export const CHAPTERS: readonly ChapterDef[] = chaptersRaw as ChapterDef[];
 export const RELICS: readonly RelicDef[] = relicsRaw as RelicDef[];
+export const SYNTHESIS_DATA: SynthesisRecipesData = recipesRaw as SynthesisRecipesData;
+export const SYNTHESIS_RECIPES: readonly SynthesisRecipeDef[] = SYNTHESIS_DATA.recipes;
+export const TAG_SYNTHESIS_RULES: readonly TagSynthesisRuleDef[] = SYNTHESIS_DATA.tagRules;
 
 export const CARD_MAP = new Map<string, CardDef>(CARDS.map((c) => [c.id, c]));
 export const ENEMY_MAP = new Map<string, EnemyDef>(ENEMIES.map((e) => [e.id, e]));
@@ -51,15 +58,17 @@ export const ARCHETYPES: Record<ArchetypeId, ArchetypeStarter> = {
     name: '弹幕织网',
     nameEn: 'Barrage Weaver',
     playMode: 'RAPID_WEAVE',
-    playModeLabel: '连发流 · 按住开火自动串联修饰牌',
+    playModeLabel: '弹夹连射流 · 编排膛位顺序触发引信加速终结',
     accentColor: '#22d3ee',
-    summary: '固定牌高频普攻叠加分裂/反弹/穿透/多重弹道，全屏几何弹幕折射清场。',
+    summary: '手牌即弹夹顺序，按住开火依序击发引信/加速/终结子弹，配合稳压泄热打出丝滑射击连段。',
     anchoredIds: ['arc_pulse_bolt', 'prism_refract_array'],
     starterDeckIds: [
-      'fan_scatter',
+      'mag_tracer_primer',
+      'mag_overdrive_accel',
+      'mag_rail_finisher',
+      'mag_cryo_vent',
       'fan_scatter',
       'ricochet_prism',
-      'orbit_blade_ring',
       'overclock_trigger',
       'bullet_purge_wave'
     ],
