@@ -7,6 +7,7 @@ export interface DrawParams {
   hitFlash?: boolean;
   accent?: string;
   condensedCount?: number;
+  resonanceCount?: number;
   phase?: number;
   shieldAngle?: number;
   bulletTimeActive?: boolean;
@@ -72,6 +73,8 @@ export class RenderRegistry {
   private images = new Map<string, ImageSpriteEntry>();
   private projectileStamps = new Map<string, ProjectileStamp>();
   private condensedPlayerStamp: ProjectileStamp | null = null;
+  private resonantPlayerStamp: ProjectileStamp | null = null;
+  private highResonantPlayerStamp: ProjectileStamp | null = null;
 
   constructor() {
     this.registerDefaults();
@@ -154,10 +157,15 @@ export class RenderRegistry {
 
     const stamp = this.projectileStamps.get(spriteId);
     if (stamp) {
+      const resonance = params.resonanceCount ?? 0;
       const activeStamp =
         stamp.supportsCondensed && (params.condensedCount ?? 1) > 1 && this.condensedPlayerStamp
           ? this.condensedPlayerStamp
-          : stamp;
+          : stamp.supportsCondensed && resonance >= 4 && this.highResonantPlayerStamp
+            ? this.highResonantPlayerStamp
+            : stamp.supportsCondensed && resonance > 0 && this.resonantPlayerStamp
+              ? this.resonantPlayerStamp
+              : stamp;
       const scale = params.radius / activeStamp.baseRadius;
       const drawW = activeStamp.width * scale;
       const drawH = activeStamp.height * scale;
@@ -240,7 +248,7 @@ export class RenderRegistry {
       ctx.fill();
     });
 
-    // Pre-rendered condensed player projectile glow stamp (shared across player bolt variants)
+    // Pre-rendered condensed & resonant player projectile glow stamps (shared across player bolt variants)
     const condensedCanvas = createOffscreenStamp(104, 104, (ctx) => {
       const r = STAMP_BASE_RADIUS;
       ctx.shadowColor = '#fde047';
@@ -266,16 +274,74 @@ export class RenderRegistry {
       };
     }
 
+    const resonantCanvas = createOffscreenStamp(104, 104, (ctx) => {
+      const r = STAMP_BASE_RADIUS;
+      ctx.shadowColor = '#67e8f9';
+      ctx.shadowBlur = 16;
+      ctx.fillStyle = '#bae6fd';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, r * 1.45, r * 0.82, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#67e8f9';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 1.22, 0, Math.PI * 2);
+      ctx.stroke();
+    });
+    if (resonantCanvas) {
+      this.resonantPlayerStamp = {
+        canvas: resonantCanvas,
+        baseRadius: STAMP_BASE_RADIUS,
+        width: 104,
+        height: 104,
+        rotateMode: 'angle',
+        supportsCondensed: true
+      };
+    }
+
+    const highResonantCanvas = createOffscreenStamp(104, 104, (ctx) => {
+      const r = STAMP_BASE_RADIUS;
+      ctx.shadowColor = '#67e8f9';
+      ctx.shadowBlur = 20;
+      ctx.fillStyle = '#e0f2fe';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, r * 1.45, r * 0.82, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 1.25, 0, Math.PI * 2);
+      ctx.stroke();
+    });
+    if (highResonantCanvas) {
+      this.highResonantPlayerStamp = {
+        canvas: highResonantCanvas,
+        baseRadius: STAMP_BASE_RADIUS,
+        width: 104,
+        height: 104,
+        rotateMode: 'angle',
+        supportsCondensed: true
+      };
+    }
+
     // Player projectiles (fallback vector drawer omits per-projectile shadowBlur; browser uses cached glow stamps)
     const registerPlayerProj = (spriteId: string, color: string, glow: string): void => {
       this.registerVector(spriteId, (ctx, p) => {
         const condensed = (p.condensedCount ?? 1) > 1;
+        const resonance = p.resonanceCount ?? 0;
         ctx.translate(p.x, p.y);
         ctx.rotate(p.angle ?? 0);
-        ctx.fillStyle = condensed ? '#fef08a' : color;
+        ctx.fillStyle = condensed ? '#fef08a' : resonance >= 3 ? '#e0f2fe' : color;
         ctx.beginPath();
         ctx.ellipse(0, 0, p.radius * 1.45, p.radius * 0.82, 0, 0, Math.PI * 2);
         ctx.fill();
+        if (resonance > 0 && !condensed) {
+          ctx.strokeStyle = resonance >= 4 ? '#fde047' : '#67e8f9';
+          ctx.lineWidth = Math.min(2.6, 1.2 + resonance * 0.25);
+          ctx.beginPath();
+          ctx.arc(0, 0, p.radius + 2.2, 0, Math.PI * 2);
+          ctx.stroke();
+        }
         if (condensed) {
           ctx.strokeStyle = '#ffffff';
           ctx.lineWidth = 2;
@@ -644,6 +710,28 @@ export class RenderRegistry {
       ctx.fill();
       ctx.stroke();
       ctx.setLineDash([]);
+    });
+
+    this.registerVector('swarm_focus_marker', (ctx, p) => {
+      const t = p.time ?? 0;
+      ctx.translate(p.x, p.y);
+      ctx.rotate(t * 2.2);
+      ctx.shadowColor = '#fbbf24';
+      ctx.shadowBlur = 12;
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([7, 5]);
+      ctx.beginPath();
+      ctx.arc(0, 0, p.radius, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.strokeStyle = '#34d399';
+      ctx.beginPath();
+      ctx.moveTo(-12, 0);
+      ctx.lineTo(12, 0);
+      ctx.moveTo(0, -12);
+      ctx.lineTo(0, 12);
+      ctx.stroke();
     });
 
     // Fallback node
