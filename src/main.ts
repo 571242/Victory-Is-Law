@@ -40,12 +40,29 @@ const hud = new GameHud({
     engine.playHandCard(index);
   },
   onFuseHandPair: (indexA, indexB) => {
+    if (hud.isAnyModalOpen() || engine.phase !== 'playing') return false;
     audio.unlock();
     return Boolean(engine.fuseHandCards(indexA, indexB));
   },
   onQuickFuse: () => {
+    if (hud.isAnyModalOpen() || engine.phase !== 'playing') return false;
     audio.unlock();
     return Boolean(engine.quickFuseTopPair());
+  },
+  onDiscardHand: (index) => {
+    if (hud.isAnyModalOpen() || engine.phase !== 'playing') return;
+    audio.unlock();
+    engine.discardHandCard(index);
+  },
+  onSwapHand: (indexA, indexB) => {
+    if (hud.isAnyModalOpen() || engine.phase !== 'playing') return;
+    audio.unlock();
+    engine.swapHandSlots(indexA, indexB);
+  },
+  onRotateHand: (direction) => {
+    if (hud.isAnyModalOpen() || engine.phase !== 'playing') return;
+    audio.unlock();
+    engine.rotateHand(direction);
   },
   onPickReward: (index) => {
     engine.pickReward(index);
@@ -127,7 +144,7 @@ window.addEventListener('keydown', (e) => {
   } else if (e.code === 'KeyC') {
     hud.toggleSynthesisMode();
     hud.sync(engine);
-  } else if (e.code === 'KeyR') {
+  } else if (e.code === 'KeyV') {
     if (engine.quickFuseTopPair()) {
       hud.clearSynthesisMode();
       hud.sync(engine);
@@ -135,10 +152,21 @@ window.addEventListener('keydown', (e) => {
   } else if (e.code === 'Escape' && hud.isSynthesisModeActive()) {
     hud.clearSynthesisMode();
     hud.sync(engine);
+  } else if (e.code === 'KeyX') {
+    engine.discardHandCard(0);
+  } else if (e.code === 'KeyR') {
+    engine.swapHandSlots(0, 1);
+  } else if (e.code === 'BracketLeft') {
+    engine.rotateHand('left');
+  } else if (e.code === 'BracketRight') {
+    engine.rotateHand('right');
   } else if (e.code.startsWith('Digit')) {
     const num = Number(e.code.replace('Digit', ''));
     if (num >= 1 && num <= 7) {
-      if (hud.handleSynthesisDigit(engine, num - 1)) {
+      if (e.altKey) {
+        e.preventDefault();
+        engine.swapHandSlots(0, num === 1 ? 1 : num - 1);
+      } else if (hud.handleSynthesisDigit(engine, num - 1)) {
         hud.sync(engine);
       } else {
         engine.playHandCard(num - 1);
@@ -146,6 +174,19 @@ window.addEventListener('keydown', (e) => {
     }
   }
 });
+
+// Mouse wheel rotates magazine chamber (disabled while modal dialogs are open)
+window.addEventListener(
+  'wheel',
+  (e) => {
+    if (hud.isAnyModalOpen() || engine.phase !== 'playing') return;
+    if (e.deltaY === 0) return;
+    e.preventDefault();
+    audio.unlock();
+    engine.rotateHand(e.deltaY < 0 ? 'left' : 'right');
+  },
+  { passive: false }
+);
 
 window.addEventListener('keyup', (e) => {
   if (e.code === 'KeyW' || e.code === 'ArrowUp') engine.input.up = false;

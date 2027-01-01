@@ -185,6 +185,58 @@ export class ProceduralAudio {
       case 'hurt':
         tone('sawtooth', 145, 58, 0.18, 0.28);
         break;
+      case 'chamber_click': {
+        // Crisp mechanical chamber bolt click
+        const clickPitch = 1480 + (ev.intensity ?? 0.5) * 260;
+        tone('square', clickPitch, 520, 0.022, 0.09);
+        tone('triangle', 2200, 1180, 0.018, 0.06, 0.012);
+        break;
+      }
+      case 'recoil_heavy': {
+        // Low-end punchy heavy ballistic thump + metallic slide
+        const weight = Math.min(1.6, Math.max(0.8, ev.intensity ?? 1));
+        tone('sine', 135 * weight, 38, 0.19, 0.28);
+        tone('sawtooth', 210, 62, 0.12, 0.18);
+        tone('triangle', 680, 220, 0.06, 0.09, 0.015);
+        break;
+      }
+      case 'last_bullet_ping': {
+        // Iconic high-clarity metallic ping on final magazine round
+        tone('sine', 2349, 2280, 0.28, 0.2);
+        tone('triangle', 3520, 3440, 0.22, 0.13, 0.008);
+        tone('sine', 1175, 1140, 0.18, 0.09, 0.015);
+        break;
+      }
+      case 'reload_snap': {
+        // Two-stage magazine lock-in + slide rack snap
+        tone('square', 420, 190, 0.04, 0.13, 0);
+        tone('triangle', 980, 1560, 0.055, 0.15, 0.055);
+        tone('sine', 1860, 1320, 0.06, 0.1, 0.07);
+        break;
+      }
+      case 'combo_arpeggio': {
+        // Ascending pentatonic sequence combo arpeggio
+        const base = 440 * pitchMul;
+        tone('triangle', base, base * 1.02, 0.08, 0.14, 0);
+        tone('triangle', base * 1.25, base * 1.28, 0.08, 0.14, 0.045);
+        tone('sine', base * 1.5, base * 1.56, 0.11, 0.16, 0.09);
+        break;
+      }
+      case 'overflow_boom': {
+        // Sub-bass shockwave blast + crystalline overtone sweep
+        const power = Math.min(1.8, Math.max(0.9, ev.intensity ?? 1));
+        tone('sine', 110 * power, 28, 0.42, 0.32, 0);
+        tone('sawtooth', 195, 48, 0.3, 0.22, 0.01);
+        tone('triangle', 840, 320, 0.24, 0.16, 0.025);
+        break;
+      }
+      case 'synth_fuse': {
+        // Shimmering harmonic synthesis fusion chime
+        tone('sine', 523.25, 659.25, 0.16, 0.16, 0);
+        tone('triangle', 783.99, 1046.5, 0.2, 0.15, 0.04);
+        tone('sine', 1318.5, 1567.98, 0.24, 0.13, 0.085);
+        break;
+      }
     }
   }
 }
