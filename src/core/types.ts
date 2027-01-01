@@ -760,7 +760,14 @@ export interface AudioEvent {
     | 'boss_phase'
     | 'danger_detonate'
     | 'room_clear'
-    | 'hurt';
+    | 'hurt'
+    | 'chamber_click'
+    | 'recoil_heavy'
+    | 'last_bullet_ping'
+    | 'reload_snap'
+    | 'combo_arpeggio'
+    | 'overflow_boom'
+    | 'synth_fuse';
   intensity?: number;
   combo?: number;
   archetype?: ArchetypeId;
