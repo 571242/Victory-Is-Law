@@ -140,10 +140,8 @@ export function tickEphemeralPlayCountdowns(
     if (c.playsUntilExpire <= 0) {
       deck.hand.splice(i, 1);
       deck.expiredCount += 1;
-      deck.exhaustCount += 1;
       expired += 1;
       bus.emit('onCardExpired', { cardId: c.defId, count: deck.expiredCount });
-      bus.emit('onCardExhausted', { cardId: c.defId, count: deck.exhaustCount });
     }
   }
   return expired;

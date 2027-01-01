@@ -13,6 +13,7 @@ import {
   applyBarrageResonance,
   computeDronePosition,
   computeSplitChildResonance,
+  computeSwarmSynergyMul,
   computeTurretDroneLinks,
   detectNearMissThreat,
   estimateVerdictSlashDamage,
@@ -163,7 +164,6 @@ export class GameEngine {
   private summonUidSeq = 1;
   private autoWeaveTimer = 0;
   private swarmLinkTickTimer = 0;
-  private lastKnownExpiredCount = 0;
   private currentHpScale = 1;
   private currentDamageScale = 1;
   private currentSpeedScale = 1;
@@ -246,7 +246,6 @@ export class GameEngine {
     this.summons = [];
     this.swarmLinks = [];
     this.swarmLinkTickTimer = 0;
-    this.lastKnownExpiredCount = 0;
     this.rewards = [];
     this.shopItems = [];
     this.hitstopTimer = 0;
@@ -355,33 +354,28 @@ export class GameEngine {
           });
         }
       }
-      // Cascade passive: exhausting an ephemeral restores a sliver of bullet time & advances streak gauge
-      if (this.player.archetype === 'cascade') {
+      // Cascade passive: actively exhausting an ephemeral restores a sliver of bullet time & advances streak gauge
+      if (this.player.archetype === 'cascade' && cardId !== 'room_purge') {
         this.player.bulletTime = Math.min(
           this.getMaxBulletTime(),
           this.player.bulletTime + 4
         );
-        const wasExpiration = this.deck.expiredCount > this.lastKnownExpiredCount;
-        if (wasExpiration) {
-          this.lastKnownExpiredCount = this.deck.expiredCount;
-        } else if (cardId !== 'room_purge') {
-          const def = getCardDef(cardId);
-          if (def.lifecycle === 'EPHEMERAL') {
-            const streakRes = advanceCascadeStreak(this.player.cascadeStreak);
-            this.player.cascadeStreak = streakRes.nextStreak;
-            if (streakRes.tier !== 0 && streakRes.reward) {
-              const tier: 1 | 2 | 3 = streakRes.tier;
-              this.player.cascadeTier = tier;
-              this.bus.emit('onCascadeTier', {
-                tier,
-                streak:
-                  tier === 3
-                    ? ARCHETYPE_MECHANICS_CONFIG.cascade.tier3Threshold
-                    : streakRes.nextStreak,
-                reward: streakRes.reward
-              });
-              this.triggerCascadeTierReward(streakRes.reward);
-            }
+        const def = getCardDef(cardId);
+        if (def.lifecycle === 'EPHEMERAL') {
+          const streakRes = advanceCascadeStreak(this.player.cascadeStreak);
+          this.player.cascadeStreak = streakRes.nextStreak;
+          if (streakRes.tier !== 0 && streakRes.reward) {
+            const tier: 1 | 2 | 3 = streakRes.tier;
+            this.player.cascadeTier = tier;
+            this.bus.emit('onCascadeTier', {
+              tier,
+              streak:
+                tier === 3
+                  ? ARCHETYPE_MECHANICS_CONFIG.cascade.tier3Threshold
+                  : streakRes.nextStreak,
+              reward: streakRes.reward
+            });
+            this.triggerCascadeTierReward(streakRes.reward);
           }
         }
       }
@@ -397,7 +391,7 @@ export class GameEngine {
         this.getMaxBulletTime(),
         this.player.bulletTime + (isBoss ? 40 : 9) * st.btGainMul
       );
-      if (this.player.archetype === 'cascade' && this.rng.next() < 0.45) {
+      if (this.player.archetype === 'cascade' && this.rng.next() < 0.3) {
         generateEphemeralCard(this.deck, 'temp_shard_bolt', 1, this.bus, 'kill_cascade');
         this.stats.ephemeralGenerated += 1;
       }
@@ -1091,7 +1085,7 @@ export class GameEngine {
         this.player.verdictStacks = Math.min(35, this.player.verdictStacks + addStacks);
         this.player.verdictMult = Math.max(
           this.player.verdictMult,
-          fx.verdictCharge.multPerStack + st.verdictMultBonus
+          fx.verdictCharge.multPerStack
         );
       }
       if (fx.tactical) {
@@ -1325,10 +1319,14 @@ export class GameEngine {
   public estimateVerdictSlashDamage(basePower = 1.85): number {
     const st = this.getStats();
     const stacks = Math.max(1, this.player.verdictStacks);
-    const stackMult = 1 + stacks * (this.player.verdictMult + st.verdictMultBonus) * 0.72;
-    return safeMul(
-      safeMul(safeMul(this.player.baseDamage * basePower, stackMult), st.damageMul),
-      st.critMul
+    return estimateVerdictSlashDamage(
+      this.player.baseDamage,
+      stacks,
+      this.player.verdictMult,
+      st.verdictMultBonus,
+      st.damageMul,
+      st.critMul,
+      basePower
     );
   }
 
@@ -1345,12 +1343,16 @@ export class GameEngine {
       const dy = e.y - this.player.y;
       const dist = Math.hypot(dx, dy);
       const diff = Math.abs(Math.atan2(Math.sin(Math.atan2(dy, dx) - angle), Math.cos(Math.atan2(dy, dx) - angle)));
-      if (dist <= radius * 0.85 || (dist <= radius * 1.6 && diff < 0.55)) {
+      if (dist <= radius * 0.95 || (dist <= radius * 1.7 && diff < 0.7)) {
         this.applyDamageToEnemy(e, dmg, true, Math.cos(angle), Math.sin(angle));
         hits++;
       }
     }
     this.player.verdictStacks = 0;
+    this.player.verdictMult = 0.65;
+    if (hits > 0) {
+      this.player.shield = Math.min(this.player.maxHp * 1.5, this.player.shield + 12);
+    }
     this.bursts.push({
       x: this.player.x,
       y: this.player.y,
@@ -1954,22 +1956,34 @@ export class GameEngine {
   ): void {
     const focusActive =
       this.player.archetype === 'swarm' && this.player.swarmFocusActive;
+    const isDeployCommand = this.player.playMode === 'DEPLOY_COMMAND';
     const focusX = this.player.swarmFocusX;
     const focusY = this.player.swarmFocusY;
     const triggeredKamikazes = new Set<string>();
+    let activeSummonCount = 0;
+    for (let i = 0; i < this.summons.length; i++) {
+      if (this.summons[i].ttl > 0 && this.summons[i].hp > 0) {
+        activeSummonCount++;
+      }
+    }
+    const summonSynergyMul = computeSwarmSynergyMul(activeSummonCount);
 
     for (let i = 0; i < this.summons.length; i++) {
       const s = this.summons[i];
       s.ttl -= dt;
       if (s.ttl <= 0 || s.hp <= 0) continue;
 
+      const useAimFocus =
+        isDeployCommand &&
+        !focusActive &&
+        (s.summonType === 'turret' || s.summonType === 'mirror_clone');
       const target = selectSwarmTarget(
         this.enemies,
         s.x,
         s.y,
-        focusActive,
-        focusX,
-        focusY
+        focusActive || useAimFocus,
+        focusActive ? focusX : this.player.aimX,
+        focusActive ? focusY : this.player.aimY
       );
 
       if (s.summonType === 'drone') {
@@ -2009,7 +2023,7 @@ export class GameEngine {
             target.y,
             {
               count: inheritCount,
-              damageMul: s.damageMul,
+              damageMul: safeMul(s.damageMul, summonSynergyMul),
               speed: 620,
               spreadDeg: inheritCount > 1 ? 18 : 0,
               radius: 4.5,
@@ -2971,7 +2985,7 @@ export class GameEngine {
       const idx = this.enemies.indexOf(e);
       if (idx >= 0) this.enemies.splice(idx, 1);
       this.stats.kills += 1;
-      this.player.gold += e.goldValue;
+      this.player.gold += Math.max(1, Math.round(e.goldValue * 0.62));
       this.pushAudio({ type: 'kill', combo: this.player.comboCount });
       if (e.role === 'elite' || e.role === 'boss') {
         this.triggerHitstop(0.06);
@@ -3357,12 +3371,18 @@ export class GameEngine {
   }
 
   private prepareShopInventory(): void {
+    const ch = Math.max(1, this.chapterIndex);
+    const chapterPriceScale =
+      ch === 1 ? 1.0 : ch === 2 ? 2.25 : ch === 3 ? 3.75 : 5.25;
+    const scaleCost = (base: number): number => Math.max(10, Math.round(base * chapterPriceScale));
+
     const candidates = CARDS.filter(
       (c) => c.lifecycle === 'STANDARD' || c.lifecycle === 'SPECIAL'
     );
     const copy = [...candidates];
     this.rng.shuffle(copy);
-    this.shopItems = [
+
+    const items: RewardOption[] = [
       {
         id: 'shop_heal',
         kind: 'heal',
@@ -3371,7 +3391,7 @@ export class GameEngine {
         description: '立即恢复 45 HP 与 20 护盾。',
         rarity: 'common',
         refId: 'heal',
-        costGold: 20
+        costGold: scaleCost(20)
       },
       {
         id: 'shop_recharge',
@@ -3381,7 +3401,7 @@ export class GameEngine {
         description: '修复全牌组所有有限次卡牌的使用次数，延长构筑续航。',
         rarity: 'rare',
         refId: 'recharge',
-        costGold: 22
+        costGold: scaleCost(24)
       },
       {
         id: 'shop_upgrade',
@@ -3391,7 +3411,7 @@ export class GameEngine {
         description: '永久提升 2 张牌的基础威力 +28% 与使用次数上限 +2。',
         rarity: 'rare',
         refId: 'upgrade',
-        costGold: 30
+        costGold: scaleCost(34)
       },
       ...copy.slice(0, 2).map((c) => ({
         id: `shop_${c.id}`,
@@ -3401,9 +3421,43 @@ export class GameEngine {
         description: c.description,
         rarity: c.rarity,
         refId: c.id,
-        costGold: c.rarity === 'law' ? 48 : c.rarity === 'epic' ? 40 : c.rarity === 'rare' ? 28 : 18
+        costGold: scaleCost(
+          c.rarity === 'law' ? 52 : c.rarity === 'epic' ? 42 : c.rarity === 'rare' ? 30 : 20
+        )
       }))
     ];
+
+    // Late-chapter high-cost gold sinks (Chapters 2-4): Master Forge & Relic Vault
+    if (ch >= 2) {
+      const owned = new Set(this.player.relics.map((r) => r.id));
+      const relicPool = RELICS.filter((r) => !r.overlimit && !owned.has(r.id));
+      const pickRelic =
+        relicPool.length > 0
+          ? relicPool[this.rng.int(0, relicPool.length - 1)]
+          : RELICS[this.rng.int(0, RELICS.length - 1)];
+      items.push({
+        id: `shop_relic_${pickRelic.id}`,
+        kind: 'relic',
+        title: `秘宝柜 · ${pickRelic.name}`,
+        subtitle: `第 ${ch} 章珍稀遗物`,
+        description: pickRelic.description,
+        rarity: pickRelic.overlimit ? 'law' : 'epic',
+        refId: pickRelic.id,
+        costGold: scaleCost(56)
+      });
+      items.push({
+        id: 'shop_master_forge',
+        kind: 'forge_upgrade',
+        title: '高阶法则精炼炉',
+        subtitle: '强化 3 张牌并全队充能 +2',
+        description: '永久强化随机 3 张卡牌（含耐久+2）并恢复全牌库使用次数 +2。',
+        rarity: 'epic',
+        refId: 'master_forge',
+        costGold: scaleCost(62)
+      });
+    }
+
+    this.shopItems = items;
   }
 
   public openShop(): boolean {
@@ -3424,6 +3478,11 @@ export class GameEngine {
       rechargeStandardCardUses(this.deck, 4);
     } else if (item.kind === 'upgrade') {
       upgradeRandomCards(this.deck, 2, this.rng);
+    } else if (item.kind === 'forge_upgrade') {
+      upgradeRandomCards(this.deck, 3, this.rng);
+      rechargeStandardCardUses(this.deck, 2);
+    } else if (item.kind === 'relic') {
+      this.grantRelic(item.refId);
     } else if (item.kind === 'card') {
       addCardToDeck(this.deck, item.refId);
     }
