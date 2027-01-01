@@ -9,6 +9,13 @@ import type {
   PlayerState
 } from './types.ts';
 
+export interface OnHitGenerateStatSpec {
+  cardId: string;
+  chance: number;
+  count: number;
+  cooldownSec: number;
+}
+
 export interface ComputedPlayerStats {
   damageMul: number;
   critChance: number;
@@ -29,6 +36,12 @@ export interface ComputedPlayerStats {
   chainTriggerBonus: number;
   verdictMultBonus: number;
   autoChainNext: boolean;
+  rearCritGuaranteed?: boolean;
+  rearCritMulAdd?: number;
+  nextRearVolleyMul?: number;
+  soulLinkPerEchoMul?: number;
+  onHitGenerateSpecs?: OnHitGenerateStatSpec[];
+  volatileOverdrawDamageMul?: number;
 }
 
 export interface ArenaPoint {
@@ -65,6 +78,13 @@ export function computePlayerStats(
   let chainTriggerBonus = 0;
   let verdictMultBonus = lawVerdictBonus;
   let autoChainNext = false;
+  let rearCritGuaranteed = false;
+  let rearCritMulAdd = 0;
+  let nextRearVolleyMul = 1;
+  let soulLinkPerEchoMul = 0;
+  let volatileOverdrawDamageMul = 0;
+  const onHitGenerateSpecs: OnHitGenerateStatSpec[] = out?.onHitGenerateSpecs ?? [];
+  onHitGenerateSpecs.length = 0;
 
   for (const r of player.relics) {
     const def = RELIC_MAP.get(r.id);
@@ -124,6 +144,28 @@ export function computePlayerStats(
     if (sp.lifesteal) lifesteal += sp.lifesteal;
     if (sp.exhaustToDamage) exhaustToDamage = safeAdd(exhaustToDamage, sp.exhaustToDamage);
     if (sp.autoChainNext) autoChainNext = true;
+    if (sp.rearCritGuaranteed) rearCritGuaranteed = true;
+    if (sp.rearCritMulAdd) rearCritMulAdd = safeAdd(rearCritMulAdd, sp.rearCritMulAdd);
+    if (sp.nextRearVolleyMul && sp.nextRearVolleyMul > 1) {
+      nextRearVolleyMul = safeMul(nextRearVolleyMul, sp.nextRearVolleyMul);
+    }
+    if (sp.soulLinkPerEchoMul) {
+      soulLinkPerEchoMul = safeAdd(soulLinkPerEchoMul, sp.soulLinkPerEchoMul);
+    }
+    if (sp.onHitGenerate) {
+      onHitGenerateSpecs.push({
+        cardId: sp.onHitGenerate.cardId,
+        chance: Math.max(0, Math.min(1, safeNum(sp.onHitGenerate.chance ?? 1, 1))),
+        count: Math.max(1, Math.min(2, Math.floor(safeNum(sp.onHitGenerate.count ?? 1, 1)))),
+        cooldownSec: Math.max(0, safeNum(sp.onHitGenerate.cooldownSec ?? 0, 0))
+      });
+    }
+    if (sp.volatileOverdrawDamageMul) {
+      volatileOverdrawDamageMul = safeAdd(
+        volatileOverdrawDamageMul,
+        safeNum(sp.volatileOverdrawDamageMul, 0)
+      );
+    }
   }
 
   if (critChance > 1) {
@@ -151,7 +193,13 @@ export function computePlayerStats(
     genCardBonus: 0,
     chainTriggerBonus: 0,
     verdictMultBonus: 0,
-    autoChainNext: false
+    autoChainNext: false,
+    rearCritGuaranteed: false,
+    rearCritMulAdd: 0,
+    nextRearVolleyMul: 1,
+    soulLinkPerEchoMul: 0,
+    onHitGenerateSpecs,
+    volatileOverdrawDamageMul: 0
   };
   target.damageMul = safeNum(damageMul, 1);
   target.critChance = Math.max(0, Math.min(1, critChance));
@@ -172,6 +220,12 @@ export function computePlayerStats(
   target.chainTriggerBonus = Math.min(6, chainTriggerBonus);
   target.verdictMultBonus = verdictMultBonus;
   target.autoChainNext = autoChainNext;
+  target.rearCritGuaranteed = rearCritGuaranteed;
+  target.rearCritMulAdd = safeNum(rearCritMulAdd, 0);
+  target.nextRearVolleyMul = Math.max(1, safeNum(nextRearVolleyMul, 1));
+  target.soulLinkPerEchoMul = safeNum(soulLinkPerEchoMul, 0);
+  target.onHitGenerateSpecs = onHitGenerateSpecs;
+  target.volatileOverdrawDamageMul = Math.min(8, Math.max(0, safeNum(volatileOverdrawDamageMul, 0)));
   return target;
 }
 
@@ -237,6 +291,7 @@ export function spawnEnemyEntity(
     phaseTimer: 0,
     telegraphSec: 0,
     telegraphAngle: 0,
+    facingAngle: Math.PI,
     shieldAngle: def.pattern === 'boss_arbiter' ? Math.PI : undefined,
     invulnSec: 0,
     vulnerableSec: 0,

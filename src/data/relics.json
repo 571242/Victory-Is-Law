@@ -7,7 +7,10 @@
     "archetype": "barrage",
     "overlimit": false,
     "description": "所有攻击与弹幕牌永久 +1 弹道、+1 反弹。",
-    "stats": { "bonusProjectiles": 1, "bounceAdd": 1 }
+    "stats": {
+      "bonusProjectiles": 1,
+      "bounceAdd": 1
+    }
   },
   {
     "id": "relic_splitter_core",
@@ -17,7 +20,11 @@
     "archetype": "barrage",
     "overlimit": false,
     "description": "弹幕命中分裂 +1，穿透 +1，伤害 ×1.15。",
-    "stats": { "splitAdd": 1, "pierceAdd": 1, "damageMul": 1.15 }
+    "stats": {
+      "splitAdd": 1,
+      "pierceAdd": 1,
+      "damageMul": 1.15
+    }
   },
   {
     "id": "relic_perpetual_printer",
@@ -27,7 +34,10 @@
     "archetype": "cascade",
     "overlimit": false,
     "description": "每次造牌额外多生成 1 张临时牌，能量恢复 ×1.2。",
-    "stats": { "genCardBonus": 1, "energyRegenMul": 1.2 }
+    "stats": {
+      "genCardBonus": 1,
+      "energyRegenMul": 1.2
+    }
   },
   {
     "id": "relic_chain_reactor",
@@ -37,7 +47,10 @@
     "archetype": "cascade",
     "overlimit": false,
     "description": "连携触发次数 +1，暴击率 +12%。",
-    "stats": { "chainTriggerBonus": 1, "critChanceAdd": 0.12 }
+    "stats": {
+      "chainTriggerBonus": 1,
+      "critChanceAdd": 0.12
+    }
   },
   {
     "id": "relic_hive_crown",
@@ -47,7 +60,10 @@
     "archetype": "swarm",
     "overlimit": false,
     "description": "召唤上限 +4，全召唤物伤害 ×1.25。",
-    "stats": { "summonCapAdd": 4, "damageMul": 1.25 }
+    "stats": {
+      "summonCapAdd": 4,
+      "damageMul": 1.25
+    }
   },
   {
     "id": "relic_sync_link",
@@ -57,7 +73,11 @@
     "archetype": "swarm",
     "overlimit": false,
     "description": "召唤上限 +2，弹道 +1，暴击率 +10%。",
-    "stats": { "summonCapAdd": 2, "bonusProjectiles": 1, "critChanceAdd": 0.1 }
+    "stats": {
+      "summonCapAdd": 2,
+      "bonusProjectiles": 1,
+      "critChanceAdd": 0.1
+    }
   },
   {
     "id": "relic_chrono_heart",
@@ -67,7 +87,11 @@
     "archetype": "verdict",
     "overlimit": false,
     "description": "子弹时间上限 +45，慢放消耗 ×0.75，慢放期暴击率 +30%。",
-    "stats": { "btMaxAdd": 45, "btDrainMul": 0.75, "btCritAdd": 0.3 }
+    "stats": {
+      "btMaxAdd": 45,
+      "btDrainMul": 0.75,
+      "btCritAdd": 0.3
+    }
   },
   {
     "id": "relic_execution_gavel",
@@ -77,7 +101,10 @@
     "archetype": "verdict",
     "overlimit": false,
     "description": "每层裁决蓄力倍率额外 +0.45，暴击倍率 +0.5x。",
-    "stats": { "verdictMultBonus": 0.45, "critMulAdd": 0.5 }
+    "stats": {
+      "verdictMultBonus": 0.45,
+      "critMulAdd": 0.5
+    }
   },
   {
     "id": "relic_aegis_frame",
@@ -87,7 +114,9 @@
     "archetype": "universal",
     "overlimit": false,
     "description": "最大生命 +35，并立刻回复 35 点生命。",
-    "stats": { "maxHpAdd": 35 }
+    "stats": {
+      "maxHpAdd": 35
+    }
   },
   {
     "id": "relic_kinetic_capacitor",
@@ -97,7 +126,10 @@
     "archetype": "universal",
     "overlimit": false,
     "description": "能量恢复 ×1.35，全伤害 ×1.18。",
-    "stats": { "energyRegenMul": 1.35, "damageMul": 1.18 }
+    "stats": {
+      "energyRegenMul": 1.35,
+      "damageMul": 1.18
+    }
   },
   {
     "id": "relic_crit_prism",
@@ -107,7 +139,10 @@
     "archetype": "universal",
     "overlimit": false,
     "description": "暴击率 +18%，暴击倍率 +0.6x。",
-    "stats": { "critChanceAdd": 0.18, "critMulAdd": 0.6 }
+    "stats": {
+      "critChanceAdd": 0.18,
+      "critMulAdd": 0.6
+    }
   },
   {
     "id": "relic_void_battery",
@@ -117,9 +152,12 @@
     "archetype": "universal",
     "overlimit": false,
     "description": "子弹时间上限 +30，全伤害 ×1.15，暴击 +10%。",
-    "stats": { "btMaxAdd": 30, "damageMul": 1.15, "critChanceAdd": 0.1 }
+    "stats": {
+      "btMaxAdd": 30,
+      "damageMul": 1.15,
+      "critChanceAdd": 0.1
+    }
   },
-
   {
     "id": "overlimit_multishot",
     "name": "超限法则·万弹归宗",
@@ -128,7 +166,12 @@
     "archetype": "barrage",
     "overlimit": true,
     "description": "【无限叠加】弹道 +2、反弹 +1、分裂 +1、伤害 ×1.35。",
-    "stats": { "bonusProjectiles": 2, "bounceAdd": 1, "splitAdd": 1, "damageMul": 1.35 }
+    "stats": {
+      "bonusProjectiles": 2,
+      "bounceAdd": 1,
+      "splitAdd": 1,
+      "damageMul": 1.35
+    }
   },
   {
     "id": "overlimit_ephemeral_storm",
@@ -138,7 +181,12 @@
     "archetype": "cascade",
     "overlimit": true,
     "description": "【无限叠加】每次造牌 +1 张、连携 +1 次、能量恢复 ×1.25、伤害 ×1.35。",
-    "stats": { "genCardBonus": 1, "chainTriggerBonus": 1, "energyRegenMul": 1.25, "damageMul": 1.35 }
+    "stats": {
+      "genCardBonus": 1,
+      "chainTriggerBonus": 1,
+      "energyRegenMul": 1.25,
+      "damageMul": 1.35
+    }
   },
   {
     "id": "overlimit_swarm_cap",
@@ -148,7 +196,11 @@
     "archetype": "swarm",
     "overlimit": true,
     "description": "【无限叠加】召唤上限 +5、弹道 +1、伤害 ×1.42。",
-    "stats": { "summonCapAdd": 5, "bonusProjectiles": 1, "damageMul": 1.42 }
+    "stats": {
+      "summonCapAdd": 5,
+      "bonusProjectiles": 1,
+      "damageMul": 1.42
+    }
   },
   {
     "id": "overlimit_verdict_mult",
@@ -158,7 +210,11 @@
     "archetype": "verdict",
     "overlimit": true,
     "description": "【无限叠加】裁决每层倍率 +0.9、暴击倍率 +1.0x、伤害 ×1.45。",
-    "stats": { "verdictMultBonus": 0.9, "critMulAdd": 1.0, "damageMul": 1.45 }
+    "stats": {
+      "verdictMultBonus": 0.9,
+      "critMulAdd": 1,
+      "damageMul": 1.45
+    }
   },
   {
     "id": "overlimit_exponential_law",
@@ -168,7 +224,10 @@
     "archetype": "universal",
     "overlimit": true,
     "description": "【无限叠加】独立乘区全伤害 ×1.65，最大生命 +25。",
-    "stats": { "damageMul": 1.65, "maxHpAdd": 25 }
+    "stats": {
+      "damageMul": 1.65,
+      "maxHpAdd": 25
+    }
   },
   {
     "id": "overlimit_chain_fork",
@@ -178,7 +237,12 @@
     "archetype": "universal",
     "overlimit": true,
     "description": "【无限叠加】穿透 +2、分裂 +1、暴击 +15%、伤害 ×1.38。",
-    "stats": { "pierceAdd": 2, "splitAdd": 1, "critChanceAdd": 0.15, "damageMul": 1.38 }
+    "stats": {
+      "pierceAdd": 2,
+      "splitAdd": 1,
+      "critChanceAdd": 0.15,
+      "damageMul": 1.38
+    }
   },
   {
     "id": "relic_hive_printer",
@@ -186,10 +250,15 @@
     "nameEn": "Hive Printer Core",
     "spriteId": "relic_hive_printer",
     "archetype": "swarm",
-    "hybridArchetypes": ["swarm", "cascade"],
+    "hybridArchetypes": [
+      "swarm",
+      "cascade"
+    ],
     "overlimit": false,
     "description": "【跨流派·蜂群×衍生】召唤上限 +1；召唤物攻击时 35% 概率衍生 1 张 0 费临时裂片弹（冷却 1.2s）。",
-    "stats": { "summonCapAdd": 1 },
+    "stats": {
+      "summonCapAdd": 1
+    },
     "triggers": [
       {
         "id": "summon_gen_shard",
@@ -197,9 +266,14 @@
         "cooldownSec": 1.2,
         "maxPerRoom": 18,
         "chance": 0.35,
-        "filter": { "source": "summon" },
+        "filter": {
+          "source": "summon"
+        },
         "effect": {
-          "generateCard": { "cardId": "temp_shard_bolt", "count": 1 }
+          "generateCard": {
+            "cardId": "temp_shard_bolt",
+            "count": 1
+          }
         }
       }
     ]
@@ -210,10 +284,15 @@
     "nameEn": "Ashen Verdict Seal",
     "spriteId": "relic_ash_verdict",
     "archetype": "verdict",
-    "hybridArchetypes": ["verdict", "cascade"],
+    "hybridArchetypes": [
+      "verdict",
+      "cascade"
+    ],
     "overlimit": false,
     "description": "【跨流派·衍生×裁决】裁决每层倍率 +0.15；每消耗/消散 1 张牌叠加 +1 层裁决印并回复 +6 子弹时间（冷却 0.4s）。",
-    "stats": { "verdictMultBonus": 0.15 },
+    "stats": {
+      "verdictMultBonus": 0.15
+    },
     "triggers": [
       {
         "id": "exhaust_to_verdict",
@@ -235,7 +314,9 @@
     "archetype": "universal",
     "overlimit": false,
     "description": "【跨流派·碎裂成长】全伤害 ×1.08；每当普通牌耗尽碎裂时，永久基础攻击 +2.5 并获得 12 护盾（冷却 0.2s）。",
-    "stats": { "damageMul": 1.08 },
+    "stats": {
+      "damageMul": 1.08
+    },
     "triggers": [
       {
         "id": "deplete_scale_atk",
@@ -254,10 +335,15 @@
     "nameEn": "Prism Catalyst",
     "spriteId": "relic_prism_catalyst",
     "archetype": "barrage",
-    "hybridArchetypes": ["barrage", "cascade"],
+    "hybridArchetypes": [
+      "barrage",
+      "cascade"
+    ],
     "overlimit": false,
     "description": "【跨流派·弹幕×衍生】暴击率 +8%；弹幕暴击命中时 25% 概率衍生 1 张临时折射电花（冷却 1.4s）。",
-    "stats": { "critChanceAdd": 0.08 },
+    "stats": {
+      "critChanceAdd": 0.08
+    },
     "triggers": [
       {
         "id": "crit_gen_ricochet",
@@ -265,9 +351,14 @@
         "cooldownSec": 1.4,
         "maxPerRoom": 16,
         "chance": 0.25,
-        "filter": { "isCrit": true },
+        "filter": {
+          "isCrit": true
+        },
         "effect": {
-          "generateCard": { "cardId": "temp_ricochet_spark", "count": 1 }
+          "generateCard": {
+            "cardId": "temp_ricochet_spark",
+            "count": 1
+          }
         }
       }
     ]
@@ -278,15 +369,21 @@
     "nameEn": "Chrono Swarm Relay",
     "spriteId": "relic_chrono_swarm",
     "archetype": "swarm",
-    "hybridArchetypes": ["swarm", "verdict"],
+    "hybridArchetypes": [
+      "swarm",
+      "verdict"
+    ],
     "overlimit": false,
     "description": "【跨流派·裁决×蜂群】子弹时间上限 +15、全伤害 ×1.08；进入子弹时间时自动部署 1 架时滞浮游无人机并回复 +0.8 能量（冷却 3.0s）。",
-    "stats": { "btMaxAdd": 15, "damageMul": 1.08 },
+    "stats": {
+      "btMaxAdd": 15,
+      "damageMul": 1.08
+    },
     "triggers": [
       {
         "id": "bt_spawn_chrono_drone",
         "event": "onBulletTimeEnter",
-        "cooldownSec": 3.0,
+        "cooldownSec": 3,
         "maxPerRoom": 8,
         "effect": {
           "gainEnergy": 0.8,
@@ -310,19 +407,29 @@
     "nameEn": "Afterimage Prism",
     "spriteId": "relic_dodge_prism",
     "archetype": "barrage",
-    "hybridArchetypes": ["barrage", "verdict"],
+    "hybridArchetypes": [
+      "barrage",
+      "verdict"
+    ],
     "overlimit": false,
     "description": "【跨流派·弹幕×裁决】弹道反弹 +1、暴击率 +8%；闪避冲刺时发射 3 枚追踪棱镜弹并叠加 +1 层裁决印（冷却 1.0s）。",
-    "stats": { "bounceAdd": 1, "critChanceAdd": 0.08 },
+    "stats": {
+      "bounceAdd": 1,
+      "critChanceAdd": 0.08
+    },
     "triggers": [
       {
         "id": "dodge_homing_prism",
         "event": "onDodge",
-        "cooldownSec": 1.0,
+        "cooldownSec": 1,
         "maxPerRoom": 16,
         "effect": {
           "gainVerdictStacks": 1,
-          "fireHomingBolt": { "count": 3, "damageMul": 1.05, "spriteId": "proj_prism" }
+          "fireHomingBolt": {
+            "count": 3,
+            "damageMul": 1.05,
+            "spriteId": "proj_prism"
+          }
         }
       }
     ]
@@ -335,7 +442,9 @@
     "archetype": "cascade",
     "overlimit": false,
     "description": "【跨流派·衍生×直伤】能量恢复 ×1.1；每当临时牌倒计时消散时，释放 3 目标连锁雷击并回复 +0.6 能量（冷却 0.5s）。",
-    "stats": { "energyRegenMul": 1.1 },
+    "stats": {
+      "energyRegenMul": 1.1
+    },
     "triggers": [
       {
         "id": "expired_chain_lightning",
@@ -360,10 +469,16 @@
     "nameEn": "Swarm Verdict Beacon",
     "spriteId": "relic_swarm_verdict",
     "archetype": "verdict",
-    "hybridArchetypes": ["verdict", "swarm"],
+    "hybridArchetypes": [
+      "verdict",
+      "swarm"
+    ],
     "overlimit": false,
     "description": "【跨流派·蜂群×裁决】召唤上限 +1、慢放暴击 +12%；每部署 1 个召唤物叠加 +1 层裁决印并回复 +8 子弹时间（冷却 0.8s）。",
-    "stats": { "summonCapAdd": 1, "btCritAdd": 0.12 },
+    "stats": {
+      "summonCapAdd": 1,
+      "btCritAdd": 0.12
+    },
     "triggers": [
       {
         "id": "summon_verdict_charge",
@@ -385,7 +500,9 @@
     "archetype": "universal",
     "overlimit": false,
     "description": "【跨流派·续航回路】最大生命 +15；击杀敌人时 22% 概率为全牌库普通牌恢复 +1 次耐久并获得 4 护盾（冷却 1.5s）。",
-    "stats": { "maxHpAdd": 15 },
+    "stats": {
+      "maxHpAdd": 15
+    },
     "triggers": [
       {
         "id": "kill_recharge_std",
@@ -407,12 +524,14 @@
     "archetype": "universal",
     "overlimit": false,
     "description": "【跨流派·成长续航】全伤害 ×1.06；每次清空房间回复 8 HP、全普通牌耐久 +1、永久基础攻击 +0.8（冷却 1.0s）。",
-    "stats": { "damageMul": 1.06 },
+    "stats": {
+      "damageMul": 1.06
+    },
     "triggers": [
       {
         "id": "room_clear_grow",
         "event": "onRoomClear",
-        "cooldownSec": 1.0,
+        "cooldownSec": 1,
         "effect": {
           "heal": 8,
           "rechargeStandardUses": 1,
@@ -427,23 +546,35 @@
     "nameEn": "Overlimit Hybrid: Cascade Barrage",
     "spriteId": "relic_ol_hybrid_bc",
     "archetype": "barrage",
-    "hybridArchetypes": ["barrage", "cascade"],
+    "hybridArchetypes": [
+      "barrage",
+      "cascade"
+    ],
     "overlimit": true,
     "description": "【无限叠加·弹幕×衍生】分裂 +1、伤害 ×1.28；每次打出临时牌获得 3s +2 弹道/+1 分裂并齐射 2 枚追踪弹（冷却 0.6s）。",
-    "stats": { "damageMul": 1.28, "splitAdd": 1 },
+    "stats": {
+      "damageMul": 1.28,
+      "splitAdd": 1
+    },
     "triggers": [
       {
         "id": "ephemeral_barrage_mod",
         "event": "onCardPlay",
         "cooldownSec": 0.6,
-        "filter": { "lifecycle": "EPHEMERAL" },
+        "filter": {
+          "lifecycle": "EPHEMERAL"
+        },
         "effect": {
           "addAttackMod": {
-            "durationSec": 3.0,
+            "durationSec": 3,
             "bonusProjectiles": 2,
             "splitAdd": 1
           },
-          "fireHomingBolt": { "count": 2, "damageMul": 1.1, "spriteId": "proj_prism" }
+          "fireHomingBolt": {
+            "count": 2,
+            "damageMul": 1.1,
+            "spriteId": "proj_prism"
+          }
         }
       }
     ]
@@ -454,10 +585,16 @@
     "nameEn": "Overlimit Hybrid: Self-Replicating Swarm",
     "spriteId": "relic_ol_hybrid_sc",
     "archetype": "swarm",
-    "hybridArchetypes": ["swarm", "cascade"],
+    "hybridArchetypes": [
+      "swarm",
+      "cascade"
+    ],
     "overlimit": true,
     "description": "【无限叠加·蜂群×衍生】召唤上限 +3、伤害 ×1.30；击杀时 45% 概率衍生 1 张临时微型无人机并回能 +0.8（冷却 0.8s）。",
-    "stats": { "summonCapAdd": 3, "damageMul": 1.3 },
+    "stats": {
+      "summonCapAdd": 3,
+      "damageMul": 1.3
+    },
     "triggers": [
       {
         "id": "kill_gen_micro_drone",
@@ -465,7 +602,10 @@
         "cooldownSec": 0.8,
         "chance": 0.45,
         "effect": {
-          "generateCard": { "cardId": "temp_micro_drone", "count": 1 },
+          "generateCard": {
+            "cardId": "temp_micro_drone",
+            "count": 1
+          },
           "gainEnergy": 0.8
         }
       }
@@ -477,18 +617,28 @@
     "nameEn": "Overlimit Hybrid: Chrono Volley",
     "spriteId": "relic_ol_hybrid_vb",
     "archetype": "verdict",
-    "hybridArchetypes": ["verdict", "barrage"],
+    "hybridArchetypes": [
+      "verdict",
+      "barrage"
+    ],
     "overlimit": true,
     "description": "【无限叠加·裁决×弹幕】裁决倍率 +0.55、伤害 ×1.32；进入子弹时间立刻叠加 +2 层裁决印并齐射 4 枚追踪裁决弹（冷却 2.0s）。",
-    "stats": { "verdictMultBonus": 0.55, "damageMul": 1.32 },
+    "stats": {
+      "verdictMultBonus": 0.55,
+      "damageMul": 1.32
+    },
     "triggers": [
       {
         "id": "bt_verdict_volley",
         "event": "onBulletTimeEnter",
-        "cooldownSec": 2.0,
+        "cooldownSec": 2,
         "effect": {
           "gainVerdictStacks": 2,
-          "fireHomingBolt": { "count": 4, "damageMul": 1.25, "spriteId": "proj_verdict" }
+          "fireHomingBolt": {
+            "count": 4,
+            "damageMul": 1.25,
+            "spriteId": "proj_verdict"
+          }
         }
       }
     ]
@@ -501,7 +651,10 @@
     "archetype": "universal",
     "overlimit": true,
     "description": "【无限叠加·全流派共振】伤害 ×1.35、暴击 +10%；每次造牌触发 +1 裁决印、+6 护盾、永久基础攻击 +0.5（冷却 0.9s）。",
-    "stats": { "damageMul": 1.35, "critChanceAdd": 0.1 },
+    "stats": {
+      "damageMul": 1.35,
+      "critChanceAdd": 0.1
+    },
     "triggers": [
       {
         "id": "gen_omni_resonance",
@@ -521,10 +674,16 @@
     "nameEn": "Turret Prism Matrix",
     "spriteId": "relic_turret_prism_matrix",
     "archetype": "barrage",
-    "hybridArchetypes": ["barrage", "swarm"],
+    "hybridArchetypes": [
+      "barrage",
+      "swarm"
+    ],
     "overlimit": false,
     "description": "【跨流派·弹幕×蜂群】召唤上限 +1、弹道反弹 +1；每部署 1 个召唤物，赋予 3.5 秒全召唤物继承的 +1 分裂/+1 反弹共振（冷却 1.2s，单房上限 12 次）。",
-    "stats": { "summonCapAdd": 1, "bounceAdd": 1 },
+    "stats": {
+      "summonCapAdd": 1,
+      "bounceAdd": 1
+    },
     "triggers": [
       {
         "id": "summon_grant_prism_mod",
@@ -548,10 +707,16 @@
     "nameEn": "Swarm Ricochet Relay",
     "spriteId": "relic_swarm_ricochet_relay",
     "archetype": "swarm",
-    "hybridArchetypes": ["swarm", "barrage"],
+    "hybridArchetypes": [
+      "swarm",
+      "barrage"
+    ],
     "overlimit": false,
     "description": "【跨流派·蜂群×弹幕】暴击率 +6%、分裂 +1；弹幕暴击命中时 25% 概率齐射 2 枚追踪新星弹并回复 +0.4 能量（冷却 1.4s，单房上限 10 次）。",
-    "stats": { "critChanceAdd": 0.06, "splitAdd": 1 },
+    "stats": {
+      "critChanceAdd": 0.06,
+      "splitAdd": 1
+    },
     "triggers": [
       {
         "id": "crit_fire_shatter_volley",
@@ -559,7 +724,9 @@
         "cooldownSec": 1.4,
         "maxPerRoom": 10,
         "chance": 0.25,
-        "filter": { "isCrit": true },
+        "filter": {
+          "isCrit": true
+        },
         "effect": {
           "gainEnergy": 0.4,
           "fireHomingBolt": {
@@ -579,7 +746,10 @@
     "archetype": "universal",
     "overlimit": false,
     "description": "【末发连携·通用】暴击率 +6%、伤害 ×1.08；每次手牌打空时自动装填 1 张 0 费【终末孤弹】并回复子弹时间（单房上限 10 次）。",
-    "stats": { "critChanceAdd": 0.06, "damageMul": 1.08 },
+    "stats": {
+      "critChanceAdd": 0.06,
+      "damageMul": 1.08
+    },
     "triggers": [
       {
         "id": "empty_hand_gen_last_bullet",
@@ -587,7 +757,10 @@
         "cooldownSec": 0.45,
         "maxPerRoom": 10,
         "effect": {
-          "generateCard": { "cardId": "temp_last_bullet", "count": 1 },
+          "generateCard": {
+            "cardId": "temp_last_bullet",
+            "count": 1
+          },
           "gainBulletTime": 6
         }
       }
@@ -599,10 +772,16 @@
     "nameEn": "Empty Mag Capacitor",
     "spriteId": "relic_empty_mag_capacitor",
     "archetype": "cascade",
-    "hybridArchetypes": ["cascade", "barrage"],
+    "hybridArchetypes": [
+      "cascade",
+      "barrage"
+    ],
     "overlimit": false,
     "description": "【跨流派·末发连携】回能速度提升、暴伤 +15%；每次打出最后一张手牌时回复能量并齐射 2 发追踪末发弹（单房上限 12 次）。",
-    "stats": { "energyRegenMul": 1.12, "critMulAdd": 0.15 },
+    "stats": {
+      "energyRegenMul": 1.12,
+      "critMulAdd": 0.15
+    },
     "triggers": [
       {
         "id": "last_card_surge",
@@ -626,10 +805,16 @@
     "nameEn": "Final Round Seal",
     "spriteId": "relic_final_round_seal",
     "archetype": "verdict",
-    "hybridArchetypes": ["verdict", "swarm"],
+    "hybridArchetypes": [
+      "verdict",
+      "swarm"
+    ],
     "overlimit": false,
     "description": "【跨流派·末发连携】裁决倍率提升、伤害 ×1.10；每次打出最后一张手牌时叠 1 层裁决印、获护盾并短时增伤（单房上限 10 次）。",
-    "stats": { "verdictMultBonus": 0.2, "damageMul": 1.1 },
+    "stats": {
+      "verdictMultBonus": 0.2,
+      "damageMul": 1.1
+    },
     "triggers": [
       {
         "id": "last_card_verdict_shield",
@@ -639,7 +824,10 @@
         "effect": {
           "gainVerdictStacks": 1,
           "gainShield": 8,
-          "addBuffLaw": { "durationSec": 3.0, "damageMul": 1.18 }
+          "addBuffLaw": {
+            "durationSec": 3,
+            "damageMul": 1.18
+          }
         }
       }
     ]

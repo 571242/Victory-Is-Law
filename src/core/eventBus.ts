@@ -9,6 +9,7 @@ export interface GameEventPayloads {
     friendly: boolean;
     x: number;
     y: number;
+    fromOverdraw?: boolean;
   };
   onProjectileBounce: {
     projectileId: number;
@@ -36,6 +37,21 @@ export interface GameEventPayloads {
   onCardExhausted: { cardId: string; count: number };
   onCardExpired: { cardId: string; count: number };
   onCardDepleted: { cardId: string; count: number };
+  onCardOverdraw: {
+    cardId: string;
+    source: string;
+    count: number;
+    replacedCardId?: string;
+  };
+  onCardSynthesized: {
+    trigger: 'manual' | 'sequence';
+    mode: 'recipe' | 'tag_pair';
+    recipeId: string;
+    inputCardIds: [string, string];
+    resultCardId: string;
+    fusionTier: number;
+    durationScale: number;
+  };
   onCascadeTier: {
     tier: 1 | 2 | 3;
     streak: number;
@@ -58,19 +74,6 @@ export interface GameEventPayloads {
     closestThreatDist: number;
   };
   onRoomClear: { roomId: string; roomType: string; chapterIndex: number; endlessFloor: number };
-  onLastCardPlayed: {
-    cardId: string;
-    lifecycle: string;
-    category: string;
-    streak: number;
-    multiplier: number;
-  };
-  onHandEmpty: {
-    lastCardId: string;
-    streak: number;
-    roomLoopCount: number;
-    maxLoopsPerRoom: number;
-  };
   onCardDiscarded: {
     cardId: string;
     slotIndex: number;
@@ -98,6 +101,19 @@ export interface GameEventPayloads {
     tripletKind: 'matching' | 'distinct' | null;
     empowered: boolean;
     damageMul: number;
+  };
+  onLastCardPlayed: {
+    cardId: string;
+    lifecycle: string;
+    category: string;
+    streak: number;
+    multiplier: number;
+  };
+  onHandEmpty: {
+    lastCardId: string;
+    streak: number;
+    roomLoopCount: number;
+    maxLoopsPerRoom: number;
   };
 }
 

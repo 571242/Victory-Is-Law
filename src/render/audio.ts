@@ -95,6 +95,9 @@ export class ProceduralAudio {
 
     switch (ev.type) {
       case 'shoot': {
+        const weight = Math.max(0.5, Math.min(2.2, ev.caliberWeight ?? 0.9));
+        const heat = Math.max(0, Math.min(1, ev.heatRatio ?? 0));
+        const tier = Math.max(0, Math.min(3, ev.comboTier ?? 0));
         switch (ev.archetype) {
           case 'cascade':
             tone('sine', 760, 420, 0.055, 0.12);
@@ -109,10 +112,23 @@ export class ProceduralAudio {
             tone('sine', 720, 540, 0.07, 0.08);
             break;
           case 'barrage':
-          default:
-            tone('triangle', 600, 230, 0.055, 0.13);
-            tone('sine', 900, 440, 0.035, 0.06);
+          default: {
+            const pitchScale = (1 / Math.pow(weight, 0.55)) * (1 + heat * 0.12 + tier * 0.07);
+            const dur = 0.045 + weight * 0.026;
+            const vol = Math.min(0.24, 0.1 + weight * 0.045);
+            tone('triangle', 620 * pitchScale, 220 * pitchScale, dur, vol);
+            tone('sine', 920 * pitchScale, 420 * pitchScale, dur * 0.72, vol * 0.55);
+            if (weight >= 1.25) {
+              tone('sine', 135 / Math.sqrt(weight), 42, 0.11, Math.min(0.22, 0.11 * weight));
+            }
+            if (tier >= 2) {
+              tone('triangle', 880 + tier * 170, 1260 + tier * 190, 0.055, 0.085, 0.012);
+            }
+            if (heat >= 0.55) {
+              tone('sawtooth', 1450 + heat * 420, 900, 0.035, 0.045);
+            }
             break;
+          }
         }
         break;
       }
@@ -137,6 +153,11 @@ export class ProceduralAudio {
       }
       case 'card_gen':
         tone('triangle', 520 + comboStep * 42, 980 + comboStep * 46, 0.11, 0.17);
+        break;
+      case 'card_synth':
+        tone('triangle', 440, 880, 0.15, 0.22);
+        tone('sine', 660, 1320, 0.18, 0.16, 0.04);
+        tone('triangle', 990, 1480, 0.14, 0.12, 0.08);
         break;
       case 'bt_enter':
         tone('sine', 340, 88, 0.26, 0.26);
@@ -180,6 +201,58 @@ export class ProceduralAudio {
       case 'hurt':
         tone('sawtooth', 145, 58, 0.18, 0.28);
         break;
+      case 'chamber_click': {
+        // Crisp mechanical chamber bolt click
+        const clickPitch = 1480 + (ev.intensity ?? 0.5) * 260;
+        tone('square', clickPitch, 520, 0.022, 0.09);
+        tone('triangle', 2200, 1180, 0.018, 0.06, 0.012);
+        break;
+      }
+      case 'recoil_heavy': {
+        // Low-end punchy heavy ballistic thump + metallic slide
+        const weight = Math.min(1.6, Math.max(0.8, ev.intensity ?? 1));
+        tone('sine', 135 * weight, 38, 0.19, 0.28);
+        tone('sawtooth', 210, 62, 0.12, 0.18);
+        tone('triangle', 680, 220, 0.06, 0.09, 0.015);
+        break;
+      }
+      case 'last_bullet_ping': {
+        // Iconic high-clarity metallic ping on final magazine round
+        tone('sine', 2349, 2280, 0.28, 0.2);
+        tone('triangle', 3520, 3440, 0.22, 0.13, 0.008);
+        tone('sine', 1175, 1140, 0.18, 0.09, 0.015);
+        break;
+      }
+      case 'reload_snap': {
+        // Two-stage magazine lock-in + slide rack snap
+        tone('square', 420, 190, 0.04, 0.13, 0);
+        tone('triangle', 980, 1560, 0.055, 0.15, 0.055);
+        tone('sine', 1860, 1320, 0.06, 0.1, 0.07);
+        break;
+      }
+      case 'combo_arpeggio': {
+        // Ascending pentatonic sequence combo arpeggio
+        const base = 440 * pitchMul;
+        tone('triangle', base, base * 1.02, 0.08, 0.14, 0);
+        tone('triangle', base * 1.25, base * 1.28, 0.08, 0.14, 0.045);
+        tone('sine', base * 1.5, base * 1.56, 0.11, 0.16, 0.09);
+        break;
+      }
+      case 'overflow_boom': {
+        // Sub-bass shockwave blast + crystalline overtone sweep
+        const power = Math.min(1.8, Math.max(0.9, ev.intensity ?? 1));
+        tone('sine', 110 * power, 28, 0.42, 0.32, 0);
+        tone('sawtooth', 195, 48, 0.3, 0.22, 0.01);
+        tone('triangle', 840, 320, 0.24, 0.16, 0.025);
+        break;
+      }
+      case 'synth_fuse': {
+        // Shimmering harmonic synthesis fusion chime
+        tone('sine', 523.25, 659.25, 0.16, 0.16, 0);
+        tone('triangle', 783.99, 1046.5, 0.2, 0.15, 0.04);
+        tone('sine', 1318.5, 1567.98, 0.24, 0.13, 0.085);
+        break;
+      }
     }
   }
 }

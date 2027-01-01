@@ -30,9 +30,14 @@ export const LAST_SHOT_RELIC_TRIGGER_EVENTS: readonly GameEventName[] = [
   'onHandEmpty'
 ];
 
+export const EXTENDED_RELIC_TRIGGER_EVENTS: readonly GameEventName[] = [
+  'onCardOverdraw',
+  ...LAST_SHOT_RELIC_TRIGGER_EVENTS
+];
+
 export const ALL_RELIC_TRIGGER_EVENTS: readonly GameEventName[] = [
   ...CORE_RELIC_TRIGGER_EVENTS,
-  ...LAST_SHOT_RELIC_TRIGGER_EVENTS
+  ...EXTENDED_RELIC_TRIGGER_EVENTS
 ];
 
 export const DEFAULT_MAX_TRIGGERS_PER_ROOM = 24;
