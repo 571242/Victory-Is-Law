@@ -69,6 +69,11 @@ import {
   buildLawSwitchOptions
 } from './roomEvents.ts';
 import { RelicTriggerDispatcher } from './triggers.ts';
+import {
+  TactileFeedbackController,
+  isHeavyCard,
+  isSequenceComboPair
+} from './tactileFeedback.ts';
 import type {
   ArchetypeId,
   AudioEvent,
@@ -117,6 +122,8 @@ export class GameEngine {
   public dangerZones: DangerZonePool;
   public bursts: ActiveVisualBurst[] = [];
   public audioQueue: AudioEvent[] = [];
+  public readonly tactile = new TactileFeedbackController();
+  private lastOverflowMergeMilestone = 0;
 
   public phase: GamePhase = 'menu';
   public mode: GameMode = 'campaign';
@@ -236,6 +243,8 @@ export class GameEngine {
     this.dangerZones.reset();
     this.bursts = [];
     this.audioQueue = [];
+    this.tactile.reset();
+    this.lastOverflowMergeMilestone = 0;
     this.enemies = [];
     this.summons = [];
     this.swarmLinks = [];
@@ -856,7 +865,12 @@ export class GameEngine {
   }
 
   private drawAndTriggerAutoCards(count: number): void {
+    const willReshuffle =
+      this.deck.drawPile.length < count && this.deck.discardPile.length > 0;
     const drawn = drawCards(this.deck, count, this.rng);
+    if (willReshuffle && drawn.length > 0 && !this.tactile.reloadActive) {
+      this.tactile.startReload(0.42);
+    }
     for (const c of drawn) {
       const def = getCardDef(c.defId);
       if (def.lifecycle === 'SPECIAL' && def.specialRule === 'AUTO_ON_DRAW') {
@@ -907,6 +921,12 @@ export class GameEngine {
       this.applyCardEffectBundle(card, copiedDef, copiedDef.effects, st, levelScale, true);
     }
 
+    const prevDef = this.lastPlayedCardDefId ? getCardDef(this.lastPlayedCardDefId) : null;
+    const isLastBullet = !fromAnchored && this.deck.hand.length === 1;
+    const heavy = isHeavyCard(def);
+    const aimAngle = Math.atan2(this.player.aimY - this.player.y, this.player.aimX - this.player.x);
+    const accentColor = ARCHETYPES[this.player.archetype].accentColor;
+
     if (def.specialRule !== 'COPY_LAST_PLAYED') {
       this.lastPlayedCardDefId = card.defId;
     }
@@ -914,6 +934,33 @@ export class GameEngine {
     resolveCardPostPlay(this.deck, card, fromAnchored, this.bus);
     this.stats.cardsPlayed += 1;
     this.pushAudio({ type: 'card_play', combo: this.player.comboCount });
+
+    const chamberClicked = this.tactile.recordShot(
+      this.player.x,
+      this.player.y,
+      aimAngle,
+      heavy,
+      accentColor
+    );
+    if (heavy) {
+      this.pushAudio({ type: 'recoil_heavy', intensity: def.cost >= 3 ? 1.35 : 1.0 });
+    } else if (chamberClicked) {
+      this.pushAudio({ type: 'chamber_click', intensity: 0.7 });
+    }
+    if (isLastBullet) {
+      this.tactile.recordLastBullet(this.player.x, this.player.y, aimAngle);
+      this.pushAudio({ type: 'last_bullet_ping' });
+    }
+    if (prevDef && isSequenceComboPair(prevDef, def)) {
+      this.tactile.recordSequenceCombo(`${prevDef.name}→${def.name}`);
+      this.pushAudio({ type: 'combo_arpeggio', combo: this.player.comboCount });
+    }
+    if (
+      (def.lifecycle === 'SPECIAL' && def.specialRule === 'COPY_LAST_PLAYED') ||
+      card.overlimitStacks > 0
+    ) {
+      this.notifySynthesisFuse();
+    }
 
     // Cascade archetype: INSTANT_CHAIN auto-dumps 0-cost ephemeral cards when chain buff active
     if (
@@ -1389,6 +1436,7 @@ export class GameEngine {
       this.addShake(12);
     }
     this.pushAudio({ type: 'verdict_boom', intensity: Math.min(2, stacks * 0.25) });
+    this.notifyOverflowBurst(this.player.x, this.player.y, radius);
   }
 
   private firePlayerVolley(
@@ -1441,9 +1489,23 @@ export class GameEngine {
       this.projectiles.activeCount
     );
     this.stats.condensedMerges = this.projectiles.condensedMerges;
+    if (this.projectiles.condensedMerges >= this.lastOverflowMergeMilestone + 40) {
+      this.lastOverflowMergeMilestone = this.projectiles.condensedMerges;
+      this.notifyOverflowBurst(ox, oy, 165);
+    }
 
     if (source === 'player') {
       this.pushAudio({ type: 'shoot', archetype: this.player.archetype });
+      const clicked = this.tactile.recordShot(
+        ox,
+        oy,
+        baseAngle,
+        count >= 5 || spec.damageMul >= 1.9,
+        ARCHETYPES[this.player.archetype].accentColor
+      );
+      if (clicked) {
+        this.pushAudio({ type: 'chamber_click', intensity: 0.45 });
+      }
     }
     this.bus.emit('onAttack', {
       damage: safeMul(this.player.baseDamage * spec.damageMul, st.damageMul),
@@ -1610,7 +1672,13 @@ export class GameEngine {
 
     // Auto refill hand if empty
     if (this.deck.hand.length === 0) {
+      this.tactile.startReload(0.4);
       this.drawAndTriggerAutoCards(3);
+    }
+
+    const tactileStep = this.tactile.step(dt);
+    if (tactileStep.reloadCompleted) {
+      this.pushAudio({ type: 'reload_snap' });
     }
 
     this.updatePlayerMovement(playerDt, st.moveSpeedMul);
@@ -3488,6 +3556,21 @@ export class GameEngine {
     const copy = this.audioQueue;
     this.audioQueue = [];
     return copy;
+  }
+
+  public notifySynthesisFuse(x = this.player.x, y = this.player.y): void {
+    this.tactile.recordSynthFuse(x, y);
+    this.pushAudio({ type: 'synth_fuse' });
+  }
+
+  public notifyOverflowBurst(x = this.player.x, y = this.player.y, radius = 175): void {
+    const accent = ARCHETYPES[this.player.archetype].accentColor;
+    this.tactile.triggerOverflowShockwave(x, y, radius, accent, '#fde047');
+    this.pushAudio({ type: 'overflow_boom', intensity: Math.min(1.6, radius / 140) });
+  }
+
+  public notifyMagazineReload(durationSec = 0.42): void {
+    this.tactile.startReload(durationSec);
   }
 
   public getSnapshot(): EngineSnapshot {
