@@ -57,7 +57,37 @@ export type GameEventName =
   | 'onPerfectBulletTime'
   | 'onRoomClear'
   | 'onLastCardPlayed'
-  | 'onHandEmpty';
+  | 'onHandEmpty'
+  | 'onCardDiscarded'
+  | 'onChamberSwapped'
+  | 'onChamberRotated'
+  | 'onSequenceCombo';
+
+export type SequenceHookId =
+  | 'eject_shrapnel_casing'
+  | 'discard_vent_capacitor'
+  | 'shell_recycler_loader'
+  | 'scrap_salvo_primer'
+  | 'hot_brass_overload'
+  | 'ejection_magnet_coil'
+  | 'jettison_rail_slug'
+  | 'law_of_spent_brass'
+  | 'tactical_slide_swap'
+  | 'chamber_index_pulse'
+  | 'parity_flip_barrel'
+  | 'kinetic_rack_shift'
+  | 'twin_chamber_sync'
+  | 'revolver_spin_gambit'
+  | 'breach_order_breaker'
+  | 'law_of_chamber_order'
+  | 'seq_spark_relay'
+  | 'cadence_link_bolt'
+  | 'triad_resonance_arc'
+  | 'odd_chamber_amplifier'
+  | 'even_chamber_stabilizer'
+  | 'domino_tracer_round'
+  | 'crescendo_rail_finale'
+  | 'law_of_unbroken_cadence';
 
 export interface Vec2 {
   x: number;
@@ -237,6 +267,12 @@ export interface CardDef {
   onDepleteEffects?: CardEffectBundle;
   /** Optional fallback effect bundle fired when TRIGGER_ON_EXPIRE card expires via play countdown. */
   onExpireEffects?: CardEffectBundle;
+  /** Optional reactive effect bundle fired when card is manually discarded from magazine. */
+  onDiscardEffects?: CardEffectBundle;
+  /** Optional soft recoil / fire-rate recovery weight in seconds (light ~0.10-0.15s, medium ~0.24-0.32s, heavy ~0.45-0.52s). */
+  recoilWeight?: number;
+  /** Optional declarative sequence/chamber synergy hook identifier. */
+  sequenceHook?: SequenceHookId;
   overlimitScalable?: boolean;
 }
 
@@ -701,6 +737,8 @@ export interface DeckState {
   depletedCount: number;
   generatedCount: number;
   playedCount: number;
+  discardCount: number;
+  roomDiscardCount: number;
   maxHandSize: number;
 }
 

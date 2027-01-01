@@ -71,6 +71,34 @@ export interface GameEventPayloads {
     roomLoopCount: number;
     maxLoopsPerRoom: number;
   };
+  onCardDiscarded: {
+    cardId: string;
+    slotIndex: number;
+    lifecycle: string;
+    count: number;
+    roomCount: number;
+  };
+  onChamberSwapped: {
+    indexA: number;
+    indexB: number;
+    cardAId: string;
+    cardBId: string;
+  };
+  onChamberRotated: {
+    direction: 'left' | 'right';
+    newSlot0CardId: string;
+    handSize: number;
+  };
+  onSequenceCombo: {
+    cardId: string;
+    slotIndex: number;
+    comboLength: number;
+    pairTriggered: boolean;
+    tripletTriggered: boolean;
+    tripletKind: 'matching' | 'distinct' | null;
+    empowered: boolean;
+    damageMul: number;
+  };
 }
 
 export type EventHandler<K extends GameEventName> = (
