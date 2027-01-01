@@ -7,6 +7,19 @@ import {
   getCardDef,
   getRelicDef
 } from '../data/index.ts';
+import {
+  ARCHETYPE_MECHANICS_CONFIG,
+  advanceCascadeStreak,
+  applyBarrageResonance,
+  computeDronePosition,
+  computeSplitChildResonance,
+  computeTurretDroneLinks,
+  detectNearMissThreat,
+  estimateVerdictSlashDamage,
+  findChainKamikazeTargets,
+  pointToSegmentDistance,
+  selectSwarmTarget
+} from './archetypeMechanics.ts';
 import { formatBigNumber, getDamageTier, safeMul, safeNum } from './bignum.ts';
 import {
   addCardToDeck,
@@ -47,7 +60,8 @@ import type {
   RewardOption,
   RoomNode,
   RunStats,
-  SummonEntity
+  SummonEntity,
+  SwarmLaserLink
 } from './types.ts';
 
 export interface ActiveVisualBurst {
@@ -80,6 +94,7 @@ export class GameEngine {
   public currentRoom!: RoomNode;
   public enemies: EnemyEntity[] = [];
   public summons: SummonEntity[] = [];
+  public swarmLinks: SwarmLaserLink[] = [];
   public player!: PlayerState;
   public deck!: DeckState;
   public rewards: RewardOption[] = [];
@@ -105,6 +120,8 @@ export class GameEngine {
   public verdictSlashCooldown = 0;
   private summonUidSeq = 1;
   private autoWeaveTimer = 0;
+  private swarmLinkTickTimer = 0;
+  private lastKnownExpiredCount = 0;
   private currentHpScale = 1;
   private currentDamageScale = 1;
   private currentSpeedScale = 1;
@@ -153,6 +170,9 @@ export class GameEngine {
     this.audioQueue = [];
     this.enemies = [];
     this.summons = [];
+    this.swarmLinks = [];
+    this.swarmLinkTickTimer = 0;
+    this.lastKnownExpiredCount = 0;
     this.rewards = [];
     this.shopItems = [];
     this.hitstopTimer = 0;
@@ -195,6 +215,13 @@ export class GameEngine {
       comboTimer: 0,
       verdictStacks: 0,
       verdictMult: 0.65,
+      cascadeStreak: 0,
+      cascadeTier: 0,
+      swarmFocusX: ARENA_W * 0.75,
+      swarmFocusY: ARENA_H * 0.5,
+      swarmFocusActive: false,
+      perfectBulletTimeTimer: 0,
+      perfectBulletTimeCooldown: 0,
       archetype,
       playMode: starter.playMode,
       activeMods: [],
@@ -221,7 +248,7 @@ export class GameEngine {
 
   private registerCoreBusHooks(): void {
     // Exhaust -> bonus homing lightning arc when exhaustToDamage buff active
-    this.bus.on('onCardExhausted', () => {
+    this.bus.on('onCardExhausted', ({ cardId }) => {
       const st = this.getStats();
       if (st.exhaustToDamage > 0 && this.enemies.length > 0) {
         const target = this.findNearestEnemy(this.player.x, this.player.y);
@@ -247,12 +274,35 @@ export class GameEngine {
           });
         }
       }
-      // Cascade passive: exhausting an ephemeral restores a sliver of bullet time & combo
+      // Cascade passive: exhausting an ephemeral restores a sliver of bullet time & advances streak gauge
       if (this.player.archetype === 'cascade') {
         this.player.bulletTime = Math.min(
           this.getMaxBulletTime(),
           this.player.bulletTime + 4
         );
+        const wasExpiration = this.deck.expiredCount > this.lastKnownExpiredCount;
+        if (wasExpiration) {
+          this.lastKnownExpiredCount = this.deck.expiredCount;
+        } else if (cardId !== 'room_purge') {
+          const def = getCardDef(cardId);
+          if (def.lifecycle === 'EPHEMERAL') {
+            const streakRes = advanceCascadeStreak(this.player.cascadeStreak);
+            this.player.cascadeStreak = streakRes.nextStreak;
+            if (streakRes.tier !== 0 && streakRes.reward) {
+              const tier: 1 | 2 | 3 = streakRes.tier;
+              this.player.cascadeTier = tier;
+              this.bus.emit('onCascadeTier', {
+                tier,
+                streak:
+                  tier === 3
+                    ? ARCHETYPE_MECHANICS_CONFIG.cascade.tier3Threshold
+                    : streakRes.nextStreak,
+                reward: streakRes.reward
+              });
+              this.triggerCascadeTierReward(streakRes.reward);
+            }
+          }
+        }
       }
     });
 
@@ -352,6 +402,9 @@ export class GameEngine {
     this.projectiles.reset();
     this.enemies = [];
     this.summons = [];
+    this.swarmLinks.length = 0;
+    this.swarmLinkTickTimer = 0;
+    this.player.swarmFocusActive = false;
     this.bursts = [];
     purgeEphemeralOnRoomExit(this.deck, this.rng, this.bus);
 
@@ -1029,10 +1082,65 @@ export class GameEngine {
     const st = this.getStats();
 
     // Bullet time state
+    if (this.player.perfectBulletTimeTimer > 0) {
+      this.player.perfectBulletTimeTimer = Math.max(
+        0,
+        this.player.perfectBulletTimeTimer - dt
+      );
+    }
+    if (this.player.perfectBulletTimeCooldown > 0) {
+      this.player.perfectBulletTimeCooldown = Math.max(
+        0,
+        this.player.perfectBulletTimeCooldown - dt
+      );
+    }
+
     const wantsBt = this.input.bulletTimeHeld && this.player.bulletTime > 3;
     this.player.bulletTimeActive = wantsBt;
     if (wantsBt && !this.bulletTimeWasActive) {
       this.bus.emit('onBulletTimeEnter', { remaining: this.player.bulletTime });
+      // Verdict signature: entering bullet time while an enemy projectile is inside the near-miss ring
+      if (
+        this.player.archetype === 'verdict' &&
+        this.player.perfectBulletTimeCooldown <= 0
+      ) {
+        const threatDist = detectNearMissThreat(
+          this.player.x,
+          this.player.y,
+          this.player.radius,
+          this.projectiles.activeItems
+        );
+        if (threatDist !== null) {
+          const vCfg = ARCHETYPE_MECHANICS_CONFIG.verdict;
+          this.player.verdictStacks = Math.min(
+            vCfg.perfectMaxStacks,
+            this.player.verdictStacks + vCfg.perfectStacksBonus
+          );
+          this.player.invulnTimer = Math.max(
+            this.player.invulnTimer,
+            vCfg.perfectSafetySec
+          );
+          this.player.perfectBulletTimeTimer = vCfg.perfectHighlightSec;
+          this.player.perfectBulletTimeCooldown = vCfg.perfectCooldownSec;
+          this.bursts.push({
+            x: this.player.x,
+            y: this.player.y,
+            radius: vCfg.nearMissRingRadius,
+            color: '#fde047',
+            age: 0,
+            maxAge: 0.45,
+            kind: 'ring'
+          });
+          this.addShake(6);
+          this.pushAudio({ type: 'verdict_boom', intensity: 1.2 });
+          this.bus.emit('onPerfectBulletTime', {
+            x: this.player.x,
+            y: this.player.y,
+            stacksAdded: vCfg.perfectStacksBonus,
+            closestThreatDist: threatDist
+          });
+        }
+      }
     } else if (!wantsBt && this.bulletTimeWasActive) {
       this.pushAudio({ type: 'bt_exit' });
       // Verdict archetype: exiting bullet time with >= 2 stacks triggers automatic "拔刀斩"!
@@ -1046,6 +1154,14 @@ export class GameEngine {
       }
     }
     this.bulletTimeWasActive = wantsBt;
+
+    if (wantsBt && this.player.archetype === 'swarm') {
+      this.player.swarmFocusActive = true;
+      this.player.swarmFocusX = this.input.aimX;
+      this.player.swarmFocusY = this.input.aimY;
+    } else {
+      this.player.swarmFocusActive = false;
+    }
 
     if (this.verdictSlashCooldown > 0) {
       this.verdictSlashCooldown = Math.max(0, this.verdictSlashCooldown - dt);
@@ -1315,45 +1431,167 @@ export class GameEngine {
     }
   }
 
+  private triggerCascadeTierReward(
+    reward: 'chain_arc' | 'free_draw' | 'hand_upgrade'
+  ): void {
+    const cfg = ARCHETYPE_MECHANICS_CONFIG.cascade;
+    if (reward === 'chain_arc') {
+      if (this.enemies.length > 0) {
+        this.resolveDirectStrike(
+          {
+            kind: 'chain_lightning',
+            damageMul: cfg.chainArcDamageMul,
+            radius: cfg.chainArcRadius,
+            targets: cfg.chainArcTargets
+          },
+          1
+        );
+      }
+      this.bursts.push({
+        x: this.player.x,
+        y: this.player.y,
+        radius: 68,
+        color: '#34d399',
+        age: 0,
+        maxAge: 0.3,
+        kind: 'ring'
+      });
+    } else if (reward === 'free_draw') {
+      this.drawAndTriggerAutoCards(cfg.freeDrawCount);
+      this.bursts.push({
+        x: this.player.x,
+        y: this.player.y,
+        radius: 82,
+        color: '#38bdf8',
+        age: 0,
+        maxAge: 0.34,
+        kind: 'ring'
+      });
+    } else if (reward === 'hand_upgrade') {
+      let upgraded = 0;
+      for (const c of this.deck.hand) {
+        if (getCardDef(c.defId).lifecycle === 'EPHEMERAL' && !c.isInterference) {
+          c.upgradeLevel += 1;
+          upgraded += 1;
+          if (upgraded >= cfg.handUpgradeCount) break;
+        }
+      }
+      if (upgraded === 0) {
+        upgradeRandomCards(this.deck, 1, this.rng);
+      }
+      this.bursts.push({
+        x: this.player.x,
+        y: this.player.y,
+        radius: 105,
+        color: '#fde047',
+        age: 0,
+        maxAge: 0.42,
+        kind: 'ring'
+      });
+      this.pushAudio({ type: 'card_gen', combo: this.player.comboCount });
+    }
+  }
+
+  private detonateKamikaze(
+    summon: SummonEntity,
+    st: ReturnType<GameEngine['getStats']>,
+    chainDepth: number,
+    triggeredIds: Set<string>
+  ): void {
+    if (triggeredIds.has(summon.id)) return;
+    triggeredIds.add(summon.id);
+    summon.hp = 0;
+
+    const cfg = ARCHETYPE_MECHANICS_CONFIG.swarm;
+    const depthMul =
+      chainDepth > 0
+        ? Math.pow(cfg.kamikazeChainDamageMul, Math.min(cfg.kamikazeMaxChainDepth, chainDepth))
+        : 1;
+    const dmg = safeMul(
+      safeMul(this.player.baseDamage * summon.damageMul, st.damageMul),
+      depthMul
+    );
+
+    for (const e of [...this.enemies]) {
+      if (Math.hypot(e.x - summon.x, e.y - summon.y) <= cfg.kamikazeBlastRadius) {
+        this.applyDamageToEnemy(e, dmg, true, 0, 0);
+      }
+    }
+
+    this.bursts.push({
+      x: summon.x,
+      y: summon.y,
+      radius: cfg.kamikazeBlastRadius,
+      color: chainDepth > 0 ? '#fde047' : '#f59e0b',
+      age: 0,
+      maxAge: 0.28,
+      kind: 'ring'
+    });
+    this.spawnExplosionParticles(summon.x, summon.y, 12, '#f59e0b');
+    this.bus.emit('onSummonChainDetonate', {
+      x: summon.x,
+      y: summon.y,
+      chainDepth,
+      radius: cfg.kamikazeBlastRadius,
+      damage: dmg
+    });
+
+    if (chainDepth < cfg.kamikazeMaxChainDepth) {
+      const neighbors = findChainKamikazeTargets(
+        this.summons,
+        summon.x,
+        summon.y,
+        triggeredIds
+      );
+      for (const next of neighbors) {
+        this.detonateKamikaze(next, st, chainDepth + 1, triggeredIds);
+      }
+    }
+  }
+
   private updateSummons(
     dt: number,
     st: ReturnType<GameEngine['getStats']>
   ): void {
-    for (let i = this.summons.length - 1; i >= 0; i--) {
+    const focusActive =
+      this.player.archetype === 'swarm' && this.player.swarmFocusActive;
+    const focusX = this.player.swarmFocusX;
+    const focusY = this.player.swarmFocusY;
+    const triggeredKamikazes = new Set<string>();
+
+    for (let i = 0; i < this.summons.length; i++) {
       const s = this.summons[i];
       s.ttl -= dt;
-      if (s.ttl <= 0 || s.hp <= 0) {
-        this.summons.splice(i, 1);
-        continue;
-      }
+      if (s.ttl <= 0 || s.hp <= 0) continue;
 
-      const target = this.findNearestEnemy(s.x, s.y);
+      const target = selectSwarmTarget(
+        this.enemies,
+        s.x,
+        s.y,
+        focusActive,
+        focusX,
+        focusY
+      );
 
       if (s.summonType === 'drone') {
         s.orbitAngle += dt * 2.4;
-        s.x = this.player.x + Math.cos(s.orbitAngle) * 62;
-        s.y = this.player.y + Math.sin(s.orbitAngle) * 62;
+        const pos = computeDronePosition(
+          this.player.x,
+          this.player.y,
+          focusActive,
+          focusX,
+          focusY,
+          s.orbitAngle,
+          s.radius
+        );
+        s.x = pos.x;
+        s.y = pos.y;
       } else if (s.summonType === 'kamikaze' && target) {
         const angle = Math.atan2(target.y - s.y, target.x - s.x);
         s.x += Math.cos(angle) * 330 * dt;
         s.y += Math.sin(angle) * 330 * dt;
         if (Math.hypot(target.x - s.x, target.y - s.y) <= target.radius + s.radius + 6) {
-          const dmg = safeMul(this.player.baseDamage * s.damageMul, st.damageMul);
-          for (const e of [...this.enemies]) {
-            if (Math.hypot(e.x - s.x, e.y - s.y) <= 95) {
-              this.applyDamageToEnemy(e, dmg, true, 0, 0);
-            }
-          }
-          this.bursts.push({
-            x: s.x,
-            y: s.y,
-            radius: 95,
-            color: '#f59e0b',
-            age: 0,
-            maxAge: 0.25,
-            kind: 'ring'
-          });
-          this.summons.splice(i, 1);
+          this.detonateKamikaze(s, st, 0, triggeredKamikazes);
           continue;
         }
       }
@@ -1385,6 +1623,45 @@ export class GameEngine {
           );
         }
       }
+    }
+
+    // Remove expired or detonated summons safely after loop
+    for (let i = this.summons.length - 1; i >= 0; i--) {
+      if (this.summons[i].ttl <= 0 || this.summons[i].hp <= 0) {
+        this.summons.splice(i, 1);
+      }
+    }
+
+    // Swarm turret-drone synergy laser links
+    computeTurretDroneLinks(this.summons, this.swarmLinks);
+    if (this.swarmLinks.length > 0 && this.enemies.length > 0) {
+      const cfg = ARCHETYPE_MECHANICS_CONFIG.swarm;
+      this.swarmLinkTickTimer += dt;
+      if (this.swarmLinkTickTimer >= cfg.laserLinkTickInterval) {
+        this.swarmLinkTickTimer -= cfg.laserLinkTickInterval;
+        const linkDmg = safeMul(
+          this.player.baseDamage * cfg.laserLinkDamageMul,
+          st.damageMul
+        );
+        for (let li = 0; li < this.swarmLinks.length; li++) {
+          const link = this.swarmLinks[li];
+          for (const e of [...this.enemies]) {
+            const dist = pointToSegmentDistance(
+              e.x,
+              e.y,
+              link.x1,
+              link.y1,
+              link.x2,
+              link.y2
+            );
+            if (dist <= e.radius + cfg.laserLinkWidth * 0.5) {
+              this.applyDamageToEnemy(e, linkDmg, false, 0, 0);
+            }
+          }
+        }
+      }
+    } else {
+      this.swarmLinkTickTimer = 0;
     }
   }
 
@@ -1702,7 +1979,26 @@ export class GameEngine {
           continue;
         }
       }
-      if (bounced) p.hitIds.clear();
+      if (bounced) {
+        p.hitIds.clear();
+        if (p.friendly) {
+          if (this.player.archetype === 'barrage') {
+            applyBarrageResonance(
+              p,
+              this.player.archetype,
+              this.getStats().critMul,
+              () => this.rng.next()
+            );
+          }
+          this.bus.emit('onProjectileBounce', {
+            projectileId: p.id,
+            x: p.x,
+            y: p.y,
+            resonanceCount: p.resonanceCount,
+            radius: p.radius
+          });
+        }
+      }
 
       // Hazard interactions (cover, barrels, portals)
       let consumedByHazard = false;
@@ -1830,9 +2126,14 @@ export class GameEngine {
     const baseAngle = Math.atan2(p.vy, p.vx);
     const speed = Math.hypot(p.vx, p.vy) || 560;
     const n = Math.min(5, count);
+    const st = this.getStats();
+    const targetResonance = computeSplitChildResonance(
+      p.resonanceCount,
+      this.player.archetype
+    );
     for (let i = 0; i < n; i++) {
       const a = baseAngle + ((i - (n - 1) / 2) * 0.55);
-      this.projectiles.spawn({
+      const child = this.projectiles.spawn({
         friendly: true,
         x: p.x,
         y: p.y,
@@ -1847,9 +2148,25 @@ export class GameEngine {
         homing: p.homing,
         age: 0,
         maxAge: 1.1,
+        resonanceCount: p.resonanceCount,
         spriteId: 'proj_shard'
       });
+      if (this.player.archetype === 'barrage') {
+        applyBarrageResonance(
+          child,
+          this.player.archetype,
+          st.critMul,
+          () => this.rng.next()
+        );
+      }
     }
+    this.bus.emit('onProjectileSplit', {
+      projectileId: p.id,
+      x: p.x,
+      y: p.y,
+      childCount: n,
+      resonanceCount: targetResonance
+    });
   }
 
   private applyDamageToEnemy(
@@ -2353,6 +2670,15 @@ export class GameEngine {
   }
 
   public getSnapshot(): EngineSnapshot {
+    const st = this.getStats();
+    const verdictPreview = estimateVerdictSlashDamage(
+      this.player.baseDamage,
+      this.player.verdictStacks,
+      this.player.verdictMult,
+      st.verdictMultBonus,
+      st.damageMul,
+      st.critMul
+    );
     return {
       phase: this.phase,
       mode: this.mode,
@@ -2387,6 +2713,13 @@ export class GameEngine {
         (c) => getCardDef(c.defId).lifecycle === 'SPECIAL'
       ).length,
       verdictStacks: this.player.verdictStacks,
+      cascadeStreak: this.player.cascadeStreak,
+      cascadeTier: this.player.cascadeTier,
+      swarmFocusActive: this.player.swarmFocusActive,
+      swarmLinkCount: this.swarmLinks.length,
+      perfectBulletTimeActive: this.player.perfectBulletTimeTimer > 0,
+      maxProjectileResonance: this.projectiles.getMaxResonance(),
+      verdictExecutePreview: Math.round(verdictPreview),
       relicCount: this.player.relics.reduce((sum, r) => sum + r.stacks, 0),
       rewardCount: this.rewards.length,
       stats: { ...this.stats }

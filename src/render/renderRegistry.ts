@@ -7,6 +7,7 @@ export interface DrawParams {
   hitFlash?: boolean;
   accent?: string;
   condensedCount?: number;
+  resonanceCount?: number;
   phase?: number;
   shieldAngle?: number;
   bulletTimeActive?: boolean;
@@ -134,14 +135,22 @@ export class RenderRegistry {
     // Player projectiles
     const drawPlayerProj = (color: string, glow: string): VectorDrawer => (ctx, p) => {
       const condensed = (p.condensedCount ?? 1) > 1;
+      const resonance = p.resonanceCount ?? 0;
       ctx.translate(p.x, p.y);
       ctx.rotate(p.angle ?? 0);
-      ctx.shadowColor = condensed ? '#fde047' : glow;
-      ctx.shadowBlur = condensed ? 18 : 10;
-      ctx.fillStyle = condensed ? '#fef08a' : color;
+      ctx.shadowColor = condensed ? '#fde047' : resonance > 0 ? '#67e8f9' : glow;
+      ctx.shadowBlur = condensed ? 18 : Math.min(20, 10 + resonance * 2.2);
+      ctx.fillStyle = condensed ? '#fef08a' : resonance >= 3 ? '#e0f2fe' : color;
       ctx.beginPath();
       ctx.ellipse(0, 0, p.radius * 1.45, p.radius * 0.82, 0, 0, Math.PI * 2);
       ctx.fill();
+      if (resonance > 0 && !condensed) {
+        ctx.strokeStyle = resonance >= 4 ? '#fde047' : '#67e8f9';
+        ctx.lineWidth = Math.min(2.6, 1.2 + resonance * 0.25);
+        ctx.beginPath();
+        ctx.arc(0, 0, p.radius + 2.2, 0, Math.PI * 2);
+        ctx.stroke();
+      }
       if (condensed) {
         ctx.strokeStyle = '#ffffff';
         ctx.lineWidth = 2;
@@ -468,6 +477,28 @@ export class RenderRegistry {
       ctx.fill();
       ctx.stroke();
       ctx.setLineDash([]);
+    });
+
+    this.registerVector('swarm_focus_marker', (ctx, p) => {
+      const t = p.time ?? 0;
+      ctx.translate(p.x, p.y);
+      ctx.rotate(t * 2.2);
+      ctx.shadowColor = '#fbbf24';
+      ctx.shadowBlur = 12;
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([7, 5]);
+      ctx.beginPath();
+      ctx.arc(0, 0, p.radius, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.strokeStyle = '#34d399';
+      ctx.beginPath();
+      ctx.moveTo(-12, 0);
+      ctx.lineTo(12, 0);
+      ctx.moveTo(0, -12);
+      ctx.lineTo(0, 12);
+      ctx.stroke();
     });
 
     // Fallback node

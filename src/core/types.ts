@@ -33,15 +33,20 @@ export type GameMode = 'campaign' | 'endless';
 export type GameEventName =
   | 'onAttack'
   | 'onProjectileHit'
+  | 'onProjectileBounce'
+  | 'onProjectileSplit'
   | 'onKill'
   | 'onCardPlay'
   | 'onCardGenerated'
   | 'onCardExhausted'
   | 'onCardExpired'
   | 'onCardDepleted'
+  | 'onCascadeTier'
   | 'onSummonSpawn'
+  | 'onSummonChainDetonate'
   | 'onDodge'
   | 'onBulletTimeEnter'
+  | 'onPerfectBulletTime'
   | 'onRoomClear';
 
 export interface Vec2 {
@@ -388,8 +393,18 @@ export interface Projectile {
   delayDetonateSec?: number;
   isLaser?: boolean;
   condensedCount: number;
+  resonanceCount: number;
   spriteId: string;
   hitIds: Set<string>;
+}
+
+export interface SwarmLaserLink {
+  turretId: string;
+  droneId: string;
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
 }
 
 export interface SummonEntity {
@@ -520,6 +535,13 @@ export interface PlayerState {
   comboTimer: number;
   verdictStacks: number;
   verdictMult: number;
+  cascadeStreak: number;
+  cascadeTier: number;
+  swarmFocusX: number;
+  swarmFocusY: number;
+  swarmFocusActive: boolean;
+  perfectBulletTimeTimer: number;
+  perfectBulletTimeCooldown: number;
   archetype: ArchetypeId;
   playMode: PlayMode;
   activeMods: Array<{ spec: AttackModEffectSpec; remaining: number }>;
@@ -624,6 +646,13 @@ export interface EngineSnapshot {
   ephemeralInHand: number;
   specialInHand: number;
   verdictStacks: number;
+  cascadeStreak: number;
+  cascadeTier: number;
+  swarmFocusActive: boolean;
+  swarmLinkCount: number;
+  perfectBulletTimeActive: boolean;
+  maxProjectileResonance: number;
+  verdictExecutePreview: number;
   relicCount: number;
   rewardCount: number;
   stats: RunStats;

@@ -1,4 +1,9 @@
 import type { GameEngine } from '../core/engine.ts';
+import {
+  ARCHETYPE_MECHANICS_CONFIG,
+  computeBossExecuteRatio,
+  estimateVerdictSlashDamage
+} from '../core/archetypeMechanics.ts';
 import { formatBigNumber } from '../core/bignum.ts';
 import { ARENA_H, ARENA_W, WALL_PAD } from '../core/levelGen.ts';
 import { ARCHETYPES } from '../data/index.ts';
@@ -185,6 +190,37 @@ export class CanvasRenderer {
     engine: GameEngine,
     t: number
   ): void {
+    // Swarm turret-drone synergy laser links
+    if (engine.swarmLinks.length > 0) {
+      ctx.save();
+      for (const link of engine.swarmLinks) {
+        ctx.strokeStyle = 'rgba(251,191,36,0.45)';
+        ctx.lineWidth = 7;
+        ctx.beginPath();
+        ctx.moveTo(link.x1, link.y1);
+        ctx.lineTo(link.x2, link.y2);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#67e8f9';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(link.x1, link.y1);
+        ctx.lineTo(link.x2, link.y2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // Swarm tactical focus marker during bullet time
+    if (engine.player.archetype === 'swarm' && engine.player.swarmFocusActive) {
+      this.registry.draw(ctx, 'swarm_focus_marker', {
+        x: engine.player.swarmFocusX,
+        y: engine.player.swarmFocusY,
+        radius: 26,
+        time: t
+      });
+    }
+
     for (const s of engine.summons) {
       this.registry.draw(ctx, s.spriteId, {
         x: s.x,
@@ -280,6 +316,39 @@ export class CanvasRenderer {
       ctx.restore();
     }
 
+    // Cascade ephemeral streak arc around player
+    if (p.archetype === 'cascade' && p.cascadeStreak > 0) {
+      ctx.save();
+      ctx.strokeStyle = p.cascadeStreak >= 6 ? '#fde047' : '#34d399';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(
+        p.x,
+        p.y,
+        p.radius + 11,
+        -Math.PI / 2,
+        -Math.PI / 2 +
+          Math.min(1, p.cascadeStreak / ARCHETYPE_MECHANICS_CONFIG.cascade.tier3Threshold) *
+            Math.PI *
+            2
+      );
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Verdict perfect bullet-time golden aura
+    if (p.archetype === 'verdict' && p.perfectBulletTimeTimer > 0) {
+      ctx.save();
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 2.4;
+      ctx.globalAlpha = Math.min(1, p.perfectBulletTimeTimer);
+      ctx.setLineDash([6, 4]);
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, ARCHETYPE_MECHANICS_CONFIG.verdict.nearMissRingRadius * 0.55, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
     // Verdict charge ring
     if (p.verdictStacks > 0) {
       ctx.save();
@@ -321,7 +390,8 @@ export class CanvasRenderer {
         radius: p.radius,
         angle: Math.atan2(p.vy, p.vx),
         time: t,
-        condensedCount: p.condensedCount
+        condensedCount: p.condensedCount,
+        resonanceCount: p.resonanceCount
       });
     }
   }
@@ -409,9 +479,12 @@ export class CanvasRenderer {
 
     ctx.save();
     ctx.font = '700 13px system-ui, sans-serif';
-    ctx.fillStyle = '#67e8f9';
+    const isPerfect = engine.player.perfectBulletTimeTimer > 0;
+    ctx.fillStyle = isPerfect ? '#fde047' : '#67e8f9';
     ctx.fillText(
-      `BULLET TIME · ${Math.round(engine.timeScale * 100)}% SPEED`,
+      isPerfect
+        ? `PERFECT BULLET TIME · +3 裁决印 (${Math.round(engine.timeScale * 100)}% SPEED)`
+        : `BULLET TIME · ${Math.round(engine.timeScale * 100)}% SPEED`,
       WALL_PAD + 14,
       WALL_PAD + 24
     );
@@ -435,11 +508,45 @@ export class CanvasRenderer {
     ctx.fillStyle = '#e11d48';
     ctx.fillRect(x + 2, y + 2, (w - 4) * ratio, 20);
 
+    // Verdict Boss execute threshold highlight
+    let execSuffix = '';
+    if (engine.player.archetype === 'verdict' && engine.player.verdictStacks > 0) {
+      const st = engine.getStats();
+      const estDmg = estimateVerdictSlashDamage(
+        engine.player.baseDamage,
+        engine.player.verdictStacks,
+        engine.player.verdictMult,
+        st.verdictMultBonus,
+        st.damageMul,
+        st.critMul
+      );
+      const { canExecute, thresholdRatio } = computeBossExecuteRatio(
+        boss.hp,
+        boss.maxHp,
+        boss.shield,
+        estDmg
+      );
+      if (thresholdRatio > 0) {
+        const markX = x + 2 + (w - 4) * thresholdRatio;
+        ctx.fillStyle = canExecute ? 'rgba(250,204,21,0.42)' : 'rgba(250,204,21,0.2)';
+        ctx.fillRect(x + 2, y + 2, (w - 4) * Math.min(ratio, thresholdRatio), 20);
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(markX, y - 2);
+        ctx.lineTo(markX, y + 26);
+        ctx.stroke();
+        if (canExecute) {
+          execSuffix = ' · ⚡可斩杀!';
+        }
+      }
+    }
+
     ctx.fillStyle = '#f8fafc';
     ctx.font = '700 12px system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText(
-      `${boss.name} [P${boss.phase}] · ${formatBigNumber(boss.hp)} / ${formatBigNumber(boss.maxHp)}`,
+      `${boss.name} [P${boss.phase}] · ${formatBigNumber(boss.hp)} / ${formatBigNumber(boss.maxHp)}${execSuffix}`,
       ARENA_W * 0.5,
       y + 16
     );
