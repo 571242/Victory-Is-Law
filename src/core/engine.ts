@@ -35,6 +35,7 @@ import { SeededRng } from './rng.ts';
 import type {
   ArchetypeId,
   AudioEvent,
+  BattlefieldLawSpec,
   CardDef,
   CardEffectBundle,
   CardInstance,
@@ -55,6 +56,32 @@ import type {
   RunStats,
   SummonEntity
 } from './types.ts';
+
+export const BATTLEFIELD_LAW_PRESETS: readonly BattlefieldLawSpec[] = [
+  {
+    id: 'law_overclock',
+    name: '超频弹幕律',
+    description: '【双刃律令】暴击率 +14%，但全场（含敌方）弹幕速度 ×1.28。',
+    critBonus: 0.14,
+    projectileSpeedMul: 1.28
+  },
+  {
+    id: 'law_cascade',
+    name: '无限衍生律',
+    description: '【双刃律令】造牌 +1、子弹时间获取 ×1.15，但全场弹幕速度 ×1.22。',
+    cardGenBonus: 1,
+    btGainMul: 1.15,
+    projectileSpeedMul: 1.22
+  },
+  {
+    id: 'law_execution',
+    name: '终焉裁决律',
+    description: '【双刃律令】全伤害 ×1.12、裁决倍率 +0.18，但全场弹幕速度 ×1.26。',
+    damageMul: 1.12,
+    verdictMultBonus: 0.18,
+    projectileSpeedMul: 1.26
+  }
+];
 
 export interface ActiveVisualBurst {
   x: number;
@@ -122,6 +149,7 @@ export class GameEngine {
   public relicTriggersFired = 0;
   public lastPlayedCardDefId: string | null = null;
   private resolvingShieldBreakAuto = false;
+  public activeBattlefieldLaw: BattlefieldLawSpec | null = null;
 
   constructor(seed = 20270101) {
     this.rng = new SeededRng(seed);
@@ -176,6 +204,7 @@ export class GameEngine {
     this.relicTriggersFired = 0;
     this.lastPlayedCardDefId = null;
     this.resolvingShieldBreakAuto = false;
+    this.activeBattlefieldLaw = null;
     this.mode = mode;
     this.stats = this.createEmptyStats();
 
@@ -520,12 +549,16 @@ export class GameEngine {
   }
 
   public getStats() {
-    const law = this.chapter.lawMod;
+    const chLaw = this.chapter.lawMod;
+    const swLaw = this.activeBattlefieldLaw;
     return computePlayerStats(
       this.player,
       this.deck?.hand ?? [],
-      law?.critBonus ?? 0,
-      law?.cardGenBonus ?? 0
+      (chLaw?.critBonus ?? 0) + (swLaw?.critBonus ?? 0),
+      (chLaw?.cardGenBonus ?? 0) + (swLaw?.cardGenBonus ?? 0),
+      swLaw?.damageMul ?? 1,
+      swLaw?.verdictMultBonus ?? 0,
+      swLaw?.btGainMul ?? 1
     );
   }
 
@@ -534,9 +567,10 @@ export class GameEngine {
     this.chapter = gen.chapter;
     this.chapterIndex = index;
     this.rooms = gen.rooms;
-    this.currentHpScale = Math.pow(2.25, index - 1);
-    this.currentDamageScale = 1 + (index - 1) * 0.72;
-    this.currentSpeedScale = 1 + (index - 1) * 0.16;
+    this.activeBattlefieldLaw = null;
+    this.currentHpScale = Math.pow(2.62, index - 1);
+    this.currentDamageScale = 1 + (index - 1) * 0.96;
+    this.currentSpeedScale = 1 + (index - 1) * 0.18;
     this.currentAffixes = [];
     this.enterRoom(gen.startId, null);
     this.showBanner(`${this.chapter.name} · ${this.chapter.subtitle}`, 2.6);
@@ -592,40 +626,57 @@ export class GameEngine {
     }
 
     if (!room.cleared && room.enemyWaveIds.length > 0) {
-      const count = room.enemyWaveIds.length;
-      for (let i = 0; i < count; i++) {
-        const defId = room.enemyWaveIds[i];
-        const isBoss = defId.startsWith('boss_');
-        const angle = (Math.PI * 2 * i) / Math.max(1, count);
-        const dist = isBoss ? 0 : 180 + (i % 2) * 75;
-        let sx = isBoss ? ARENA_W * 0.5 : ARENA_W * 0.5 + Math.cos(angle) * dist;
-        let sy = isBoss ? ARENA_H * 0.3 : ARENA_H * 0.38 + Math.sin(angle) * dist * 0.6;
-        // Ensure spawn isn't right on top of player
-        if (Math.hypot(sx - this.player.x, sy - this.player.y) < 170) {
-          sx = ARENA_W - this.player.x;
-          sy = ARENA_H - this.player.y;
-        }
-        this.enemies.push(
-          spawnEnemyEntity(
-            defId,
-            sx,
-            sy,
-            this.currentHpScale,
-            this.currentDamageScale,
-            this.currentSpeedScale,
-            this.currentAffixes,
-            this.rng
-          )
-        );
-      }
-      if (room.type === 'boss') {
+      if (room.type === 'gauntlet') {
+        room.gauntletWave = 1;
+        this.spawnEnemyWave(room.enemyWaveIds);
         this.pushAudio({ type: 'boss_warn' });
+        this.showBanner('双精英车轮战 · 第一波！', 2.0);
+      } else {
+        this.spawnEnemyWave(room.enemyWaveIds);
+        if (room.type === 'boss') {
+          this.pushAudio({ type: 'boss_warn' });
+        }
       }
     } else if (room.type === 'treasure' && !room.treasureOpened) {
       room.treasureOpened = true;
       this.openRewardChoice('relic');
     } else if (room.type === 'shop') {
       this.prepareShopInventory();
+    } else if (room.type === 'forge_altar' && !room.specialResolved) {
+      room.specialResolved = true;
+      this.openForgeAltarChoice();
+    } else if (room.type === 'law_switch' && !room.specialResolved) {
+      room.specialResolved = true;
+      this.openLawSwitchChoice();
+    }
+  }
+
+  private spawnEnemyWave(waveIds: string[]): void {
+    const count = waveIds.length;
+    for (let i = 0; i < count; i++) {
+      const defId = waveIds[i];
+      const isBoss = defId.startsWith('boss_');
+      const angle = (Math.PI * 2 * i) / Math.max(1, count);
+      const dist = isBoss ? 0 : 180 + (i % 2) * 75;
+      let sx = isBoss ? ARENA_W * 0.5 : ARENA_W * 0.5 + Math.cos(angle) * dist;
+      let sy = isBoss ? ARENA_H * 0.3 : ARENA_H * 0.38 + Math.sin(angle) * dist * 0.6;
+      // Ensure spawn isn't right on top of player
+      if (Math.hypot(sx - this.player.x, sy - this.player.y) < 170) {
+        sx = ARENA_W - this.player.x;
+        sy = ARENA_H - this.player.y;
+      }
+      this.enemies.push(
+        spawnEnemyEntity(
+          defId,
+          sx,
+          sy,
+          this.currentHpScale,
+          this.currentDamageScale,
+          this.currentSpeedScale,
+          this.currentAffixes,
+          this.rng
+        )
+      );
     }
   }
 
@@ -1212,7 +1263,9 @@ export class GameEngine {
     source: 'player' | 'summon'
   ): void {
     const st = this.getStats();
-    const lawSpeedMul = this.chapter.lawMod?.projectileSpeedMul ?? 1;
+    const lawSpeedMul =
+      (this.chapter.lawMod?.projectileSpeedMul ?? 1) *
+      (this.activeBattlefieldLaw?.projectileSpeedMul ?? 1);
     const baseAngle = Math.atan2(ty - oy, tx - ox);
     const count = Math.max(1, spec.count);
     const spreadRad = ((spec.spreadDeg || 0) * Math.PI) / 180;
@@ -1380,7 +1433,18 @@ export class GameEngine {
 
     // Room clear & door checks (never walk through doors on the frame a reward/victory modal opens)
     if (!this.currentRoom.cleared && this.enemies.length === 0) {
-      this.onCurrentRoomCleared();
+      if (
+        this.currentRoom.type === 'gauntlet' &&
+        (this.currentRoom.gauntletWave ?? 1) === 1 &&
+        (this.currentRoom.gauntletSecondWaveIds?.length ?? 0) > 0
+      ) {
+        this.currentRoom.gauntletWave = 2;
+        this.spawnEnemyWave(this.currentRoom.gauntletSecondWaveIds!);
+        this.pushAudio({ type: 'boss_warn' });
+        this.showBanner('双精英车轮战 · 第二波来袭！', 2.0);
+      } else {
+        this.onCurrentRoomCleared();
+      }
     } else if (this.currentRoom.cleared && this.phase === 'playing') {
       this.checkDoorTransition();
     }
@@ -1654,7 +1718,9 @@ export class GameEngine {
   }
 
   private updateEnemies(worldDt: number, rawDt: number): void {
-    const lawSpeedMul = this.chapter.lawMod?.projectileSpeedMul ?? 1;
+    const lawSpeedMul =
+      (this.chapter.lawMod?.projectileSpeedMul ?? 1) *
+      (this.activeBattlefieldLaw?.projectileSpeedMul ?? 1);
 
     for (let i = this.enemies.length - 1; i >= 0; i--) {
       const e = this.enemies[i];
@@ -2306,6 +2372,9 @@ export class GameEngine {
         return;
       }
       this.openRewardChoice('relic');
+    } else if (this.currentRoom.type === 'gauntlet') {
+      this.player.gold += 18;
+      this.openRewardChoice('gauntlet');
     } else if (
       this.currentRoom.type === 'combat' ||
       this.currentRoom.type === 'hazard' ||
@@ -2315,7 +2384,53 @@ export class GameEngine {
     }
   }
 
-  public openRewardChoice(kind: 'card' | 'relic' | 'overlimit'): void {
+  public openForgeAltarChoice(): void {
+    this.rewards = [
+      {
+        id: 'forge_upgrade',
+        kind: 'forge_upgrade',
+        title: '锻造祭坛 · 血淬强化',
+        subtitle: '付出 10 HP，随机 1 张牌等级 +1（耐久 +2）',
+        description: '以 10 点生命为代价永久强化 1 张卡牌威力 +28% 与耐久上限 +2。',
+        rarity: 'rare',
+        refId: 'forge_upgrade'
+      },
+      {
+        id: 'forge_transform',
+        kind: 'forge_transform',
+        title: '锻造祭坛 · 法则重铸',
+        subtitle: '付出 8 HP，转化 1 张普通牌为本流派高稀有度牌',
+        description: '以 8 点生命为代价将 1 张普通牌重铸为稀有/史诗/法则牌。',
+        rarity: 'epic',
+        refId: 'forge_transform'
+      },
+      {
+        id: 'forge_recharge',
+        kind: 'forge_recharge',
+        title: '锻造祭坛 · 核心充能',
+        subtitle: '无代价 · 全牌库普通牌耐久 +3，基础攻击 +1',
+        description: '稳健选择：修复全牌组有限次卡牌耐久 +3，永久基础攻击 +1。',
+        rarity: 'common',
+        refId: 'forge_recharge'
+      }
+    ];
+    this.phase = 'reward';
+  }
+
+  public openLawSwitchChoice(): void {
+    this.rewards = BATTLEFIELD_LAW_PRESETS.map((law) => ({
+      id: `law_${law.id}`,
+      kind: 'law_switch',
+      title: `法则切换 · ${law.name}`,
+      subtitle: '改写当前战局全局律令',
+      description: law.description,
+      rarity: 'law',
+      refId: law.id
+    }));
+    this.phase = 'reward';
+  }
+
+  public openRewardChoice(kind: 'card' | 'relic' | 'overlimit' | 'gauntlet'): void {
     const options: RewardOption[] = [];
     if (kind === 'card') {
       const candidates = CARDS.filter(
@@ -2353,12 +2468,40 @@ export class GameEngine {
           id: `rw_${r.id}`,
           kind: 'relic',
           title: r.name,
-          subtitle: '核心遗物',
+          subtitle: r.triggers && r.triggers.length > 0 ? '跨流派杂交遗物' : '核心遗物',
           description: r.description,
           rarity: 'epic',
           refId: r.id
         });
       }
+    } else if (kind === 'gauntlet') {
+      const relicCandidates = RELICS.filter(
+        (r) =>
+          !r.overlimit &&
+          (r.archetype === this.player.archetype || r.archetype === 'universal')
+      );
+      const copy = [...relicCandidates];
+      this.rng.shuffle(copy);
+      for (const r of copy.slice(0, 2)) {
+        options.push({
+          id: `rw_gauntlet_${r.id}`,
+          kind: 'relic',
+          title: r.name,
+          subtitle: r.triggers && r.triggers.length > 0 ? '车轮战高阶 · 杂交遗物' : '车轮战高阶 · 核心遗物',
+          description: r.description,
+          rarity: 'law',
+          refId: r.id
+        });
+      }
+      options.push({
+        id: 'rw_gauntlet_upgrade',
+        kind: 'upgrade',
+        title: '车轮战超限锻造',
+        subtitle: '全牌库随机 2 张牌叠加超限层数',
+        description: '永久提升 2 张卡牌的超限倍率与额外投射物/召唤加成。',
+        rarity: 'law',
+        refId: 'overlimit_upgrade'
+      });
     } else {
       const candidates = RELICS.filter((r) => r.overlimit);
       const copy = [...candidates];
@@ -2400,6 +2543,24 @@ export class GameEngine {
       this.grantRelic(choice.refId);
     } else if (choice.kind === 'upgrade') {
       upgradeRandomCards(this.deck, 2, this.rng, true);
+    } else if (choice.kind === 'forge_upgrade') {
+      this.player.hp = Math.max(1, this.player.hp - 10);
+      upgradeRandomCards(this.deck, 1, this.rng, false);
+      this.showBanner('锻造祭坛：-10 HP，1 张卡牌永久强化！', 2.0);
+    } else if (choice.kind === 'forge_transform') {
+      this.player.hp = Math.max(1, this.player.hp - 8);
+      this.transformOneCardAtForge();
+    } else if (choice.kind === 'forge_recharge') {
+      rechargeStandardCardUses(this.deck, 3);
+      this.player.baseDamage = safeAdd(this.player.baseDamage, 1);
+      this.showBanner('锻造祭坛：全牌库耐久 +3，基础攻击 +1！', 2.0);
+    } else if (choice.kind === 'law_switch') {
+      const law =
+        BATTLEFIELD_LAW_PRESETS.find((l) => l.id === choice.refId) ??
+        BATTLEFIELD_LAW_PRESETS[0];
+      this.activeBattlefieldLaw = law;
+      this.currentRoom.lawLabel = law.name;
+      this.showBanner(`战场律令已切换：${law.name}`, 2.2);
     }
 
     this.rewards = [];
@@ -2426,6 +2587,36 @@ export class GameEngine {
     } else if (this.currentRoom.type === 'boss' && this.chapterIndex < CHAPTERS.length) {
       this.loadChapter(this.chapterIndex + 1);
     }
+  }
+
+  private transformOneCardAtForge(): void {
+    const highTierPool = CARDS.filter(
+      (c) =>
+        (c.lifecycle === 'STANDARD' || c.lifecycle === 'SPECIAL') &&
+        (c.rarity === 'rare' || c.rarity === 'epic' || c.rarity === 'law') &&
+        (c.archetype === this.player.archetype || c.archetype === 'universal')
+    );
+    if (highTierPool.length === 0) return;
+    const replacementDef = this.rng.pick(highTierPool);
+    const mutablePool = [...this.deck.hand, ...this.deck.drawPile, ...this.deck.discardPile].filter(
+      (c) => getCardDef(c.defId).lifecycle === 'STANDARD'
+    );
+    if (mutablePool.length > 0) {
+      const target = this.rng.pick(mutablePool);
+      target.defId = replacementDef.id;
+      if (replacementDef.lifecycle === 'STANDARD') {
+        target.maxUses = replacementDef.maxUses ?? 6;
+        target.remainingUses = target.maxUses;
+      } else {
+        target.maxUses = replacementDef.maxUses ?? null;
+        target.remainingUses = replacementDef.maxUses ?? null;
+      }
+      target.playsUntilExpire = null;
+      target.killCharge = 0;
+    } else {
+      addCardToDeck(this.deck, replacementDef.id);
+    }
+    this.showBanner(`锻造祭坛：-8 HP，重铸为【${replacementDef.name}】！`, 2.0);
   }
 
   public grantRelic(relicId: string): void {

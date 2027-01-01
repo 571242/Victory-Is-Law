@@ -559,6 +559,71 @@ export class RenderRegistry {
       ctx.setLineDash([]);
     });
 
+    // Special Room Props (Loop 2)
+    this.registerVector('prop_gauntlet_sigil', (ctx, p) => {
+      ctx.translate(p.x, p.y);
+      ctx.rotate((p.time ?? 0) * 0.45);
+      ctx.strokeStyle = 'rgba(244,63,94,0.55)';
+      ctx.fillStyle = 'rgba(244,63,94,0.06)';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.arc(0, 0, p.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(250,204,21,0.55)';
+      ctx.beginPath();
+      for (let i = 0; i < 6; i++) {
+        const a = (Math.PI * 2 * i) / 6;
+        const r = i % 2 === 0 ? p.radius * 0.78 : p.radius * 0.42;
+        if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+        else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+      }
+      ctx.closePath();
+      ctx.stroke();
+    });
+
+    this.registerVector('prop_forge_altar', (ctx, p) => {
+      ctx.translate(p.x, p.y);
+      ctx.shadowColor = '#f59e0b';
+      ctx.shadowBlur = 16;
+      ctx.fillStyle = 'rgba(245,158,11,0.16)';
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(-p.radius * 0.85, p.radius * 0.55);
+      ctx.lineTo(-p.radius * 0.55, -p.radius * 0.45);
+      ctx.lineTo(p.radius * 0.55, -p.radius * 0.45);
+      ctx.lineTo(p.radius * 0.85, p.radius * 0.55);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.arc(0, -p.radius * 0.1, 6, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    this.registerVector('prop_law_switch', (ctx, p) => {
+      ctx.translate(p.x, p.y);
+      ctx.rotate((p.time ?? 0) * 0.8);
+      ctx.shadowColor = '#a855f7';
+      ctx.shadowBlur = 18;
+      ctx.strokeStyle = '#c084fc';
+      ctx.fillStyle = 'rgba(168,85,247,0.15)';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(0, 0, p.radius * 0.82, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = '#22d3ee';
+      ctx.beginPath();
+      ctx.moveTo(-p.radius * 0.6, 0);
+      ctx.lineTo(p.radius * 0.6, 0);
+      ctx.moveTo(0, -p.radius * 0.6);
+      ctx.lineTo(0, p.radius * 0.6);
+      ctx.stroke();
+    });
+
     // Fallback node
     this.registerVector('fallback_node', (ctx, p) => {
       ctx.fillStyle = '#38bdf8';

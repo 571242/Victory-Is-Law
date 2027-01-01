@@ -35,9 +35,12 @@ export function computePlayerStats(
   player: PlayerState,
   hand: readonly CardInstance[] = [],
   lawCritBonus = 0,
-  lawGenBonus = 0
+  lawGenBonus = 0,
+  lawDamageMul = 1,
+  lawVerdictBonus = 0,
+  lawBtGainMul = 1
 ): ComputedPlayerStats {
-  let damageMul = 1;
+  let damageMul = safeMul(1, lawDamageMul);
   let critChance = 0.14 + lawCritBonus;
   let critMul = 1.75;
   let bonusProjectiles = 0;
@@ -48,13 +51,13 @@ export function computePlayerStats(
   let fireRateMul = 1;
   let moveSpeedMul = 1;
   let btDrainMul = 1;
-  let btGainMul = 1;
+  let btGainMul = lawBtGainMul;
   let energyRegenMul = 1;
   let lifesteal = 0;
   let exhaustToDamage = 0;
   let genCardBonus = lawGenBonus;
   let chainTriggerBonus = 0;
-  let verdictMultBonus = 0;
+  let verdictMultBonus = lawVerdictBonus;
   let autoChainNext = false;
 
   for (const r of player.relics) {

@@ -34,7 +34,65 @@ export function generateHazardsForRoom(
   if (roomType === 'start' || roomType === 'treasure' || roomType === 'shop') {
     return [];
   }
+  if (roomType === 'forge_altar') {
+    return [
+      {
+        id: `${roomId}_prop_forge`,
+        type: 'forge_altar_prop',
+        x: ARENA_W * 0.5,
+        y: ARENA_H * 0.45,
+        w: 76,
+        h: 76,
+        radius: 36,
+        hp: 9999,
+        maxHp: 9999,
+        active: true,
+        timer: 0,
+        dirX: 0,
+        dirY: 0,
+        spriteId: 'prop_forge_altar'
+      }
+    ];
+  }
+  if (roomType === 'law_switch') {
+    return [
+      {
+        id: `${roomId}_prop_law`,
+        type: 'law_switch_prop',
+        x: ARENA_W * 0.5,
+        y: ARENA_H * 0.45,
+        w: 84,
+        h: 84,
+        radius: 40,
+        hp: 9999,
+        maxHp: 9999,
+        active: true,
+        timer: 0,
+        dirX: 0,
+        dirY: 0,
+        spriteId: 'prop_law_switch'
+      }
+    ];
+  }
   const hazards: HazardEntity[] = [];
+  if (roomType === 'gauntlet') {
+    hazards.push({
+      id: `${roomId}_prop_gauntlet`,
+      type: 'gauntlet_sigil',
+      x: ARENA_W * 0.5,
+      y: ARENA_H * 0.5,
+      w: 180,
+      h: 180,
+      radius: 90,
+      hp: 9999,
+      maxHp: 9999,
+      active: true,
+      timer: 0,
+      dirX: 0,
+      dirY: 0,
+      spriteId: 'prop_gauntlet_sigil'
+    });
+  }
   const chosen =
     roomType === 'hazard'
       ? hazardPool
@@ -264,13 +322,17 @@ export function generateChapterFloor(
   rng: SeededRng
 ): { chapter: ChapterDef; rooms: Map<string, RoomNode>; startId: string } {
   const chapter = CHAPTERS[Math.max(0, Math.min(CHAPTERS.length - 1, chapterIndex - 1))];
-  const targetCount = Math.max(7, chapter.roomCount);
+  const targetCount = Math.max(10, chapter.roomCount + 2);
 
   const coords: Array<{ gx: number; gy: number }> = [{ gx: 0, gy: 0 }];
   const occupied = new Set<string>(['0,0']);
+  let minGx = 0;
+  let maxGx = 0;
+  let minGy = 0;
+  let maxGy = 0;
 
   let guard = 0;
-  while (coords.length < targetCount && guard < 400) {
+  while (coords.length < targetCount && guard < 500) {
     guard++;
     const base = rng.pick(coords);
     const d = rng.pick(DIRS);
@@ -278,14 +340,26 @@ export function generateChapterFloor(
     const ny = base.gy + d.dy;
     const key = coordKey(nx, ny);
     if (occupied.has(key)) continue;
+    // Keep layout compact inside 5x5 minimap bounds
+    const nextMinX = Math.min(minGx, nx);
+    const nextMaxX = Math.max(maxGx, nx);
+    const nextMinY = Math.min(minGy, ny);
+    const nextMaxY = Math.max(maxGy, ny);
+    if (guard < 350 && (nextMaxX - nextMinX >= 5 || nextMaxY - nextMinY >= 5)) {
+      continue;
+    }
     // Prefer Isaac-like branching over dense 2x2 blobs
     let neighborCount = 0;
     for (const nd of DIRS) {
       if (occupied.has(coordKey(nx + nd.dx, ny + nd.dy))) neighborCount++;
     }
-    if (neighborCount > 2 && rng.next() < 0.78) continue;
+    if (neighborCount > 2 && rng.next() < 0.72) continue;
     occupied.add(key);
     coords.push({ gx: nx, gy: ny });
+    minGx = nextMinX;
+    maxGx = nextMaxX;
+    minGy = nextMinY;
+    maxGy = nextMaxY;
   }
 
   // Sort non-start rooms by Manhattan distance from (0,0)
@@ -293,11 +367,21 @@ export function generateChapterFloor(
     .slice(1)
     .sort((a, b) => Math.abs(b.gx) + Math.abs(b.gy) - (Math.abs(a.gx) + Math.abs(a.gy)));
 
-  const bossCoord = nonStart[0];
-  const eliteCoord = nonStart[1] ?? nonStart[0];
-  const treasureCoord = nonStart[nonStart.length - 1];
-  const shopCoord = nonStart[Math.max(0, nonStart.length - 2)];
-  const hazardCoord = nonStart[Math.min(2, nonStart.length - 1)];
+  const assigned = new Map<{ gx: number; gy: number }, RoomType>();
+  const assignSlot = (idx: number, rt: RoomType) => {
+    const coord = nonStart[idx];
+    if (coord && !assigned.has(coord)) {
+      assigned.set(coord, rt);
+    }
+  };
+  assignSlot(0, 'boss');
+  assignSlot(1, 'gauntlet');
+  assignSlot(2, 'elite');
+  assignSlot(3, 'hazard');
+  assignSlot(4, 'law_switch');
+  assignSlot(5, 'forge_altar');
+  assignSlot(nonStart.length - 1, 'treasure');
+  assignSlot(Math.max(0, nonStart.length - 2), 'shop');
 
   const rooms = new Map<string, RoomNode>();
 
@@ -305,11 +389,7 @@ export function generateChapterFloor(
     const id = coordKey(c.gx, c.gy);
     let type: RoomType = 'combat';
     if (c.gx === 0 && c.gy === 0) type = 'start';
-    else if (c === bossCoord) type = 'boss';
-    else if (c === eliteCoord) type = 'elite';
-    else if (c === treasureCoord) type = 'treasure';
-    else if (c === shopCoord) type = 'shop';
-    else if (c === hazardCoord) type = 'hazard';
+    else type = assigned.get(c) ?? 'combat';
 
     const doors: Array<'N' | 'S' | 'E' | 'W'> = [];
     for (const d of DIRS) {
@@ -328,8 +408,15 @@ export function generateChapterFloor(
             : 0;
 
     const enemyWaveIds: string[] = [];
+    let gauntletWave: number | undefined;
+    let gauntletSecondWaveIds: string[] | undefined;
+
     if (type === 'boss') {
       enemyWaveIds.push(chapter.bossId);
+    } else if (type === 'gauntlet') {
+      gauntletWave = 1;
+      enemyWaveIds.push(chapter.eliteId, rng.pick(chapter.enemyPool), rng.pick(chapter.enemyPool));
+      gauntletSecondWaveIds = [chapter.eliteId, rng.pick(chapter.enemyPool), rng.pick(chapter.enemyPool)];
     } else if (type === 'elite') {
       enemyWaveIds.push(chapter.eliteId);
       for (let i = 1; i < waveCount; i++) {
@@ -342,17 +429,26 @@ export function generateChapterFloor(
     }
 
     const hazards = generateHazardsForRoom(type, chapter.hazards, rng, id);
+    const initiallyCleared =
+      type === 'start' ||
+      type === 'treasure' ||
+      type === 'shop' ||
+      type === 'forge_altar' ||
+      type === 'law_switch';
 
     rooms.set(id, {
       id,
       gx: c.gx,
       gy: c.gy,
       type,
-      cleared: type === 'start' || type === 'treasure' || type === 'shop',
+      cleared: initiallyCleared,
       visited: type === 'start',
       doors,
       hazards,
       enemyWaveIds,
+      gauntletWave,
+      gauntletSecondWaveIds,
+      specialResolved: false,
       lawLabel: chapter.lawMod?.name
     });
   }

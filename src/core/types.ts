@@ -276,7 +276,22 @@ export type HazardType =
   | 'explosive_barrel'
   | 'refract_portal'
   | 'sacrifice_altar'
-  | 'law_zone';
+  | 'law_zone'
+  | 'gauntlet_sigil'
+  | 'forge_altar_prop'
+  | 'law_switch_prop';
+
+export interface BattlefieldLawSpec {
+  id: string;
+  name: string;
+  description: string;
+  cardGenBonus?: number;
+  projectileSpeedMul?: number;
+  critBonus?: number;
+  damageMul?: number;
+  verdictMultBonus?: number;
+  btGainMul?: number;
+}
 
 export interface ChapterDef {
   index: number;
@@ -371,7 +386,10 @@ export type RoomType =
   | 'treasure'
   | 'shop'
   | 'elite'
-  | 'boss';
+  | 'boss'
+  | 'gauntlet'
+  | 'forge_altar'
+  | 'law_switch';
 
 export interface HazardEntity {
   id: string;
@@ -402,6 +420,9 @@ export interface RoomNode {
   doors: Array<'N' | 'S' | 'E' | 'W'>;
   hazards: HazardEntity[];
   enemyWaveIds: string[];
+  gauntletWave?: number;
+  gauntletSecondWaveIds?: string[];
+  specialResolved?: boolean;
   lawLabel?: string;
   treasureOpened?: boolean;
 }
@@ -519,7 +540,17 @@ export interface DamageNumber {
 
 export interface RewardOption {
   id: string;
-  kind: 'card' | 'relic' | 'overlimit' | 'upgrade' | 'heal' | 'recharge';
+  kind:
+    | 'card'
+    | 'relic'
+    | 'overlimit'
+    | 'upgrade'
+    | 'heal'
+    | 'recharge'
+    | 'forge_upgrade'
+    | 'forge_transform'
+    | 'forge_recharge'
+    | 'law_switch';
   title: string;
   subtitle: string;
   description: string;
