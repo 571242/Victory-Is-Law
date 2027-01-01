@@ -132,7 +132,6 @@ describe('Weapon Stances, Backstab Rear-Arc, and Summon Graveyard (24 Cards)', (
     engine.input.aimY = 300;
 
     for (const cardId of WEAPON_STANCE_CARD_IDS) {
-      engine.projectiles.reset();
       engine.player.fireCooldown = 0;
       engine.player.x = 480;
       engine.player.y = 300;
@@ -141,6 +140,11 @@ describe('Weapon Stances, Backstab Rear-Arc, and Summon Graveyard (24 Cards)', (
       expect(stance).toBeTruthy();
       const expectedSpec = CARD_MAP.get(cardId)!.effects.setWeaponStance!;
       expect(stance!.spec.stanceId).toBe(expectedSpec.stanceId);
+
+      // Clear any card-play sequence combo projectiles before testing the primary volley
+      engine.projectiles.reset();
+      engine.player.x = 480;
+      engine.player.y = 300;
 
       // Fire one primary volley
       engine.input.fireHeld = true;
@@ -169,9 +173,9 @@ describe('Weapon Stances, Backstab Rear-Arc, and Summon Graveyard (24 Cards)', (
     engine.input.fireHeld = false;
 
     // Verify Ricochet Carbine spawns bouncing projectiles
-    engine.projectiles.reset();
     engine.player.fireCooldown = 0;
     playCardById(engine, 'weapon_ricochet_carbine_stance');
+    engine.projectiles.reset();
     engine.input.fireHeld = true;
     engine.step(1 / 60);
     engine.input.fireHeld = false;
