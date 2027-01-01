@@ -511,6 +511,200 @@ body {
   gap: 8px;
 }
 
+.magazine-telemetry-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgba(11, 17, 32, 0.88);
+  border: 1px solid #334155;
+  font-size: 0.7rem;
+}
+
+.mag-chamber-pill {
+  font-weight: 700;
+  color: #67e8f9;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(8, 145, 178, 0.22);
+  border: 1px solid rgba(34, 211, 238, 0.55);
+  white-space: nowrap;
+}
+
+.mag-chamber-pill.is-last-bullet {
+  color: #fed7aa;
+  background: rgba(234, 88, 12, 0.28);
+  border-color: #fb923c;
+  animation: lastBulletPulse 0.85s ease-in-out infinite;
+}
+
+.mag-chamber-pill.is-combo-pulse {
+  box-shadow: 0 0 10px rgba(192, 132, 252, 0.75);
+  border-color: #c084fc;
+}
+
+.mag-gauge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mag-gauge-label {
+  color: #94a3b8;
+  font-weight: 600;
+}
+
+.mag-bar-track {
+  width: 72px;
+  height: 7px;
+  border-radius: 999px;
+  background: #1e293b;
+  border: 1px solid #475569;
+  overflow: hidden;
+}
+
+.mag-recoil-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #22d3ee, #34d399);
+  transition: width 60ms linear;
+}
+
+.mag-recoil-fill.band-kick {
+  background: linear-gradient(90deg, #f59e0b, #fb923c);
+}
+
+.mag-recoil-fill.band-overload {
+  background: linear-gradient(90deg, #f97316, #f43f5e);
+}
+
+.mag-reload-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #06b6d4, #38bdf8);
+  transition: width 50ms linear;
+}
+
+.mag-reload-fill.is-reloading {
+  background: linear-gradient(90deg, #f59e0b, #fde047);
+}
+
+.mag-reload-fill.is-snapped {
+  background: linear-gradient(90deg, #34d399, #67e8f9);
+}
+
+.mag-gauge-state {
+  min-width: 34px;
+  font-weight: 700;
+  color: #cbd5e1;
+}
+
+.mag-gauge-state.band-kick {
+  color: #fbbf24;
+}
+
+.mag-gauge-state.band-overload {
+  color: #fb7185;
+}
+
+.magazine-strip {
+  align-items: stretch;
+  gap: 6px;
+}
+
+.card-order-pip {
+  display: inline-block;
+  padding: 0 4px;
+  margin-right: 2px;
+  border-radius: 4px;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid #475569;
+  color: #e2e8f0;
+  font-size: 0.64rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.chamber-badge {
+  display: inline-block;
+  margin-left: 5px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(34, 211, 238, 0.24);
+  border: 1px solid #22d3ee;
+  color: #67e8f9;
+  font-size: 0.62rem;
+  vertical-align: middle;
+}
+
+.card-btn.is-chambered {
+  border-color: #22d3ee;
+  box-shadow: 0 0 0 1px rgba(34, 211, 238, 0.55), 0 0 14px rgba(34, 211, 238, 0.28);
+}
+
+@keyframes lastBulletPulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 1px rgba(251, 146, 60, 0.65), 0 0 8px rgba(244, 63, 94, 0.4);
+  }
+  50% {
+    box-shadow: 0 0 0 2px rgba(251, 146, 60, 0.95), 0 0 18px rgba(244, 63, 94, 0.78);
+  }
+}
+
+.card-btn.magazine-last-bullet {
+  border-color: #fb923c;
+  animation: lastBulletPulse 0.95s ease-in-out infinite;
+}
+
+.card-btn.magazine-last-bullet .chamber-badge {
+  background: rgba(244, 63, 94, 0.28);
+  border-color: #fb923c;
+  color: #fed7aa;
+}
+
+.magazine-link-connector {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 0 1px;
+  user-select: none;
+}
+
+.magazine-link-connector .link-line {
+  width: 2px;
+  height: 14px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(34, 211, 238, 0.25), rgba(192, 132, 252, 0.85));
+}
+
+.magazine-link-connector .link-tag {
+  font-size: 0.6rem;
+  font-weight: 700;
+  padding: 1px 4px;
+  border-radius: 4px;
+  color: #e9d5ff;
+  background: rgba(88, 28, 135, 0.6);
+  border: 1px solid #c084fc;
+  white-space: nowrap;
+}
+
+.magazine-link-connector.tier-chain .link-tag {
+  color: #a7f3d0;
+  background: rgba(6, 78, 59, 0.65);
+  border-color: #34d399;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mag-chamber-pill.is-last-bullet,
+  .card-btn.magazine-last-bullet,
+  .card-btn.card-warn-low {
+    animation: none;
+  }
+}
+
 .card-btn {
   position: relative;
   overflow: hidden;

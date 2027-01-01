@@ -38,6 +38,10 @@ export interface ComputedPlayerStats {
   autoChainNext: boolean;
   onHitGenerateSpecs?: OnHitGenerateStatSpec[];
   volatileOverdrawDamageMul?: number;
+  rearCritGuaranteed?: boolean;
+  rearCritMulAdd?: number;
+  nextRearVolleyMul?: number;
+  soulLinkPerEchoMul?: number;
 }
 
 export interface ArenaPoint {
@@ -77,6 +81,10 @@ export function computePlayerStats(
   let volatileOverdrawDamageMul = 0;
   const onHitGenerateSpecs: OnHitGenerateStatSpec[] = out?.onHitGenerateSpecs ?? [];
   onHitGenerateSpecs.length = 0;
+  let rearCritGuaranteed = false;
+  let rearCritMulAdd = 0;
+  let nextRearVolleyMul = 1;
+  let soulLinkPerEchoMul = 0;
 
   for (const r of player.relics) {
     const def = RELIC_MAP.get(r.id);
@@ -150,6 +158,14 @@ export function computePlayerStats(
         safeNum(sp.volatileOverdrawDamageMul, 0)
       );
     }
+    if (sp.rearCritGuaranteed) rearCritGuaranteed = true;
+    if (sp.rearCritMulAdd) rearCritMulAdd = safeAdd(rearCritMulAdd, sp.rearCritMulAdd);
+    if (sp.nextRearVolleyMul && sp.nextRearVolleyMul > 1) {
+      nextRearVolleyMul = safeMul(nextRearVolleyMul, sp.nextRearVolleyMul);
+    }
+    if (sp.soulLinkPerEchoMul) {
+      soulLinkPerEchoMul = safeAdd(soulLinkPerEchoMul, sp.soulLinkPerEchoMul);
+    }
   }
 
   if (critChance > 1) {
@@ -179,7 +195,11 @@ export function computePlayerStats(
     verdictMultBonus: 0,
     autoChainNext: false,
     onHitGenerateSpecs,
-    volatileOverdrawDamageMul: 0
+    volatileOverdrawDamageMul: 0,
+    rearCritGuaranteed: false,
+    rearCritMulAdd: 0,
+    nextRearVolleyMul: 1,
+    soulLinkPerEchoMul: 0
   };
   target.damageMul = safeNum(damageMul, 1);
   target.critChance = Math.max(0, Math.min(1, critChance));
@@ -202,6 +222,10 @@ export function computePlayerStats(
   target.autoChainNext = autoChainNext;
   target.onHitGenerateSpecs = onHitGenerateSpecs;
   target.volatileOverdrawDamageMul = Math.min(8, Math.max(0, safeNum(volatileOverdrawDamageMul, 0)));
+  target.rearCritGuaranteed = rearCritGuaranteed;
+  target.rearCritMulAdd = safeNum(rearCritMulAdd, 0);
+  target.nextRearVolleyMul = Math.max(1, safeNum(nextRearVolleyMul, 1));
+  target.soulLinkPerEchoMul = safeNum(soulLinkPerEchoMul, 0);
   return target;
 }
 
@@ -267,6 +291,7 @@ export function spawnEnemyEntity(
     phaseTimer: 0,
     telegraphSec: 0,
     telegraphAngle: 0,
+    facingAngle: Math.PI,
     shieldAngle: def.pattern === 'boss_arbiter' ? Math.PI : undefined,
     invulnSec: 0,
     vulnerableSec: 0,

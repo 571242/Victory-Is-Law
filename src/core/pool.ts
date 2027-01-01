@@ -54,6 +54,10 @@ export class ProjectilePool {
       p.active = false;
       p.resonanceCount = 0;
       p.fromOverdraw = false;
+      p.aoeRadius = undefined;
+      p.flankCurve = undefined;
+      p.applyRearVulnerableMul = undefined;
+      p.applyRearVulnerableSec = undefined;
       p.hitIds.clear();
       this.freeList.push(p);
     }
@@ -134,6 +138,10 @@ export class ProjectilePool {
     slot.orbitRadius = init.orbitRadius;
     slot.delayDetonateSec = init.delayDetonateSec;
     slot.isLaser = init.isLaser;
+    slot.aoeRadius = init.aoeRadius;
+    slot.flankCurve = init.flankCurve;
+    slot.applyRearVulnerableMul = init.applyRearVulnerableMul;
+    slot.applyRearVulnerableSec = init.applyRearVulnerableSec;
     slot.condensedCount = 1;
     slot.resonanceCount = initResonance;
     slot.fromOverdraw = Boolean(init.fromOverdraw);
@@ -149,6 +157,10 @@ export class ProjectilePool {
     p.active = false;
     p.resonanceCount = 0;
     p.fromOverdraw = false;
+    p.aoeRadius = undefined;
+    p.flankCurve = undefined;
+    p.applyRearVulnerableMul = undefined;
+    p.applyRearVulnerableSec = undefined;
     p.hitIds.clear();
     const idx = this.activeItems.indexOf(p);
     if (idx >= 0) {
