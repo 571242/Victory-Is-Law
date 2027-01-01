@@ -56,6 +56,14 @@ import {
 import { GameEventBus } from './eventBus.ts';
 import { LastShotController } from './lastShot.ts';
 import {
+  applyCardGrowthTargets,
+  computeGrowthScale,
+  computeSpendPointsOutcome,
+  getDominantSubArchetype,
+  growHandCardsOnKill,
+  selectAffinityRewardCards
+} from './subArchetypeMechanics.ts';
+import {
   ARENA_H,
   ARENA_W,
   WALL_PAD,
@@ -471,6 +479,7 @@ export class GameEngine {
       this.player.comboCount += 1;
       this.player.comboTimer = 3.5;
       chargeKillSpecialCards(this.deck, isBoss ? 4 : 1);
+      growHandCardsOnKill(this.deck, isBoss, this.bus);
       const st = this.getStats();
       this.player.bulletTime = Math.min(
         this.getMaxBulletTime(),
@@ -1713,9 +1722,10 @@ export class GameEngine {
     const prevRecord = prevHist.length > 0 ? prevHist[prevHist.length - 1] : null;
     const seqEval = this.sequenceCombo.evaluateCardPlay(def, slotIndex, fromAnchored);
     const fusionPower = computeFusionPowerScale(card.fusionTier);
+    const growthPower = computeGrowthScale(card.growthStacks);
     let levelScale = safeMul(
-      1 + card.upgradeLevel * 0.28 + card.overlimitStacks * 0.45,
-      fusionPower
+      safeMul(1 + card.upgradeLevel * 0.28 + card.overlimitStacks * 0.45, fusionPower),
+      growthPower
     );
     const fx = def.effects;
     if (
@@ -2028,6 +2038,63 @@ export class GameEngine {
     fromOverdraw = false
   ): void {
       let effectiveScale = levelScale;
+      if (fx.verdictCharge) {
+        const addStacks = fx.verdictCharge.stacks + Math.floor(card.upgradeLevel);
+        this.player.verdictStacks = Math.min(35, this.player.verdictStacks + addStacks);
+        this.player.verdictMult = Math.max(
+          this.player.verdictMult,
+          fx.verdictCharge.multPerStack
+        );
+      }
+      if (fx.spendPoints) {
+        const spendOutcome = computeSpendPointsOutcome(this.player.verdictStacks, fx.spendPoints);
+        if (spendOutcome.spent > 0) {
+          this.player.verdictStacks = spendOutcome.remaining;
+          if (spendOutcome.damageMul > 1) {
+            effectiveScale = safeMul(effectiveScale, spendOutcome.damageMul);
+          }
+          if (spendOutcome.shieldGain > 0) {
+            this.player.shield = Math.min(
+              this.player.maxHp * 1.5,
+              this.player.shield + spendOutcome.shieldGain
+            );
+          }
+          if (spendOutcome.energyGain > 0) {
+            this.player.energy = Math.min(
+              this.player.maxEnergy + 3,
+              safeAdd(this.player.energy, spendOutcome.energyGain)
+            );
+          }
+          if (spendOutcome.drawCount > 0) {
+            this.drawAndTriggerAutoCards(spendOutcome.drawCount);
+          }
+          if (spendOutcome.growthStacksToInfuse > 0) {
+            applyCardGrowthTargets(
+              this.deck,
+              card,
+              { target: 'hand_random', stacks: spendOutcome.growthStacksToInfuse },
+              this.rng,
+              this.bus,
+              `${card.defId}:spend_points`
+            );
+          }
+          this.bus.emit('onPointsSpent', {
+            cardId: card.defId,
+            spent: spendOutcome.spent,
+            remaining: spendOutcome.remaining,
+            damageMul: spendOutcome.damageMul
+          });
+          this.bursts.push({
+            x: this.player.x,
+            y: this.player.y,
+            radius: 56 + spendOutcome.spent * 6,
+            color: '#c084fc',
+            age: 0,
+            maxAge: 0.28,
+            kind: 'ring'
+          });
+        }
+      }
       if (fx.handDump && this.lastShot.enterFrameRecursion()) {
         try {
           const dump = fx.handDump;
@@ -2270,14 +2337,6 @@ export class GameEngine {
           this.player.bulletTime + fx.gainBulletTime * st.btGainMul
         );
       }
-      if (fx.verdictCharge) {
-        const addStacks = fx.verdictCharge.stacks + Math.floor(card.upgradeLevel);
-        this.player.verdictStacks = Math.min(35, this.player.verdictStacks + addStacks);
-        this.player.verdictMult = Math.max(
-          this.player.verdictMult,
-          fx.verdictCharge.multPerStack
-        );
-      }
       if (fx.tactical) {
         this.resolveTacticalEffect(fx.tactical, levelScale, fromOverdraw);
       }
@@ -2303,6 +2362,34 @@ export class GameEngine {
       }
       if (fx.reviveSummon) {
         this.resolveReviveSummon(fx.reviveSummon, levelScale, card.upgradeLevel);
+      }
+      if (fx.cardGrowth) {
+        if (fx.cardGrowth.shieldPerStack && (card.growthStacks ?? 0) > 0) {
+          const shieldBonus = Math.min(
+            120,
+            Math.round(safeMul(card.growthStacks ?? 0, fx.cardGrowth.shieldPerStack))
+          );
+          this.player.shield = Math.min(this.player.maxHp * 1.5, this.player.shield + shieldBonus);
+        }
+        const grown = applyCardGrowthTargets(
+          this.deck,
+          card,
+          fx.cardGrowth,
+          this.rng,
+          this.bus,
+          card.defId
+        );
+        if (grown.length > 0) {
+          this.bursts.push({
+            x: this.player.x,
+            y: this.player.y,
+            radius: 44,
+            color: '#4ade80',
+            age: 0,
+            maxAge: 0.24,
+            kind: 'ring'
+          });
+        }
       }
       if (!skipSelfDamage && fx.selfDamage && fx.selfDamage > 0) {
         this.damagePlayer(fx.selfDamage, true);
@@ -5052,9 +5139,9 @@ export class GameEngine {
           (c.lifecycle === 'STANDARD' || c.lifecycle === 'SPECIAL') &&
           (c.archetype === this.player.archetype || c.archetype === 'universal')
       );
-      const copy = [...candidates];
-      this.rng.shuffle(copy);
-      for (const c of copy.slice(0, 3)) {
+      const dominantSub = getDominantSubArchetype(this.deck, this.player.relics);
+      const picked = selectAffinityRewardCards(candidates, dominantSub, 3, this.rng);
+      for (const c of picked) {
         const lifeTag =
           c.lifecycle === 'SPECIAL'
             ? `特殊 · ${c.specialRule}`

@@ -1,5 +1,15 @@
 export type ArchetypeId = 'barrage' | 'cascade' | 'swarm' | 'verdict';
 
+export type SubArchetypeId =
+  | 'discard'
+  | 'swap'
+  | 'growth'
+  | 'point_stack'
+  | 'resurrect'
+  | 'weapon'
+  | 'backstab'
+  | 'chain';
+
 export type PlayMode =
   | 'RAPID_WEAVE'
   | 'INSTANT_CHAIN'
@@ -120,7 +130,9 @@ export type GameEventName =
   | 'onChamberRotated'
   | 'onSequenceCombo'
   | 'onLastCardPlayed'
-  | 'onHandEmpty';
+  | 'onHandEmpty'
+  | 'onCardGrowth'
+  | 'onPointsSpent';
 
 export type SequenceHookId =
   | 'eject_shrapnel_casing'
@@ -387,6 +399,33 @@ export interface LastShotAmplifyEffectSpec {
   loopCardId?: string;
 }
 
+export interface CardGrowthEffectSpec {
+  target: 'self' | 'hand_all' | 'hand_random' | 'deck_random' | 'growth_tagged';
+  stacks: number;
+  maxStacks?: number;
+  /** Optional kill-triggered passive growth while this card is in hand. */
+  growOnKill?: number;
+  /** Optional shield gained per current growth stack on the played card. */
+  shieldPerStack?: number;
+}
+
+export interface SpendPointEffectSpec {
+  /** Maximum stacks to spend from the player's spendable verdict stack pool. */
+  maxSpend: number;
+  /** Minimum stacks required before spending triggers (defaults to 1). */
+  minSpend?: number;
+  /** Bonus damage multiplier added per spent stack (e.g. 0.25 => +25% per stack). */
+  damageMulPerPoint?: number;
+  /** Shield gained per spent stack. */
+  shieldPerPoint?: number;
+  /** Energy refunded per spent stack. */
+  energyPerPoint?: number;
+  /** Cards drawn per N spent stacks (rounded down, capped at 3). */
+  drawPerPoints?: number;
+  /** Growth stacks infused into a random hand card per spent stack. */
+  growthPerPoint?: number;
+}
+
 export interface CardEffectBundle {
   fireProjectile?: ProjectileEffectSpec;
   addAttackMod?: AttackModEffectSpec;
@@ -408,6 +447,8 @@ export interface CardEffectBundle {
   reviveSummon?: ReviveSummonEffectSpec;
   handDump?: HandDumpEffectSpec;
   lastShotAmplify?: LastShotAmplifyEffectSpec;
+  cardGrowth?: CardGrowthEffectSpec;
+  spendPoints?: SpendPointEffectSpec;
 }
 
 export interface CardDef {
@@ -417,6 +458,8 @@ export interface CardDef {
   lifecycle: CardLifecycle;
   category: CardCategory;
   archetype: ArchetypeId | 'universal';
+  /** Optional secondary playstyle tag for sub-archetype synergy and reward affinity. */
+  subArchetype?: SubArchetypeId;
   rarity: CardRarity;
   cost: number;
   cooldownSec?: number;
@@ -466,6 +509,8 @@ export interface CardInstance {
   fusionTier?: number;
   /** Safe duration multiplier applied to forged card effects. */
   durationScale?: number;
+  /** Bounded permanent per-card growth stacks accumulated across the run. */
+  growthStacks?: number;
 }
 
 export interface SynthesisRecipeDef {
@@ -678,6 +723,8 @@ export interface RelicDef {
   nameEn: string;
   spriteId: string;
   archetype: ArchetypeId | 'universal';
+  /** Optional secondary playstyle tag for sub-archetype synergy and reward affinity. */
+  subArchetype?: SubArchetypeId;
   /** Optional cross-archetype pair list enabling hybrid reward offers to all listed archetypes. */
   hybridArchetypes?: ArchetypeId[];
   overlimit: boolean;
