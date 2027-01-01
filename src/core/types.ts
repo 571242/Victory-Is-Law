@@ -1112,6 +1112,12 @@ export interface InputState {
   bulletTimeHeld: boolean;
 }
 
+export interface WeaponStanceSnapshotState {
+  stanceId: WeaponStanceId;
+  name: string;
+  sustainedShots: number;
+}
+
 export interface EngineSnapshot {
   phase: GamePhase;
   mode: GameMode;
@@ -1161,6 +1167,12 @@ export interface EngineSnapshot {
   chamberCardId: string | null;
   cardsOverdrawn: number;
   overdrawFlashActive: boolean;
+  weaponStance: WeaponStanceSnapshotState | null;
+  summonGraveyardCount: number;
+  rearCritGuaranteed: boolean;
+  maxGrowthStacks: number;
+  totalGrowthStacks: number;
+  spendPointsReady: number;
   synthesis: SynthesisSnapshotState;
   stats: RunStats;
 }

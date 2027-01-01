@@ -5659,6 +5659,40 @@ export class GameEngine {
       st.damageMul,
       st.critMul
     );
+
+    let maxGrowthStacks = 0;
+    let totalGrowthStacks = 0;
+    const allDeckCards = [
+      ...this.deck.anchored,
+      ...this.deck.hand,
+      ...this.deck.drawPile,
+      ...this.deck.discardPile
+    ];
+    for (const c of allDeckCards) {
+      const g = Math.max(0, Math.floor(safeNum(c.growthStacks ?? 0, 0)));
+      if (g > 0) {
+        if (g > maxGrowthStacks) maxGrowthStacks = g;
+        totalGrowthStacks = Math.floor(safeAdd(totalGrowthStacks, g));
+      }
+    }
+
+    let spendPointsReady = 0;
+    for (const c of [...this.deck.hand, ...this.deck.anchored]) {
+      const spendSpec = getCardDef(c.defId).effects.spendPoints;
+      if (spendSpec && computeSpendPointsOutcome(this.player.verdictStacks, spendSpec).spent > 0) {
+        spendPointsReady++;
+      }
+    }
+
+    const activeStance = this.player.weaponStance;
+    const weaponStance = activeStance
+      ? {
+          stanceId: activeStance.spec.stanceId,
+          name: activeStance.spec.name,
+          sustainedShots: Math.max(0, Math.floor(safeNum(activeStance.sustainedShots, 0)))
+        }
+      : null;
+
     return {
       phase: this.phase,
       mode: this.mode,
@@ -5712,6 +5746,12 @@ export class GameEngine {
       chamberCardId: this.deck.hand[0]?.defId ?? null,
       cardsOverdrawn: this.stats.cardsOverdrawn,
       overdrawFlashActive: this.overdrawFlashTimer > 0,
+      weaponStance,
+      summonGraveyardCount: this.summonGraveyard.length,
+      rearCritGuaranteed: Boolean(st.rearCritGuaranteed),
+      maxGrowthStacks,
+      totalGrowthStacks,
+      spendPointsReady,
       synthesis: (() => {
         const pairs = this.getSynthesisPairs();
         const first = pairs[0];

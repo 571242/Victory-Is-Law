@@ -4,8 +4,20 @@ import {
   getQualitativeBallisticsCues,
   resolveBallisticsForCard
 } from '../core/magazine.ts';
+import {
+  MAX_CARD_GROWTH_STACKS,
+  computeGrowthScale,
+  computeSpendPointsOutcome
+} from '../core/subArchetypeMechanics.ts';
 import { detectComboPairLinks } from '../core/tactileFeedback.ts';
-import type { ArchetypeId, CardCategory, CardInstance, GameMode } from '../core/types.ts';
+import type {
+  ArchetypeId,
+  CardCategory,
+  CardDef,
+  CardInstance,
+  EngineSnapshot,
+  GameMode
+} from '../core/types.ts';
 import { ARCHETYPES, ARCHETYPE_LIST, RELIC_MAP, getCardDef } from '../data/index.ts';
 
 export const CARD_CATEGORY_LABELS: Record<CardCategory, string> = {
@@ -448,7 +460,7 @@ export class GameHud {
 
     this.syncMinimap(engine);
     this.syncOverdrawFlash(snap.cardsOverdrawn, snap.overdrawFlashActive);
-    this.syncArchetypeStrip(engine, snap.cardsOverdrawn);
+    this.syncArchetypeStrip(engine, snap);
     this.syncMagazineTelemetry(engine);
     this.syncChamberBar(engine);
     this.syncCards(engine);
@@ -523,10 +535,11 @@ export class GameHud {
     this.cardDock.classList.toggle('overdraw-flash', showFlash);
   }
 
-  private syncArchetypeStrip(engine: GameEngine, cardsOverdrawn = engine.stats.cardsOverdrawn): void {
+  private syncArchetypeStrip(engine: GameEngine, snap: EngineSnapshot = engine.getSnapshot()): void {
     const p = engine.player;
     const st = engine.getStats();
     const arch = ARCHETYPES[p.archetype];
+    const cardsOverdrawn = snap.cardsOverdrawn;
     const ephCount = engine.deck.hand.filter(
       (c) => getCardDef(c.defId).lifecycle === 'EPHEMERAL'
     ).length;
@@ -538,11 +551,44 @@ export class GameHud {
       0,
       Math.min(100, Math.round((mag.barrelHeat / Math.max(1, mag.maxHeat)) * 100))
     );
-    const sig = `${p.archetype}|${p.comboCount}|${p.activeMods.length}|${st.bonusProjectiles}|${st.bounceAdd}|${heatPct}|${mag.comboTier}|${ephCount}|${engine.stats.ephemeralGenerated}|${cardsOverdrawn}|${engine.summons.length}|${st.summonCap}|${p.verdictStacks}|${verdictPreview}`;
+    const weaponSig = snap.weaponStance
+      ? `${snap.weaponStance.stanceId}:${snap.weaponStance.sustainedShots}`
+      : '';
+    const sig = `${p.archetype}|${p.comboCount}|${p.activeMods.length}|${st.bonusProjectiles}|${st.bounceAdd}|${heatPct}|${mag.comboTier}|${ephCount}|${engine.stats.ephemeralGenerated}|${cardsOverdrawn}|${engine.summons.length}|${st.summonCap}|${p.verdictStacks}|${verdictPreview}|${weaponSig}|${snap.summonGraveyardCount}|${snap.rearCritGuaranteed ? 1 : 0}|${snap.totalGrowthStacks}|${snap.maxGrowthStacks}|${snap.spendPointsReady}`;
     if (sig === this.lastStatusSig) return;
     this.lastStatusSig = sig;
 
     const overdrawMetric = `<span class="strip-metric strip-overdraw${cardsOverdrawn > 0 ? ' is-active' : ''}" id="hud-overdraw-metric">爆牌 <strong>${cardsOverdrawn}</strong></span>`;
+    const contextualPills: string[] = [];
+    if (snap.weaponStance) {
+      const shotsSuffix =
+        snap.weaponStance.sustainedShots > 0 ? ` · 连射 ${snap.weaponStance.sustainedShots}` : '';
+      contextualPills.push(
+        `<span class="strip-metric strip-pill strip-pill-weapon" id="hud-weapon-stance-pill">姿态 <strong>${snap.weaponStance.name}</strong>${shotsSuffix}</span>`
+      );
+    }
+    if (snap.summonGraveyardCount > 0) {
+      contextualPills.push(
+        `<span class="strip-metric strip-pill strip-pill-graveyard" id="hud-graveyard-pill">召唤墓地 <strong>${snap.summonGraveyardCount}</strong></span>`
+      );
+    }
+    if (snap.rearCritGuaranteed) {
+      contextualPills.push(
+        `<span class="strip-metric strip-pill strip-pill-backstab" id="hud-rear-crit-pill">背刺必暴 <strong>就绪</strong></span>`
+      );
+    }
+    if (snap.totalGrowthStacks > 0) {
+      const maxSuffix = snap.maxGrowthStacks > 0 ? ` (最高${snap.maxGrowthStacks})` : '';
+      contextualPills.push(
+        `<span class="strip-metric strip-pill strip-pill-growth" id="hud-growth-pill">成长 <strong>${snap.totalGrowthStacks}层</strong>${maxSuffix}</span>`
+      );
+    }
+    if (snap.spendPointsReady > 0) {
+      contextualPills.push(
+        `<span class="strip-metric strip-pill strip-pill-spend" id="hud-spend-points-pill">耗点就绪 <strong>${snap.spendPointsReady}张</strong> (${snap.verdictStacks}点)</span>`
+      );
+    }
+    const contextualPillsHtml = contextualPills.join('');
 
     if (p.archetype === 'barrage') {
       const heatStatus =
@@ -562,6 +608,7 @@ export class GameHud {
         <span class="strip-metric${mag.comboTier >= 2 ? ' strip-highlight' : ''}">弹夹连段 <strong>${comboLabel}</strong></span>
         <span class="strip-metric">拖拽手牌或按 <strong>Z / R</strong> 调序</span>
         ${overdrawMetric}
+        ${contextualPillsHtml}
       `;
     } else if (p.archetype === 'cascade') {
       this.elArchetypeStrip.innerHTML = `
@@ -570,6 +617,7 @@ export class GameHud {
         <span class="strip-metric">手中临时牌 <strong>${ephCount}</strong> 张</span>
         <span class="strip-metric">累计衍生 <strong>${engine.stats.ephemeralGenerated}</strong></span>
         ${overdrawMetric}
+        ${contextualPillsHtml}
       `;
     } else if (p.archetype === 'swarm') {
       const cap = Math.max(1, st.summonCap);
@@ -582,6 +630,7 @@ export class GameHud {
         </span>
         <span class="strip-metric">连击 <strong>${p.comboCount}</strong></span>
         ${overdrawMetric}
+        ${contextualPillsHtml}
       `;
     } else {
       const readySlash = p.verdictStacks >= 2;
@@ -593,6 +642,7 @@ export class GameHud {
         </span>
         <span class="strip-metric">连击 <strong>${p.comboCount}</strong></span>
         ${overdrawMetric}
+        ${contextualPillsHtml}
       `;
     }
   }
@@ -710,6 +760,47 @@ export class GameHud {
       card.fusionTier && card.fusionTier > 0
         ? `<div class="tooltip-meta"><span class="tooltip-ready">⚒ 锻造阶位 T${card.fusionTier} · 持续时长 ×${(card.durationScale ?? 1).toFixed(2)}</span></div>`
         : '';
+
+    const telemetryRows: string[] = [];
+    const growthStacks = Math.max(0, Math.floor(card.growthStacks ?? 0));
+    if (growthStacks > 0) {
+      const growthScale = computeGrowthScale(growthStacks);
+      telemetryRows.push(
+        `<div class="tooltip-telemetry-row is-growth">成长层数 <strong>+${growthStacks}</strong> · 实时威力 <strong>×${growthScale.toFixed(2)}</strong></div>`
+      );
+    } else if (def.effects.cardGrowth) {
+      const maxG = def.effects.cardGrowth.maxStacks ?? MAX_CARD_GROWTH_STACKS;
+      telemetryRows.push(
+        `<div class="tooltip-telemetry-row is-growth">成长潜能：当前 <strong>0/${maxG}</strong> 层（基础 ×1.00）</div>`
+      );
+    }
+
+    if (def.effects.spendPoints) {
+      const spend = computeSpendPointsOutcome(engine.player.verdictStacks, def.effects.spendPoints);
+      if (spend.spent > 0) {
+        const payouts: string[] = [];
+        if (spend.damageMul > 1) payouts.push(`伤害 ×${spend.damageMul.toFixed(2)}`);
+        if (spend.shieldGain > 0) payouts.push(`护盾 +${spend.shieldGain}`);
+        if (spend.energyGain > 0) payouts.push(`能量 +${Number(spend.energyGain.toFixed(1))}`);
+        if (spend.drawCount > 0) payouts.push(`抽牌 +${spend.drawCount}`);
+        if (spend.growthStacksToInfuse > 0) {
+          payouts.push(`成长注能 +${spend.growthStacksToInfuse}层`);
+        }
+        telemetryRows.push(
+          `<div class="tooltip-telemetry-row is-spend is-ready">耗点预估（消耗 <strong>${spend.spent}</strong>/${engine.player.verdictStacks} 点，余 ${spend.remaining}）：<strong>${payouts.join(' · ') || '已就绪'}</strong></div>`
+        );
+      } else {
+        const minSpend = Math.max(1, Math.floor(def.effects.spendPoints.minSpend ?? 1));
+        telemetryRows.push(
+          `<div class="tooltip-telemetry-row is-spend">耗点预估：需至少 <strong>${minSpend}</strong> 点（当前 ${engine.player.verdictStacks} 点，暂按基础效果打出）</div>`
+        );
+      }
+    }
+    const telemetryBlock =
+      telemetryRows.length > 0
+        ? `<div class="tooltip-telemetry">${telemetryRows.join('')}</div>`
+        : '';
+
     this.elTooltip.innerHTML = `
       <div class="tooltip-head">
         <strong class="tooltip-title">${def.name}${card.upgradeLevel > 0 ? ` +${card.upgradeLevel}` : ''}</strong>
@@ -721,6 +812,7 @@ export class GameHud {
         <span class="${ready ? 'tooltip-ready' : 'tooltip-blocked'}">${ready ? '可打出' : '条件未满'}</span>
       </div>
       ${forgeLine}
+      ${telemetryBlock}
       ${ballisticRow}
       <p class="tooltip-desc">${displayDesc}</p>
     `;
@@ -803,6 +895,43 @@ export class GameHud {
     }
   }
 
+  private buildCardTelemetryBadges(
+    card: CardInstance,
+    def: CardDef,
+    verdictStacks: number
+  ): string {
+    const badges: string[] = [];
+    const growthStacks = Math.max(0, Math.floor(card.growthStacks ?? 0));
+    if (growthStacks > 0) {
+      badges.push(`<span class="card-telemetry-badge badge-growth">成长+${growthStacks}</span>`);
+    }
+    if (def.effects.spendPoints) {
+      const outcome = computeSpendPointsOutcome(verdictStacks, def.effects.spendPoints);
+      if (outcome.spent > 0) {
+        let primary = '';
+        if (outcome.damageMul > 1) {
+          primary = `×${outcome.damageMul.toFixed(2)}`;
+        } else if (outcome.shieldGain > 0) {
+          primary = `+${outcome.shieldGain}盾`;
+        } else if (outcome.energyGain > 0) {
+          primary = `+${Number(outcome.energyGain.toFixed(1))}能`;
+        } else if (outcome.drawCount > 0) {
+          primary = `抽${outcome.drawCount}`;
+        } else if (outcome.growthStacksToInfuse > 0) {
+          primary = `+${outcome.growthStacksToInfuse}成长`;
+        }
+        badges.push(
+          `<span class="card-telemetry-badge badge-spend is-ready">耗${outcome.spent}点${primary ? ` ${primary}` : ''}</span>`
+        );
+      } else {
+        const minSpend = Math.max(1, Math.floor(def.effects.spendPoints.minSpend ?? 1));
+        badges.push(`<span class="card-telemetry-badge badge-spend">需${minSpend}点</span>`);
+      }
+    }
+    if (badges.length === 0) return '';
+    return `<div class="card-telemetry-badges">${badges.join('')}</div>`;
+  }
+
   private syncCards(engine: GameEngine): void {
     if (
       this.selectedSynthUid &&
@@ -818,6 +947,7 @@ export class GameHud {
       engine.player.archetype,
       engine.player.magazine.comboTier,
       engine.player.bulletTimeActive ? 1 : 0,
+      engine.player.verdictStacks,
       engine.deck.drawPile.length,
       engine.deck.discardPile.length,
       engine.deck.exhaustCount,
@@ -828,12 +958,15 @@ export class GameHud {
       engine.stats.cardsSynthesized,
       synthFlash,
       engine.deck.anchored
-        .map((c) => `${c.uid}:${c.upgradeLevel}:${Math.ceil(c.cooldownRemaining * 5)}`)
+        .map(
+          (c) =>
+            `${c.uid}:${c.upgradeLevel}:${Math.ceil(c.cooldownRemaining * 5)}:${c.growthStacks ?? 0}`
+        )
         .join(','),
       engine.deck.hand
         .map(
           (c) =>
-            `${c.uid}:${c.upgradeLevel}:${c.remainingUses ?? 'inf'}:${c.playsUntilExpire ?? 'n'}:${c.killCharge}:${c.fusionTier ?? 0}:${c.durationScale ?? 1}`
+            `${c.uid}:${c.upgradeLevel}:${c.remainingUses ?? 'inf'}:${c.playsUntilExpire ?? 'n'}:${c.killCharge}:${c.fusionTier ?? 0}:${c.durationScale ?? 1}:${c.growthStacks ?? 0}`
         )
         .join(',')
     ].join('|');
@@ -918,11 +1051,17 @@ export class GameHud {
       btn.type = 'button';
       btn.className = `card-btn lifecycle-${def.lifecycle}${card.cooldownRemaining > 0 ? ' is-cooling' : ''}`;
       if (!ready) btn.setAttribute('aria-disabled', 'true');
+      const anchoredTelemetryBadges = this.buildCardTelemetryBadges(
+        card,
+        def,
+        engine.player.verdictStacks
+      );
       btn.innerHTML = `
         <span class="card-cd-overlay" style="height:${cdPct}%" aria-hidden="true"></span>
         <div class="card-head"><span class="card-key">[${key}] ∞固定</span><span class="card-cost">${card.cooldownRemaining > 0 ? `${card.cooldownRemaining.toFixed(1)}s` : `${def.cost}费`}</span></div>
         <div class="card-name">${def.name}${card.upgradeLevel > 0 ? `+${card.upgradeLevel}` : ''}</div>
         <div class="card-meta">${catLabel}</div>
+        ${anchoredTelemetryBadges}
         <div class="card-progress-track" aria-hidden="true"><div class="card-progress-fill${ready ? ' ready' : ''}" style="width:${progressPct}%"></div></div>
       `;
       btn.addEventListener('click', () => {
@@ -1023,6 +1162,12 @@ export class GameHud {
         ? `<span class="chamber-badge">${isFinalMagazineRound ? '尾弹!' : '膛内'}</span>`
         : '';
 
+      const telemetryBadges = this.buildCardTelemetryBadges(
+        card,
+        def,
+        engine.player.verdictStacks
+      );
+
       btn.innerHTML = `
         <div class="card-head">
           <span class="card-key"><span class="card-order-pip" aria-hidden="true">#${idx + 1}</span> ${isChamberFront ? `★[${idx + 1}${slotBadge}]` : `[${idx + 1}${slotBadge}]`} ${tag}</span>
@@ -1030,6 +1175,7 @@ export class GameHud {
         </div>
         <div class="card-name">${def.name}${card.upgradeLevel > 0 ? `+${card.upgradeLevel}` : ''}${chamberBadge}</div>
         <div class="card-meta">${badge} · ${catLabel}${hasSynthPair ? ' · ⚒' : ''}</div>
+        ${telemetryBadges}
         <div class="card-progress-track" aria-hidden="true"><div class="card-progress-fill${playable ? ' ready' : ''}" style="width:${progressPct}%"></div></div>
       `;
       btn.addEventListener('click', () => {

@@ -1287,3 +1287,157 @@ dialog::backdrop {
   box-shadow: 0 0 12px rgba(34, 211, 238, 0.45);
 }
 
+/* Sub-archetype Combat HUD Telemetry Pills, Card Badges, & Tooltip Rows */
+.strip-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1px solid #475569;
+  background: rgba(15, 23, 42, 0.92);
+  font-size: 0.72rem;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+.strip-pill-weapon {
+  border-color: #38bdf8;
+  background: rgba(14, 116, 144, 0.24);
+  color: #e0f2fe;
+}
+
+.strip-pill-weapon strong {
+  color: #7dd3fc;
+}
+
+.strip-pill-graveyard {
+  border-color: #a78bfa;
+  background: rgba(91, 33, 182, 0.28);
+  color: #ede9fe;
+}
+
+.strip-pill-graveyard strong {
+  color: #ddd6fe;
+}
+
+.strip-pill-backstab {
+  border-color: #fb7185;
+  background: rgba(159, 18, 57, 0.32);
+  color: #ffe4e6;
+}
+
+.strip-pill-backstab strong {
+  color: #fda4af;
+}
+
+.strip-pill-growth {
+  border-color: #34d399;
+  background: rgba(6, 95, 70, 0.32);
+  color: #d1fae5;
+}
+
+.strip-pill-growth strong {
+  color: #6ee7b7;
+}
+
+.strip-pill-spend {
+  border-color: #facc15;
+  background: rgba(161, 98, 7, 0.32);
+  color: #fef9c3;
+}
+
+.strip-pill-spend strong {
+  color: #fde047;
+}
+
+.card-telemetry-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin-top: 3px;
+}
+
+.card-telemetry-badge {
+  display: inline-block;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 0.62rem;
+  font-weight: 700;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.card-telemetry-badge.badge-growth {
+  background: rgba(6, 95, 70, 0.72);
+  border: 1px solid #34d399;
+  color: #d1fae5;
+}
+
+.card-telemetry-badge.badge-spend {
+  background: rgba(30, 41, 59, 0.9);
+  border: 1px solid #64748b;
+  color: #cbd5e1;
+}
+
+.card-telemetry-badge.badge-spend.is-ready {
+  background: rgba(161, 98, 7, 0.68);
+  border-color: #facc15;
+  color: #fef08a;
+}
+
+.tooltip-telemetry {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+
+.tooltip-telemetry-row {
+  padding: 4px 7px;
+  border-radius: 6px;
+  font-size: 0.72rem;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+  background: rgba(30, 41, 59, 0.72);
+  border: 1px solid #475569;
+  color: #e2e8f0;
+}
+
+.tooltip-telemetry-row.is-growth {
+  background: rgba(6, 78, 59, 0.42);
+  border-color: #10b981;
+  color: #d1fae5;
+}
+
+.tooltip-telemetry-row.is-growth strong {
+  color: #6ee7b7;
+}
+
+.tooltip-telemetry-row.is-spend {
+  background: rgba(30, 41, 59, 0.78);
+  border-color: #64748b;
+  color: #e2e8f0;
+}
+
+.tooltip-telemetry-row.is-spend.is-ready {
+  background: rgba(120, 53, 15, 0.46);
+  border-color: #f59e0b;
+  color: #fef9c3;
+}
+
+.tooltip-telemetry-row.is-spend.is-ready strong {
+  color: #fde047;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .strip-pill,
+  .card-telemetry-badge,
+  .tooltip-telemetry-row {
+    transition: none;
+    animation: none;
+  }
+}
+
+
