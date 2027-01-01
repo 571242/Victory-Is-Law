@@ -158,6 +158,53 @@ export class RenderRegistry {
     this.registerVector('proj_summon', drawPlayerProj('#fcd34d', '#f59e0b'));
     this.registerVector('proj_verdict', drawPlayerProj('#e879f9', '#c084fc'));
 
+    this.registerVector('proj_verdict_arc', (ctx, p) => {
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.angle ?? 0);
+      ctx.shadowColor = '#facc15';
+      ctx.shadowBlur = 16;
+      ctx.strokeStyle = '#f5d0fe';
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.arc(-p.radius * 0.4, 0, p.radius * 1.45, -0.95, 0.95);
+      ctx.stroke();
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(-p.radius * 0.2, 0, p.radius * 1.15, -0.75, 0.75);
+      ctx.stroke();
+    });
+
+    this.registerVector('proj_prism_lance', (ctx, p) => {
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.angle ?? 0);
+      ctx.shadowColor = '#22d3ee';
+      ctx.shadowBlur = 14;
+      ctx.fillStyle = '#a5f3fc';
+      ctx.beginPath();
+      ctx.moveTo(p.radius * 2.4, 0);
+      ctx.lineTo(-p.radius * 1.2, -p.radius * 0.65);
+      ctx.lineTo(-p.radius * 0.5, 0);
+      ctx.lineTo(-p.radius * 1.2, p.radius * 0.65);
+      ctx.closePath();
+      ctx.fill();
+    });
+
+    this.registerVector('proj_chrono_needle', (ctx, p) => {
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.angle ?? 0);
+      ctx.shadowColor = '#a855f7';
+      ctx.shadowBlur = 12;
+      ctx.fillStyle = '#e9d5ff';
+      ctx.beginPath();
+      ctx.moveTo(p.radius * 2.0, 0);
+      ctx.lineTo(0, -p.radius * 0.5);
+      ctx.lineTo(-p.radius * 1.4, 0);
+      ctx.lineTo(0, p.radius * 0.5);
+      ctx.closePath();
+      ctx.fill();
+    });
+
     this.registerVector('proj_laser', (ctx, p) => {
       ctx.translate(p.x, p.y);
       ctx.rotate(p.angle ?? 0);
@@ -287,6 +334,28 @@ export class RenderRegistry {
       ctx.lineTo(0, 0);
       ctx.lineTo(p.radius * 0.45, 0);
       ctx.stroke();
+    });
+
+    this.registerVector('summon_rail_turret', (ctx, p) => {
+      ctx.translate(p.x, p.y);
+      ctx.shadowColor = '#f59e0b';
+      ctx.shadowBlur = 16;
+      ctx.fillStyle = '#1e293b';
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      for (let i = 0; i < 8; i++) {
+        const a = (Math.PI * 2 * i) / 8;
+        const px = Math.cos(a) * (p.radius + 1);
+        const py = Math.sin(a) * (p.radius + 1);
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(-3, -p.radius * 0.7, 14, 6);
     });
 
     // Regular & elite enemies

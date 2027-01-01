@@ -340,7 +340,10 @@ export class GameHud {
       BLOOD_PACT: '血契免能',
       ECHO_REPEAT: '双重回响',
       ONLY_IN_BULLET_TIME: '仅限慢放',
-      CHARGE_ON_KILL: '击杀充能'
+      CHARGE_ON_KILL: '击杀充能',
+      SHIELD_BREAK_AUTO: '破盾瞬发',
+      COPY_LAST_PLAYED: '镜像复刻',
+      STREAK_FREE: '连杀免耗'
     };
 
     this.elHand.innerHTML = '';

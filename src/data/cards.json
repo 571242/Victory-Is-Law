@@ -1001,5 +1001,542 @@
       "rechargeStandardUses": 2,
       "generateCard": { "cardId": "temp_flux_charge", "count": 2, "toHand": true }
     }
+  },
+  {
+    "id": "verdict_crescent_draw",
+    "name": "新月拔刀弧",
+    "nameEn": "Crescent Verdict Arc",
+    "lifecycle": "STANDARD",
+    "category": "ATTACK_MOD",
+    "archetype": "verdict",
+    "rarity": "common",
+    "cost": 1,
+    "maxUses": 6,
+    "spriteId": "card_verdict_crescent",
+    "description": "【普通·6次耐久】斩出 2 道穿透新月刃波（穿透+2），并叠加 +2 层裁决印记。",
+    "tags": ["verdict", "pierce", "arc"],
+    "overlimitScalable": true,
+    "effects": {
+      "fireProjectile": { "count": 2, "damageMul": 1.35, "speed": 720, "spreadDeg": 16, "radius": 8, "pierce": 2, "spriteId": "proj_verdict_arc" },
+      "verdictCharge": { "stacks": 2, "multPerStack": 0.72 }
+    }
+  },
+  {
+    "id": "verdict_gravity_execute",
+    "name": "天平断罪光束",
+    "nameEn": "Scales of Execution",
+    "lifecycle": "STANDARD",
+    "category": "DIRECT_STRIKE",
+    "archetype": "verdict",
+    "rarity": "rare",
+    "cost": 2,
+    "maxUses": 3,
+    "spriteId": "card_verdict_execute",
+    "description": "【普通·3次耐久】以 3.1x 裁决光束直击 260 范围全部敌人，并叠加 +2 层裁决印记。",
+    "tags": ["verdict", "direct_strike", "execute"],
+    "overlimitScalable": true,
+    "effects": {
+      "directStrike": { "kind": "execute_beam", "damageMul": 3.1, "radius": 260 },
+      "verdictCharge": { "stacks": 2, "multPerStack": 0.78 }
+    }
+  },
+  {
+    "id": "verdict_aegis_sheath",
+    "name": "时滞护鞘",
+    "nameEn": "Chrono Aegis Sheath",
+    "lifecycle": "STANDARD",
+    "category": "STAT_SURVIVE",
+    "archetype": "verdict",
+    "rarity": "common",
+    "cost": 1,
+    "maxUses": 5,
+    "spriteId": "card_verdict_sheath",
+    "description": "【普通·5次耐久】获得 28 点护盾、回复 10 点生命，并立刻充能 +18 子弹时间。",
+    "tags": ["verdict", "survive", "shield"],
+    "overlimitScalable": false,
+    "effects": {
+      "statSurvive": { "shield": 28, "heal": 10 },
+      "gainBulletTime": 18
+    }
+  },
+  {
+    "id": "verdict_chrono_step",
+    "name": "瞬步裁影",
+    "nameEn": "Chrono Shadow Step",
+    "lifecycle": "STANDARD",
+    "category": "TACTICAL",
+    "archetype": "verdict",
+    "rarity": "rare",
+    "cost": 1,
+    "maxUses": 5,
+    "spriteId": "card_verdict_step",
+    "description": "【普通·5次耐久】无敌瞬移斩击路径敌人（2.3x），叠加 +2 层裁决印并回复 +15 子弹时间。",
+    "tags": ["verdict", "tactical", "blink"],
+    "overlimitScalable": true,
+    "effects": {
+      "tactical": { "kind": "blink_slash", "radius": 145, "power": 2.3 },
+      "verdictCharge": { "stacks": 2, "multPerStack": 0.72 },
+      "gainBulletTime": 15
+    }
+  },
+  {
+    "id": "verdict_time_fracture",
+    "name": "时域裂隙诅咒",
+    "nameEn": "Chrono Fracture Hex",
+    "lifecycle": "STANDARD",
+    "category": "CURSE_DEBUFF",
+    "archetype": "verdict",
+    "rarity": "rare",
+    "cost": 1,
+    "maxUses": 5,
+    "spriteId": "card_verdict_fracture",
+    "description": "【普通·5次耐久】5.5 秒内使 280 范围敌人减速 55% 且易伤 1.55x，同时叠加 +1 层裁决印。",
+    "tags": ["verdict", "debuff", "slow"],
+    "overlimitScalable": false,
+    "effects": {
+      "debuffEnemies": { "radius": 280, "vulnerableMul": 1.55, "slowMul": 0.45, "durationSec": 5.5 },
+      "verdictCharge": { "stacks": 1, "multPerStack": 0.7 }
+    }
+  },
+  {
+    "id": "verdict_seal_fabricator",
+    "name": "裁决印铸模",
+    "nameEn": "Verdict Seal Mold",
+    "lifecycle": "STANDARD",
+    "category": "GENERATOR",
+    "archetype": "verdict",
+    "rarity": "rare",
+    "cost": 1,
+    "maxUses": 5,
+    "spriteId": "card_verdict_mold",
+    "description": "【普通·5次耐久】向手牌衍生 2 张 0 费【临时时滞飞针】，并回复 +12 子弹时间。",
+    "tags": ["verdict", "generator", "ephemeral"],
+    "overlimitScalable": true,
+    "effects": {
+      "generateCard": { "cardId": "temp_verdict_edge", "count": 2, "toHand": true },
+      "gainBulletTime": 12
+    }
+  },
+  {
+    "id": "temp_verdict_edge",
+    "name": "临时时滞飞针",
+    "nameEn": "Temp: Chrono Needle",
+    "lifecycle": "EPHEMERAL",
+    "category": "ATTACK_MOD",
+    "archetype": "verdict",
+    "rarity": "common",
+    "cost": 0,
+    "expireInPlays": 3,
+    "spriteId": "card_temp_verdict_edge",
+    "description": "【临时·3次出牌内有效】0 费齐射 2 枚追踪时滞飞针，并叠加 +1 层裁决印记。",
+    "tags": ["ephemeral", "verdict", "homing"],
+    "overlimitScalable": true,
+    "effects": {
+      "fireProjectile": { "count": 2, "damageMul": 1.05, "speed": 820, "spreadDeg": 14, "radius": 5, "homing": 6, "spriteId": "proj_chrono_needle" },
+      "verdictCharge": { "stacks": 1, "multPerStack": 0.7 }
+    }
+  },
+  {
+    "id": "temp_chrono_pulse",
+    "name": "临时时停清弹脉冲",
+    "nameEn": "Temp: Chrono Clear Pulse",
+    "lifecycle": "EPHEMERAL",
+    "category": "TACTICAL",
+    "archetype": "verdict",
+    "rarity": "rare",
+    "cost": 0,
+    "expireInPlays": 2,
+    "spriteId": "card_temp_chrono_pulse",
+    "description": "【临时·2次出牌内有效】0 费清除 200 范围敌弹并转护盾，回复 +22 子弹时间并叠 +1 层裁决印。",
+    "tags": ["ephemeral", "verdict", "tactical"],
+    "overlimitScalable": false,
+    "effects": {
+      "tactical": { "kind": "clear_bullets", "radius": 200, "power": 1 },
+      "gainBulletTime": 22,
+      "verdictCharge": { "stacks": 1, "multPerStack": 0.7 }
+    }
+  },
+  {
+    "id": "spec_verdict_mirror_slash",
+    "name": "回溯镜刃",
+    "nameEn": "Retrograde Mirror Blade",
+    "lifecycle": "SPECIAL",
+    "specialRule": "COPY_LAST_PLAYED",
+    "category": "DIRECT_STRIKE",
+    "archetype": "verdict",
+    "rarity": "epic",
+    "cost": 1,
+    "maxUses": 4,
+    "spriteId": "card_spec_mirror_slash",
+    "description": "【特殊·镜像复刻】复刻上一张打出的非复刻牌效果，同时叠加 +2 层裁决印并降下连锁电弧！",
+    "tags": ["special", "copy", "verdict"],
+    "overlimitScalable": true,
+    "effects": {
+      "verdictCharge": { "stacks": 2, "multPerStack": 0.78 },
+      "directStrike": { "kind": "chain_lightning", "damageMul": 1.65, "radius": 290, "targets": 3 }
+    }
+  },
+  {
+    "id": "prism_lance_volley",
+    "name": "棱镜贯穿长枪",
+    "nameEn": "Prism Lance Volley",
+    "lifecycle": "STANDARD",
+    "category": "ATTACK_MOD",
+    "archetype": "barrage",
+    "rarity": "rare",
+    "cost": 1,
+    "maxUses": 5,
+    "spriteId": "card_prism_lance",
+    "description": "【普通·5次耐久】发射 3 支穿透棱镜长枪（穿透+3、反弹+1），4 秒内普攻穿透 +1 且暴击 +15%。",
+    "tags": ["barrage", "pierce", "lance"],
+    "overlimitScalable": true,
+    "effects": {
+      "fireProjectile": { "count": 3, "damageMul": 1.28, "speed": 840, "spreadDeg": 18, "radius": 6, "pierce": 3, "bounces": 1, "spriteId": "proj_prism_lance" },
+      "addAttackMod": { "durationSec": 4.0, "pierceAdd": 1, "critChanceAdd": 0.15 }
+    }
+  },
+  {
+    "id": "shatter_barrage_core",
+    "name": "碎裂星爆齐射",
+    "nameEn": "Shatter Nova Barrage",
+    "lifecycle": "STANDARD",
+    "category": "DIRECT_STRIKE",
+    "archetype": "barrage",
+    "rarity": "epic",
+    "cost": 2,
+    "maxUses": 2,
+    "spriteId": "card_shatter_barrage",
+    "description": "【普通·2次高爆耐久】向 75° 扇面倾泻 9 枚分裂折射弹并轰击目标区（2.8x），极易触发碎裂联动。",
+    "tags": ["barrage", "shatter", "burst"],
+    "overlimitScalable": true,
+    "effects": {
+      "fireProjectile": { "count": 9, "damageMul": 1.15, "speed": 720, "spreadDeg": 75, "radius": 6, "bounces": 2, "splitCount": 1, "spriteId": "proj_prism" },
+      "directStrike": { "kind": "meteor_aoe", "damageMul": 2.8, "radius": 170 }
+    }
+  },
+  {
+    "id": "kinetic_rebound_field",
+    "name": "动能折射护壁",
+    "nameEn": "Kinetic Rebound Field",
+    "lifecycle": "STANDARD",
+    "category": "STAT_SURVIVE",
+    "archetype": "barrage",
+    "rarity": "common",
+    "cost": 1,
+    "maxUses": 6,
+    "spriteId": "card_kinetic_rebound",
+    "description": "【普通·6次耐久】获得 26 点护盾、永久基础攻击 +1.5，并在 3.5 秒内所有弹幕反弹 +2。",
+    "tags": ["barrage", "survive", "bounce"],
+    "overlimitScalable": false,
+    "effects": {
+      "statSurvive": { "shield": 26, "baseDamageAdd": 1.5 },
+      "addAttackMod": { "durationSec": 3.5, "bounceAdd": 2 }
+    }
+  },
+  {
+    "id": "temp_prism_splinter",
+    "name": "临时棱镜碎片",
+    "nameEn": "Temp: Prism Splinter",
+    "lifecycle": "EPHEMERAL",
+    "category": "ATTACK_MOD",
+    "archetype": "barrage",
+    "rarity": "common",
+    "cost": 0,
+    "expireInPlays": 3,
+    "spriteId": "card_temp_splinter",
+    "description": "【临时·3次出牌内有效】0 费发射 3 支折射棱镜枪，2.5 秒内附加 +1 额外弹道。",
+    "tags": ["ephemeral", "barrage", "projectile"],
+    "overlimitScalable": true,
+    "effects": {
+      "fireProjectile": { "count": 3, "damageMul": 0.95, "speed": 760, "spreadDeg": 24, "radius": 5, "bounces": 1, "spriteId": "proj_prism_lance" },
+      "addAttackMod": { "durationSec": 2.5, "bonusProjectiles": 1 }
+    }
+  },
+  {
+    "id": "spec_barrage_streak_storm",
+    "name": "连杀光矛风暴",
+    "nameEn": "Killstreak Lance Storm",
+    "lifecycle": "SPECIAL",
+    "specialRule": "STREAK_FREE",
+    "streakRequired": 3,
+    "category": "DIRECT_STRIKE",
+    "archetype": "barrage",
+    "rarity": "epic",
+    "cost": 2,
+    "spriteId": "card_spec_streak_storm",
+    "description": "【特殊·连杀免耗】连杀 ≥3 时 0 费释放！发射 7 支贯穿光枪并触发 5 目标连锁电弧。",
+    "tags": ["special", "streak", "barrage"],
+    "overlimitScalable": true,
+    "effects": {
+      "fireProjectile": { "count": 7, "damageMul": 1.2, "speed": 820, "spreadDeg": 44, "radius": 6, "pierce": 2, "bounces": 1, "spriteId": "proj_prism_lance" },
+      "directStrike": { "kind": "chain_lightning", "damageMul": 2.0, "radius": 340, "targets": 5 }
+    }
+  },
+  {
+    "id": "unstable_flux_core",
+    "name": "不稳定核铸造机",
+    "nameEn": "Unstable Core Printer",
+    "lifecycle": "STANDARD",
+    "category": "GENERATOR",
+    "archetype": "cascade",
+    "rarity": "rare",
+    "cost": 1,
+    "maxUses": 4,
+    "spriteId": "card_unstable_core",
+    "description": "【普通·4次耐久】衍生 2 张 1 次出牌倒计时的【临时不稳定核】，抽 1 张牌并返还 1 能量。",
+    "tags": ["cascade", "generator", "ephemeral"],
+    "overlimitScalable": true,
+    "effects": {
+      "generateCard": { "cardId": "temp_unstable_nova", "count": 2, "toHand": true },
+      "drawCards": 1,
+      "gainEnergy": 1
+    }
+  },
+  {
+    "id": "temp_unstable_nova",
+    "name": "临时不稳定核",
+    "nameEn": "Temp: Unstable Core",
+    "lifecycle": "EPHEMERAL",
+    "category": "DIRECT_STRIKE",
+    "archetype": "cascade",
+    "rarity": "rare",
+    "cost": 0,
+    "expireInPlays": 1,
+    "spriteId": "card_temp_unstable_nova",
+    "description": "【临时·1次出牌极速倒计时】0 费引爆 155 范围 2.2x 爆破并回复 1 能量，不用即刻消散！",
+    "tags": ["ephemeral", "cascade", "burst"],
+    "overlimitScalable": true,
+    "effects": {
+      "directStrike": { "kind": "meteor_aoe", "damageMul": 2.2, "radius": 155 },
+      "gainEnergy": 1
+    }
+  },
+  {
+    "id": "spec_cascade_mirror_echo",
+    "name": "永动镜像打印",
+    "nameEn": "Perpetual Mirror Print",
+    "lifecycle": "SPECIAL",
+    "specialRule": "COPY_LAST_PLAYED",
+    "category": "GENERATOR",
+    "archetype": "cascade",
+    "rarity": "law",
+    "cost": 1,
+    "spriteId": "card_spec_cascade_mirror",
+    "description": "【特殊·镜像复刻】完整复刻上一张打出的牌效果，并额外衍生 1 张【衍生充能核】与抽 1 张牌！",
+    "tags": ["special", "copy", "cascade"],
+    "overlimitScalable": true,
+    "effects": {
+      "generateCard": { "cardId": "temp_flux_charge", "count": 1, "toHand": true },
+      "drawCards": 1
+    }
+  },
+  {
+    "id": "rail_turret_battery",
+    "name": "重型磁轨炮台",
+    "nameEn": "Heavy Rail Turret",
+    "lifecycle": "STANDARD",
+    "category": "SUMMON",
+    "archetype": "swarm",
+    "rarity": "epic",
+    "cost": 2,
+    "maxUses": 4,
+    "spriteId": "card_rail_turret",
+    "description": "【普通·4次耐久】在瞄准点部署 1 座重型磁轨炮台（15秒，1.45x 伤害，继承弹幕词条）。",
+    "tags": ["swarm", "summon", "turret"],
+    "overlimitScalable": true,
+    "effects": {
+      "spawnSummon": { "summonType": "turret", "count": 1, "hp": 110, "damageMul": 1.45, "fireInterval": 0.72, "durationSec": 15, "inheritMods": true, "spriteId": "summon_rail_turret" }
+    }
+  },
+  {
+    "id": "chrono_drone_escort",
+    "name": "时滞护航机群",
+    "nameEn": "Chrono Drone Escort",
+    "lifecycle": "STANDARD",
+    "category": "SUMMON",
+    "archetype": "swarm",
+    "rarity": "rare",
+    "cost": 1,
+    "maxUses": 5,
+    "spriteId": "card_chrono_drone",
+    "description": "【普通·5次耐久】部署 2 架绕身时滞浮游无人机（12秒，继承词条）并回复 +12 子弹时间。",
+    "tags": ["swarm", "summon", "drone"],
+    "overlimitScalable": true,
+    "effects": {
+      "spawnSummon": { "summonType": "drone", "count": 2, "hp": 50, "damageMul": 0.78, "fireInterval": 0.55, "durationSec": 12, "inheritMods": true, "spriteId": "summon_chrono_drone" },
+      "gainBulletTime": 12
+    }
+  },
+  {
+    "id": "hive_repair_nanites",
+    "name": "蜂巢纳米修复群",
+    "nameEn": "Hive Repair Nanites",
+    "lifecycle": "STANDARD",
+    "category": "STAT_SURVIVE",
+    "archetype": "swarm",
+    "rarity": "common",
+    "cost": 1,
+    "maxUses": 5,
+    "spriteId": "card_hive_nanites",
+    "description": "【普通·5次耐久】回复 22 HP、获得 20 护盾、永久基础攻击 +1.2，并为全牌库普通牌 +1 耐久。",
+    "tags": ["swarm", "survive", "recharge"],
+    "overlimitScalable": false,
+    "effects": {
+      "statSurvive": { "heal": 22, "shield": 20, "baseDamageAdd": 1.2 },
+      "rechargeStandardUses": 1
+    }
+  },
+  {
+    "id": "temp_kamikaze_spark",
+    "name": "临时自爆火花虫",
+    "nameEn": "Temp: Kamikaze Spark",
+    "lifecycle": "EPHEMERAL",
+    "category": "SUMMON",
+    "archetype": "swarm",
+    "rarity": "common",
+    "cost": 0,
+    "expireInPlays": 2,
+    "spriteId": "card_temp_kamikaze",
+    "description": "【临时·2次出牌内有效】0 费投放 2 只高速追踪自爆虫，命中产生 1.55x 范围爆破。",
+    "tags": ["ephemeral", "swarm", "kamikaze"],
+    "overlimitScalable": true,
+    "effects": {
+      "spawnSummon": { "summonType": "kamikaze", "count": 2, "hp": 25, "damageMul": 1.55, "fireInterval": 0.5, "durationSec": 7, "inheritMods": false, "spriteId": "summon_beetle" }
+    }
+  },
+  {
+    "id": "spec_swarm_aegis_protocol",
+    "name": "破盾蜂巢协议",
+    "nameEn": "Shieldbreak Hive Protocol",
+    "lifecycle": "SPECIAL",
+    "specialRule": "SHIELD_BREAK_AUTO",
+    "category": "BUFF_LAW",
+    "archetype": "swarm",
+    "rarity": "rare",
+    "cost": 1,
+    "spriteId": "card_spec_swarm_aegis",
+    "description": "【特殊·破盾瞬发】护盾破碎瞬间自动免费释放！立即补充 32 护盾、部署 1 架时滞无人机并攻速 ×1.25。",
+    "tags": ["special", "shield_break", "swarm"],
+    "overlimitScalable": false,
+    "effects": {
+      "addBuffLaw": { "durationSec": 4.0, "shield": 32, "fireRateMul": 1.25 },
+      "spawnSummon": { "summonType": "drone", "count": 1, "hp": 50, "damageMul": 0.85, "fireInterval": 0.52, "durationSec": 10, "inheritMods": true, "spriteId": "summon_chrono_drone" }
+    }
+  },
+  {
+    "id": "entropy_corrosion_wave",
+    "name": "熵蚀律场",
+    "nameEn": "Entropy Corrosion Wave",
+    "lifecycle": "STANDARD",
+    "category": "CURSE_DEBUFF",
+    "archetype": "universal",
+    "rarity": "rare",
+    "cost": 1,
+    "maxUses": 5,
+    "spriteId": "card_entropy_corrosion",
+    "description": "【普通·5次耐久】6 秒内对 310 范围敌人施加 1.45x 易伤与持续灼烧，同时清除身边 150 范围敌弹。",
+    "tags": ["universal", "debuff", "burn"],
+    "overlimitScalable": false,
+    "effects": {
+      "debuffEnemies": { "radius": 310, "vulnerableMul": 1.45, "burnDps": 24, "durationSec": 6.0 },
+      "tactical": { "kind": "clear_bullets", "radius": 150, "power": 1 }
+    }
+  },
+  {
+    "id": "aegis_bastion_protocol",
+    "name": "永固壁垒协议",
+    "nameEn": "Aegis Bastion Protocol",
+    "lifecycle": "STANDARD",
+    "category": "STAT_SURVIVE",
+    "archetype": "universal",
+    "rarity": "rare",
+    "cost": 1,
+    "maxUses": 4,
+    "spriteId": "card_aegis_bastion",
+    "description": "【普通·4次耐久】永久最大生命 +12，立即回复 16 HP 并获得 24 点护盾。",
+    "tags": ["universal", "survive", "max_hp"],
+    "overlimitScalable": false,
+    "effects": {
+      "statSurvive": { "maxHpAdd": 12, "heal": 16, "shield": 24 }
+    }
+  },
+  {
+    "id": "quantum_reposition",
+    "name": "量子相位折跃",
+    "nameEn": "Quantum Reposition",
+    "lifecycle": "STANDARD",
+    "category": "TACTICAL",
+    "archetype": "universal",
+    "rarity": "common",
+    "cost": 1,
+    "maxUses": 6,
+    "spriteId": "card_quantum_reposition",
+    "description": "【普通·6次耐久】无敌相位斩击（1.9x），抽 1 张牌并获得 12 点护盾。",
+    "tags": ["universal", "tactical", "draw"],
+    "overlimitScalable": false,
+    "effects": {
+      "tactical": { "kind": "blink_slash", "radius": 130, "power": 1.9 },
+      "drawCards": 1,
+      "statSurvive": { "shield": 12 }
+    }
+  },
+  {
+    "id": "temp_omni_catalyst",
+    "name": "临时全频催化剂",
+    "nameEn": "Temp: Omni Catalyst",
+    "lifecycle": "EPHEMERAL",
+    "category": "BUFF_LAW",
+    "archetype": "universal",
+    "rarity": "rare",
+    "cost": 0,
+    "expireInPlays": 4,
+    "spriteId": "card_temp_omni_catalyst",
+    "description": "【临时·4次出牌内有效】0 费获得 4 秒全伤害 ×1.22、暴击 +15%、攻速 ×1.20，并回复 +0.8 能量。",
+    "tags": ["ephemeral", "universal", "buff"],
+    "overlimitScalable": false,
+    "effects": {
+      "addBuffLaw": { "durationSec": 4.0, "damageMul": 1.22, "critChanceAdd": 0.15, "fireRateMul": 1.2 },
+      "gainEnergy": 0.8
+    }
+  },
+  {
+    "id": "spec_aegis_counter_pulse",
+    "name": "破盾清弹反击",
+    "nameEn": "Shieldbreak Counter Pulse",
+    "lifecycle": "SPECIAL",
+    "specialRule": "SHIELD_BREAK_AUTO",
+    "category": "TACTICAL",
+    "archetype": "universal",
+    "rarity": "epic",
+    "cost": 1,
+    "spriteId": "card_spec_counter_pulse",
+    "description": "【特殊·破盾瞬发】护盾破碎瞬间自动免费释放！清除 280 范围敌弹、获得 36 护盾并回复 +18 子弹时间。",
+    "tags": ["special", "shield_break", "tactical"],
+    "overlimitScalable": false,
+    "effects": {
+      "tactical": { "kind": "clear_bullets", "radius": 280, "power": 1 },
+      "statSurvive": { "shield": 36 },
+      "gainBulletTime": 18
+    }
+  },
+  {
+    "id": "spec_execution_streak",
+    "name": "连杀终焉律令",
+    "nameEn": "Killstreak Execution Law",
+    "lifecycle": "SPECIAL",
+    "specialRule": "STREAK_FREE",
+    "streakRequired": 3,
+    "category": "BUFF_LAW",
+    "archetype": "universal",
+    "rarity": "law",
+    "cost": 2,
+    "spriteId": "card_spec_exec_streak",
+    "description": "【特殊·连杀免耗】连杀 ≥3 时 0 费释放！6 秒内全伤害 ×1.35、暴击 +25%、吸血 8% 并抽 2 张牌。",
+    "tags": ["special", "streak", "buff"],
+    "overlimitScalable": false,
+    "effects": {
+      "addBuffLaw": { "durationSec": 6.0, "damageMul": 1.35, "critChanceAdd": 0.25, "lifesteal": 0.08 },
+      "drawCards": 2
+    }
   }
 ]

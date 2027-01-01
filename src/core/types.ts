@@ -24,7 +24,10 @@ export type SpecialCardRule =
   | 'BLOOD_PACT'
   | 'ECHO_REPEAT'
   | 'ONLY_IN_BULLET_TIME'
-  | 'CHARGE_ON_KILL';
+  | 'CHARGE_ON_KILL'
+  | 'SHIELD_BREAK_AUTO'
+  | 'COPY_LAST_PLAYED'
+  | 'STREAK_FREE';
 
 export type CardRarity = 'common' | 'rare' | 'epic' | 'law' | 'curse';
 
@@ -194,6 +197,7 @@ export interface CardDef {
   specialRule?: SpecialCardRule;
   bloodCost?: number;
   killChargeRequired?: number;
+  streakRequired?: number;
   passiveAura?: PassiveHandAuraSpec;
   spriteId: string;
   description: string;

@@ -13,6 +13,7 @@ import {
   chargeKillSpecialCards,
   createInitialDeck,
   drawCards,
+  findShieldBreakAutoCards,
   generateEphemeralCard,
   purgeEphemeralOnRoomExit,
   rechargeStandardCardUses,
@@ -34,6 +35,8 @@ import { SeededRng } from './rng.ts';
 import type {
   ArchetypeId,
   AudioEvent,
+  CardDef,
+  CardEffectBundle,
   CardInstance,
   ChapterDef,
   DeckState,
@@ -117,6 +120,8 @@ export class GameEngine {
   private relicTriggerDepth = 0;
   private readonly maxRelicTriggerDepth = 4;
   public relicTriggersFired = 0;
+  public lastPlayedCardDefId: string | null = null;
+  private resolvingShieldBreakAuto = false;
 
   constructor(seed = 20270101) {
     this.rng = new SeededRng(seed);
@@ -169,6 +174,8 @@ export class GameEngine {
     this.relicTriggerCooldowns.clear();
     this.relicTriggerDepth = 0;
     this.relicTriggersFired = 0;
+    this.lastPlayedCardDefId = null;
+    this.resolvingShieldBreakAuto = false;
     this.mode = mode;
     this.stats = this.createEmptyStats();
 
@@ -670,6 +677,11 @@ export class GameEngine {
       if (def.specialRule === 'CHARGE_ON_KILL') {
         return card.killCharge >= (def.killChargeRequired ?? 4);
       }
+      if (def.specialRule === 'STREAK_FREE') {
+        if (this.player.comboCount >= (def.streakRequired ?? 3)) {
+          return true;
+        }
+      }
     }
     return this.player.energy >= def.cost;
   }
@@ -696,6 +708,12 @@ export class GameEngine {
       if (def.lifecycle === 'SPECIAL' && def.specialRule === 'BLOOD_PACT') {
         const hpCost = def.bloodCost ?? 10;
         this.player.hp = Math.max(1, this.player.hp - hpCost);
+      } else if (
+        def.lifecycle === 'SPECIAL' &&
+        def.specialRule === 'STREAK_FREE' &&
+        this.player.comboCount >= (def.streakRequired ?? 3)
+      ) {
+        // Free play when kill streak threshold is met
       } else {
         this.player.energy = Math.max(0, this.player.energy - def.cost);
       }
@@ -708,6 +726,59 @@ export class GameEngine {
       def.lifecycle === 'SPECIAL' && def.specialRule === 'ECHO_REPEAT' ? 2 : 1;
 
     for (let rep = 0; rep < repeatCount; rep++) {
+      this.applyCardEffectBundle(card, def, fx, st, levelScale, false);
+    }
+
+    if (
+      def.lifecycle === 'SPECIAL' &&
+      def.specialRule === 'COPY_LAST_PLAYED' &&
+      this.lastPlayedCardDefId
+    ) {
+      const copiedDef = getCardDef(this.lastPlayedCardDefId);
+      this.applyCardEffectBundle(card, copiedDef, copiedDef.effects, st, levelScale, true);
+    }
+
+    if (def.specialRule !== 'COPY_LAST_PLAYED') {
+      this.lastPlayedCardDefId = card.defId;
+    }
+
+    resolveCardPostPlay(this.deck, card, fromAnchored, this.bus);
+    this.stats.cardsPlayed += 1;
+    this.pushAudio({ type: 'card_play', combo: this.player.comboCount });
+
+    // Cascade archetype: INSTANT_CHAIN auto-dumps 0-cost ephemeral cards when chain buff active
+    if (
+      (this.player.archetype === 'cascade' || st.autoChainNext) &&
+      def.lifecycle !== 'EPHEMERAL' &&
+      !fromAnchored &&
+      !bypassChecks
+    ) {
+      const maxChain = 1 + st.chainTriggerBonus + (st.autoChainNext ? 1 : 0);
+      let chained = 0;
+      while (chained < maxChain) {
+        const epIdx = this.deck.hand.findIndex(
+          (c) =>
+            getCardDef(c.defId).lifecycle === 'EPHEMERAL' &&
+            getCardDef(c.defId).cost === 0 &&
+            !c.isInterference
+        );
+        if (epIdx < 0) break;
+        this.executeCard(this.deck.hand[epIdx], false);
+        chained++;
+      }
+    }
+
+    return true;
+  }
+
+  private applyCardEffectBundle(
+    card: CardInstance,
+    def: CardDef,
+    fx: CardEffectBundle,
+    st: ReturnType<GameEngine['getStats']>,
+    levelScale: number,
+    skipSelfDamage: boolean
+  ): void {
       if (fx.fireProjectile) {
         const bonus = def.overlimitScalable ? st.bonusProjectiles : 0;
         const totalCount = Math.min(
@@ -738,7 +809,7 @@ export class GameEngine {
       if (fx.statSurvive) {
         const ss = fx.statSurvive;
         if (ss.baseDamageAdd) {
-          this.player.baseDamage += ss.baseDamageAdd;
+          this.player.baseDamage = safeAdd(this.player.baseDamage, ss.baseDamageAdd);
         }
         if (ss.maxHpAdd) {
           this.player.maxHp += ss.maxHpAdd;
@@ -872,38 +943,9 @@ export class GameEngine {
       if (fx.tactical) {
         this.resolveTacticalEffect(fx.tactical, levelScale);
       }
-      if (fx.selfDamage && fx.selfDamage > 0) {
+      if (!skipSelfDamage && fx.selfDamage && fx.selfDamage > 0) {
         this.damagePlayer(fx.selfDamage, true);
       }
-    }
-
-    resolveCardPostPlay(this.deck, card, fromAnchored, this.bus);
-    this.stats.cardsPlayed += 1;
-    this.pushAudio({ type: 'card_play', combo: this.player.comboCount });
-
-    // Cascade archetype: INSTANT_CHAIN auto-dumps 0-cost ephemeral cards when chain buff active
-    if (
-      (this.player.archetype === 'cascade' || st.autoChainNext) &&
-      def.lifecycle !== 'EPHEMERAL' &&
-      !fromAnchored &&
-      !bypassChecks
-    ) {
-      const maxChain = 1 + st.chainTriggerBonus + (st.autoChainNext ? 1 : 0);
-      let chained = 0;
-      while (chained < maxChain) {
-        const epIdx = this.deck.hand.findIndex(
-          (c) =>
-            getCardDef(c.defId).lifecycle === 'EPHEMERAL' &&
-            getCardDef(c.defId).cost === 0 &&
-            !c.isInterference
-        );
-        if (epIdx < 0) break;
-        this.executeCard(this.deck.hand[epIdx], false);
-        chained++;
-      }
-    }
-
-    return true;
   }
 
   private resolveDirectStrike(
@@ -2202,6 +2244,7 @@ export class GameEngine {
   public damagePlayer(rawAmount: number, ignoreInvuln = false): void {
     if (!ignoreInvuln && this.player.invulnTimer > 0) return;
     let dmg = Math.max(1, Math.round(safeNum(rawAmount, 1)));
+    const prevShield = this.player.shield;
     if (this.player.shield > 0) {
       const absorbed = Math.min(this.player.shield, dmg);
       this.player.shield -= absorbed;
@@ -2218,6 +2261,22 @@ export class GameEngine {
     }
     if (this.player.hp <= 0) {
       this.phase = 'gameover';
+      return;
+    }
+    if (prevShield > 0 && this.player.shield <= 0 && !this.resolvingShieldBreakAuto) {
+      const autoCards = findShieldBreakAutoCards(this.deck);
+      if (autoCards.length > 0) {
+        this.resolvingShieldBreakAuto = true;
+        try {
+          for (const c of autoCards) {
+            if (this.deck.hand.includes(c)) {
+              this.executeCard(c, false, true);
+            }
+          }
+        } finally {
+          this.resolvingShieldBreakAuto = false;
+        }
+      }
     }
   }
 
