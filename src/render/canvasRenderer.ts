@@ -941,19 +941,28 @@ export class CanvasRenderer {
     if (engine.phase !== 'playing') return;
     const x = engine.player.aimX;
     const y = engine.player.aimY;
-    const recoil = this.reducedMotion ? 0 : engine.tactile.recoilLevel;
-    const ringRadius = 10 + recoil * 12;
-    const gap = 6 + recoil * 8;
-    const tickLen = 9 + recoil * 4;
+    const mag = engine.player.magazine;
+    const heatRatio = Math.max(
+      0,
+      Math.min(1, mag.barrelHeat / Math.max(1, mag.maxHeat))
+    );
+    const bloomRadius = Math.min(18, mag.spreadBloomDeg * 0.65);
+    const tactileRecoil = this.reducedMotion ? 0 : engine.tactile.recoilLevel;
+    const kickOffset = this.reducedMotion ? 0 : mag.recoilImpulse * 8;
+    const ringRadius = 10 + Math.max(tactileRecoil * 12, bloomRadius + kickOffset);
+    const gap = Math.max(4, ringRadius - 4);
+    const tickLen = 6 + tactileRecoil * 4;
     const reticleColor = engine.player.bulletTimeActive
       ? '#fde047'
-      : recoil >= 0.72
-        ? '#fb923c'
-        : '#22d3ee';
+      : heatRatio >= 0.72
+        ? '#fb7185'
+        : heatRatio >= 0.4 || tactileRecoil >= 0.72
+          ? '#fb923c'
+          : '#22d3ee';
 
     ctx.save();
     ctx.strokeStyle = reticleColor;
-    ctx.lineWidth = recoil >= 0.72 ? 2.1 : 1.6;
+    ctx.lineWidth = heatRatio >= 0.72 || tactileRecoil >= 0.72 ? 2.1 : 1.6;
     ctx.beginPath();
     ctx.arc(x, y, ringRadius, 0, Math.PI * 2);
     ctx.moveTo(x - (gap + tickLen), y);
@@ -965,6 +974,20 @@ export class CanvasRenderer {
     ctx.moveTo(x, y + gap);
     ctx.lineTo(x, y + (gap + tickLen));
     ctx.stroke();
+
+    if (heatRatio > 0.05) {
+      ctx.strokeStyle = heatRatio >= 0.72 ? '#f43f5e' : '#fb923c';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.arc(
+        x,
+        y,
+        ringRadius + 3.5,
+        -Math.PI * 0.5,
+        -Math.PI * 0.5 + Math.PI * 2 * heatRatio
+      );
+      ctx.stroke();
+    }
 
     // Subtle center precision dot
     ctx.fillStyle = reticleColor;
