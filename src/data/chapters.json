@@ -8,7 +8,7 @@
     "accentColor": "#22d3ee",
     "gridTint": "#162033",
     "roomCount": 7,
-    "enemyPool": ["vector_grunt", "prism_turret", "dash_striker", "ring_weaver"],
+    "enemyPool": ["vector_grunt", "prism_turret", "dash_striker", "ring_weaver", "pulse_hound", "arc_sentinel"],
     "eliteId": "shield_warden",
     "bossId": "boss_order_arbiter",
     "hazards": ["destructible_cover", "pulse_floor"]
@@ -22,7 +22,7 @@
     "accentColor": "#f59e0b",
     "gridTint": "#221b18",
     "roomCount": 8,
-    "enemyPool": ["vector_grunt", "prism_turret", "gear_bomber", "ring_weaver", "dash_striker"],
+    "enemyPool": ["vector_grunt", "prism_turret", "gear_bomber", "ring_weaver", "dash_striker", "saw_spinner", "furnace_mortar"],
     "eliteId": "rail_colossus",
     "bossId": "boss_clockwork_architect",
     "hazards": ["conveyor", "moving_laser", "explosive_barrel"]
@@ -36,7 +36,7 @@
     "accentColor": "#a855f7",
     "gridTint": "#1d142c",
     "roomCount": 8,
-    "enemyPool": ["mirror_mimic", "void_sniper", "ring_weaver", "dash_striker", "prism_turret"],
+    "enemyPool": ["mirror_mimic", "void_sniper", "ring_weaver", "dash_striker", "prism_turret", "phase_stalker", "prism_splitter"],
     "eliteId": "swarm_carrier",
     "bossId": "boss_twin_paradox",
     "hazards": ["refract_portal", "sacrifice_altar", "destructible_cover"]
@@ -50,7 +50,7 @@
     "accentColor": "#f43f5e",
     "gridTint": "#26121d",
     "roomCount": 9,
-    "enemyPool": ["court_enforcer", "void_sniper", "mirror_mimic", "gear_bomber", "ring_weaver"],
+    "enemyPool": ["court_enforcer", "void_sniper", "mirror_mimic", "gear_bomber", "ring_weaver", "edict_executioner", "axiom_weaver"],
     "eliteId": "law_arbiter_elite",
     "bossId": "boss_destined_fate",
     "hazards": ["law_zone", "moving_laser", "explosive_barrel"],
