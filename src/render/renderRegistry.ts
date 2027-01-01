@@ -645,6 +645,14 @@ export class RenderRegistry {
     this.registerVector('enemy_carrier', drawPolyEnemy(6, '#c026d3', '#fb7185'));
     this.registerVector('enemy_enforcer', drawPolyEnemy(5, '#f43f5e', '#fda4af'));
     this.registerVector('enemy_law_elite', drawPolyEnemy(8, '#ff2a6d', '#fde047'));
+    this.registerVector('enemy_pulse_hound', drawPolyEnemy(3, '#fb923c', '#ff2a6d'));
+    this.registerVector('enemy_arc_sentinel', drawPolyEnemy(6, '#f43f5e', '#f472b6'));
+    this.registerVector('enemy_saw_spinner', drawPolyEnemy(8, '#f97316', '#ef4444'));
+    this.registerVector('enemy_furnace_mortar', drawPolyEnemy(5, '#ea580c', '#fb923c'));
+    this.registerVector('enemy_phase_stalker', drawPolyEnemy(3, '#e879f9', '#f43f5e'));
+    this.registerVector('enemy_prism_splitter', drawPolyEnemy(6, '#d946ef', '#fb7185'));
+    this.registerVector('enemy_edict_executioner', drawPolyEnemy(4, '#e11d48', '#fb923c'));
+    this.registerVector('enemy_axiom_weaver', drawPolyEnemy(7, '#ff2a6d', '#e879f9'));
 
     // 4 Chapter Bosses
     const drawBoss = (
@@ -811,14 +819,23 @@ export class RenderRegistry {
     });
 
     this.registerVector('hazard_law_zone', (ctx, p) => {
-      ctx.strokeStyle = 'rgba(244,63,94,0.5)';
-      ctx.fillStyle = 'rgba(244,63,94,0.08)';
+      const active = (p.progress ?? 0) > 0.5;
+      ctx.strokeStyle = active ? 'rgba(244,63,94,0.92)' : 'rgba(244,63,94,0.5)';
+      ctx.fillStyle = active ? 'rgba(244,63,94,0.18)' : 'rgba(244,63,94,0.08)';
       ctx.setLineDash([8, 6]);
-      ctx.lineWidth = 2;
+      ctx.lineWidth = active ? 3 : 2;
       ctx.beginPath();
       ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
+      if (active) {
+        ctx.setLineDash([]);
+        ctx.strokeStyle = 'rgba(251,146,60,0.65)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.radius * 0.72, 0, Math.PI * 2);
+        ctx.stroke();
+      }
       ctx.setLineDash([]);
     });
 

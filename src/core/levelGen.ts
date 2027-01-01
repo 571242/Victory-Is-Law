@@ -314,6 +314,26 @@ export function generateHazardsForRoom(
       });
     }
   }
+  if (roomType === 'hazard' && !hazards.some((hz) => hz.type === 'sacrifice_altar')) {
+    const hasCenterZone = hazards.some((hz) => hz.type === 'law_zone');
+    hazards.push({
+      id: `${roomId}_hz_${hIdx++}`,
+      type: 'sacrifice_altar',
+      x: hasCenterZone ? ARENA_W * 0.28 : ARENA_W * 0.5,
+      y: ARENA_H * 0.5,
+      w: 58,
+      h: 58,
+      radius: 29,
+      hp: 9999,
+      maxHp: 9999,
+      active: true,
+      timer: 0,
+      dirX: 0,
+      dirY: 0,
+      used: false,
+      spriteId: 'hazard_altar'
+    });
+  }
   return hazards;
 }
 

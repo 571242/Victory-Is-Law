@@ -24,6 +24,12 @@ import {
 } from './archetypeMechanics.ts';
 import { formatBigNumber, getDamageTier, safeAdd, safeMul, safeNum } from './bignum.ts';
 import {
+  fireBossPattern,
+  getTelegraphDuration,
+  updateBossFrame,
+  type BossChoreographyContext
+} from './bossChoreography.ts';
+import {
   addCardToDeck,
   chargeKillSpecialCards,
   createCardInstance,
@@ -54,6 +60,14 @@ import {
 } from './levelGen.ts';
 import { DamageNumberPool, DangerZonePool, ParticlePool, ProjectilePool } from './pool.ts';
 import { SeededRng } from './rng.ts';
+import {
+  ALTAR_LAW_PACT_SPEC,
+  BATTLEFIELD_LAW_PRESETS,
+  LAW_ZONE_BONUSES,
+  buildForgeAltarOptions,
+  buildHazardAltarOptions,
+  buildLawSwitchOptions
+} from './roomEvents.ts';
 import { RelicTriggerDispatcher } from './triggers.ts';
 import type {
   ArchetypeId,
@@ -79,31 +93,7 @@ import type {
   SwarmLaserLink
 } from './types.ts';
 
-export const BATTLEFIELD_LAW_PRESETS: readonly BattlefieldLawSpec[] = [
-  {
-    id: 'law_overclock',
-    name: '超频弹幕律',
-    description: '【双刃律令】暴击率 +14%，但全场（含敌方）弹幕速度 ×1.28。',
-    critBonus: 0.14,
-    projectileSpeedMul: 1.28
-  },
-  {
-    id: 'law_cascade',
-    name: '无限衍生律',
-    description: '【双刃律令】造牌 +1、子弹时间获取 ×1.15，但全场弹幕速度 ×1.22。',
-    cardGenBonus: 1,
-    btGainMul: 1.15,
-    projectileSpeedMul: 1.22
-  },
-  {
-    id: 'law_execution',
-    name: '终焉裁决律',
-    description: '【双刃律令】全伤害 ×1.12、裁决倍率 +0.18，但全场弹幕速度 ×1.26。',
-    damageMul: 1.12,
-    verdictMultBonus: 0.18,
-    projectileSpeedMul: 1.26
-  }
-];
+export { BATTLEFIELD_LAW_PRESETS };
 
 export interface ActiveVisualBurst {
   x: number;
@@ -178,6 +168,8 @@ export class GameEngine {
   private resolvingShieldBreakAuto = false;
   private resolvingLifecycleEffect = false;
   public activeBattlefieldLaw: BattlefieldLawSpec | null = null;
+  public activeLawMod: BattlefieldLawSpec | null = null;
+  public playerInLawZone = false;
   private btHeartbeatTimer = 0;
   private readonly statsScratch: ComputedPlayerStats = {
     damageMul: 1,
@@ -612,18 +604,33 @@ export class GameEngine {
     return this.player.maxBulletTime + extra;
   }
 
+  public getEffectiveLawProjectileSpeedMul(friendly = false): number {
+    const chMul = this.chapter.lawMod?.projectileSpeedMul ?? 1;
+    const swMul = this.activeBattlefieldLaw?.projectileSpeedMul ?? 1;
+    const rtMul = this.activeLawMod?.projectileSpeedMul ?? 1;
+    const zoneMul = this.playerInLawZone
+      ? friendly
+        ? LAW_ZONE_BONUSES.friendlyProjectileSpeedMul
+        : LAW_ZONE_BONUSES.enemyProjectileSpeedMul
+      : 1;
+    return chMul * swMul * rtMul * zoneMul;
+  }
+
   public getStats(): ComputedPlayerStats {
     const chLaw = this.chapter.lawMod;
     const swLaw = this.activeBattlefieldLaw;
+    const rtLaw = this.activeLawMod;
+    const zoneCrit = this.playerInLawZone ? LAW_ZONE_BONUSES.critBonus : 0;
+    const zoneGen = this.playerInLawZone ? LAW_ZONE_BONUSES.cardGenBonus : 0;
     return computePlayerStats(
       this.player,
       this.deck?.hand ?? EMPTY_HAND,
-      (chLaw?.critBonus ?? 0) + (swLaw?.critBonus ?? 0),
-      (chLaw?.cardGenBonus ?? 0) + (swLaw?.cardGenBonus ?? 0),
+      (chLaw?.critBonus ?? 0) + (swLaw?.critBonus ?? 0) + (rtLaw?.critBonus ?? 0) + zoneCrit,
+      (chLaw?.cardGenBonus ?? 0) + (swLaw?.cardGenBonus ?? 0) + (rtLaw?.cardGenBonus ?? 0) + zoneGen,
       this.statsScratch,
-      swLaw?.damageMul ?? 1,
-      swLaw?.verdictMultBonus ?? 0,
-      swLaw?.btGainMul ?? 1
+      safeMul(swLaw?.damageMul ?? 1, rtLaw?.damageMul ?? 1),
+      (swLaw?.verdictMultBonus ?? 0) + (rtLaw?.verdictMultBonus ?? 0),
+      (swLaw?.btGainMul ?? 1) * (rtLaw?.btGainMul ?? 1)
     );
   }
 
@@ -633,6 +640,8 @@ export class GameEngine {
     this.chapterIndex = index;
     this.rooms = gen.rooms;
     this.activeBattlefieldLaw = null;
+    this.activeLawMod = null;
+    this.playerInLawZone = false;
     this.currentHpScale = Math.pow(2.62, index - 1);
     this.currentDamageScale = 1 + (index - 1) * 0.96;
     this.currentSpeedScale = 1 + (index - 1) * 0.18;
@@ -646,6 +655,8 @@ export class GameEngine {
     this.stats.endlessFloor = Math.max(this.stats.endlessFloor, floor);
     const spec = generateEndlessFloor(floor, this.rng);
     this.chapter = spec.chapterVisual;
+    this.activeLawMod = null;
+    this.playerInLawZone = false;
     this.currentHpScale = spec.hpScale;
     this.currentDamageScale = spec.damageScale;
     this.currentSpeedScale = spec.speedScale;
@@ -673,6 +684,7 @@ export class GameEngine {
     this.swarmLinks.length = 0;
     this.swarmLinkTickTimer = 0;
     this.player.swarmFocusActive = false;
+    this.playerInLawZone = false;
     this.bursts = [];
     this.relicTriggerDispatcher.resetRoomCaps();
     purgeEphemeralOnRoomExit(this.deck, this.rng, this.bus);
@@ -747,6 +759,29 @@ export class GameEngine {
       if (Math.hypot(sx - this.player.x, sy - this.player.y) < 170) {
         sx = ARENA_W - this.player.x;
         sy = ARENA_H - this.player.y;
+      }
+      if (defId === 'boss_twin_paradox') {
+        const groupId = `twin_paradox_${this.currentRoom.id}`;
+        const offsets = [-150, 150];
+        for (let k = 0; k < 2; k++) {
+          const twin = spawnEnemyEntity(
+            defId,
+            ARENA_W * 0.5 + offsets[k],
+            ARENA_H * 0.3,
+            this.currentHpScale,
+            this.currentDamageScale,
+            this.currentSpeedScale,
+            this.currentAffixes,
+            this.rng
+          );
+          twin.sharedHpGroupId = groupId;
+          twin.twinCoreIndex = k as 0 | 1;
+          twin.name = k === 0 ? '双生悖论·α核' : '双生悖论·β核';
+          twin.fireInterval = Number((twin.fireInterval * 1.42).toFixed(2));
+          twin.fireCooldown = 0.7 + k * 0.45;
+          this.enemies.push(twin);
+        }
+        continue;
       }
       this.enemies.push(
         spawnEnemyEntity(
@@ -1365,9 +1400,7 @@ export class GameEngine {
     source: 'player' | 'summon'
   ): void {
     const st = this.getStats();
-    const lawSpeedMul =
-      (this.chapter.lawMod?.projectileSpeedMul ?? 1) *
-      (this.activeBattlefieldLaw?.projectileSpeedMul ?? 1);
+    const lawSpeedMul = this.getEffectiveLawProjectileSpeedMul(true);
     const baseAngle = Math.atan2(ty - oy, tx - ox);
     const count = Math.max(1, spec.count);
     const spreadRad = ((spec.spreadDeg || 0) * Math.PI) / 180;
@@ -1723,6 +1756,7 @@ export class GameEngine {
   }
 
   private updateHazards(dt: number): void {
+    let insideLawZone = false;
     for (const h of this.currentRoom.hazards) {
       if (!h.active) continue;
       h.timer += dt;
@@ -1761,16 +1795,18 @@ export class GameEngine {
         if (hitPlayer) {
           this.damagePlayer(9);
         }
+      } else if (h.type === 'law_zone') {
+        if (Math.hypot(this.player.x - h.x, this.player.y - h.y) <= h.radius) {
+          insideLawZone = true;
+        }
       } else if (h.type === 'sacrifice_altar' && !h.used) {
         if (Math.hypot(this.player.x - h.x, this.player.y - h.y) <= h.radius + this.player.radius) {
           h.used = true;
-          this.player.hp = Math.max(15, this.player.hp - 15);
-          this.player.gold += 35;
-          upgradeRandomCards(this.deck, 2, this.rng);
-          this.showBanner('献祭祭坛回应：-15 HP，+35 金币，2 张牌强化！', 2.0);
+          this.openHazardAltarChoice();
         }
       }
     }
+    this.playerInLawZone = insideLawZone;
   }
 
   private detonateBarrel(barrel: HazardEntity): void {
@@ -2058,13 +2094,41 @@ export class GameEngine {
     }
   }
 
+  private createBossChoreographyContext(): BossChoreographyContext {
+    return {
+      player: this.player,
+      deck: this.deck,
+      bus: this.bus,
+      rng: this.rng,
+      enemies: this.enemies,
+      projectiles: this.projectiles,
+      dangerZones: this.dangerZones,
+      currentHpScale: this.currentHpScale,
+      currentDamageScale: this.currentDamageScale,
+      currentSpeedScale: this.currentSpeedScale,
+      showBanner: (text, durationSec) => this.showBanner(text, durationSec),
+      pushAudio: (event) => this.pushAudio(event),
+      addShake: (amount) => this.addShake(amount),
+      emitBurst: (x, y, radius, color, maxAge) => {
+        this.bursts.push({ x, y, radius, color, age: 0, maxAge, kind: 'ring' });
+      },
+      spawnExplosionParticles: (x, y, count, color) => {
+        this.spawnExplosionParticles(x, y, count, color);
+      },
+      setActiveLawMod: (law) => {
+        this.activeLawMod = law;
+        this.currentRoom.lawLabel = law.name;
+      }
+    };
+  }
+
   private updateEnemies(worldDt: number, rawDt: number): void {
-    const lawSpeedMul =
-      (this.chapter.lawMod?.projectileSpeedMul ?? 1) *
-      (this.activeBattlefieldLaw?.projectileSpeedMul ?? 1);
+    const lawSpeedMul = this.getEffectiveLawProjectileSpeedMul(false);
+    const bossCtx = this.createBossChoreographyContext();
 
     for (let i = this.enemies.length - 1; i >= 0; i--) {
       const e = this.enemies[i];
+      if (!e) continue;
       // Time-resistant enemies resist half of bullet time slow
       const eDt =
         this.player.bulletTimeActive && e.affixes.includes('time_resist')
@@ -2095,32 +2159,41 @@ export class GameEngine {
         e.shield = Math.min(e.maxShield, e.shield + e.maxShield * 0.08 * eDt);
       }
 
+      // Vampiric affix: gradual HP regeneration
+      if (e.affixes.includes('vampiric') && e.hp > 0 && e.hp < e.maxHp) {
+        e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.015 * eDt);
+      }
+
       const berserkMul =
         e.affixes.includes('berserk') && e.hp < e.maxHp * 0.5 ? 1.45 : 1;
+      const overclockMul = e.affixes.includes('overclock') ? 1.2 : 1;
 
       const dx = this.player.x - e.x;
       const dy = this.player.y - e.y;
       const dist = Math.hypot(dx, dy) || 1;
       const toPlayerAngle = Math.atan2(dy, dx);
 
-      // Boss phase transitions
+      // Boss phase transitions & choreography (modularized in bossChoreography.ts)
       if (e.role === 'boss') {
+        updateBossFrame(e, eDt, toPlayerAngle, bossCtx);
+      } else {
         e.phaseTimer += eDt;
-        const hpRatio = e.hp / Math.max(1, e.maxHp);
-        const targetPhase = hpRatio < 0.35 ? 3 : hpRatio < 0.7 ? 2 : 1;
-        if (targetPhase > e.phase) {
-          e.phase = targetPhase;
-          this.triggerBossPhaseTransition(e, toPlayerAngle);
-        }
-        if (e.pattern === 'boss_arbiter') {
-          e.shieldAngle = toPlayerAngle;
-        } else if (e.pattern === 'boss_paradox') {
-          // Alternating invuln window every 7s for 1.2s + injects void static card
-          if (Math.floor(e.phaseTimer) % 7 === 0 && e.invulnSec <= 0 && e.phaseTimer > 1) {
-            e.invulnSec = 1.1;
-            generateEphemeralCard(this.deck, 'temp_void_static', 1, this.bus, 'boss_paradox');
-          }
-        }
+      }
+
+      // Phase-shift affix: periodic short blink reposition
+      if (
+        e.affixes.includes('phase_shift') &&
+        Math.floor(e.phaseTimer / 4.2) !== Math.floor((e.phaseTimer - eDt) / 4.2)
+      ) {
+        const blinkAngle = toPlayerAngle + (this.rng.next() < 0.5 ? 1.2 : -1.2);
+        const blinkPos = clampToArena(
+          e.x + Math.cos(blinkAngle) * 85,
+          e.y + Math.sin(blinkAngle) * 85,
+          e.radius,
+          this.clampScratch
+        );
+        e.x = blinkPos.x;
+        e.y = blinkPos.y;
       }
 
       // Movement AI
@@ -2130,7 +2203,8 @@ export class GameEngine {
       if (dist < desiredDist * 0.75) {
         moveAngle = toPlayerAngle + Math.PI;
       } else if (dist < desiredDist * 1.15) {
-        moveAngle = toPlayerAngle + Math.PI * 0.5;
+        const strafeDir = e.twinCoreIndex === 1 ? -1 : 1;
+        moveAngle = toPlayerAngle + Math.PI * 0.5 * strafeDir;
       }
       const nextPos = clampToArena(
         e.x + Math.cos(moveAngle) * e.speed * berserkMul * e.slowMul * eDt,
@@ -2146,10 +2220,11 @@ export class GameEngine {
         this.damagePlayer(e.contactDamage);
       }
 
-      // Fire & telegraph
-      e.fireCooldown -= eDt * berserkMul;
-      if (e.fireCooldown <= 0.35 && e.telegraphSec <= 0) {
-        e.telegraphSec = 0.35;
+      // Fire & pattern-specific telegraph timers (0.55s-0.75s for bosses)
+      const telegraphDur = getTelegraphDuration(e);
+      e.fireCooldown -= eDt * berserkMul * overclockMul;
+      if (e.fireCooldown <= telegraphDur && e.telegraphSec <= 0) {
+        e.telegraphSec = telegraphDur;
         e.telegraphAngle = toPlayerAngle;
       }
       if (e.telegraphSec > 0) {
@@ -2158,7 +2233,7 @@ export class GameEngine {
 
       if (e.fireCooldown <= 0) {
         e.fireCooldown = e.fireInterval / (e.role === 'boss' ? 1 + (e.phase - 1) * 0.2 : 1);
-        this.fireEnemyPattern(e, toPlayerAngle, lawSpeedMul);
+        this.fireEnemyPattern(e, toPlayerAngle, lawSpeedMul * overclockMul, bossCtx);
 
         // Reinforce affix
         if (
@@ -2187,7 +2262,8 @@ export class GameEngine {
   private fireEnemyPattern(
     e: EnemyEntity,
     angle: number,
-    lawSpeedMul: number
+    lawSpeedMul: number,
+    bossCtx: BossChoreographyContext
   ): void {
     const spd = e.projectileSpeed * lawSpeedMul;
     const voidExtra = e.affixes.includes('void_link') ? 2 : 0;
@@ -2258,42 +2334,37 @@ export class GameEngine {
           );
         }
         break;
-      case 'boss_arbiter': {
-        const ringCount = 8 + e.phase * 3 + voidExtra;
-        for (let i = 0; i < ringCount; i++) {
-          shoot((Math.PI * 2 * i) / ringCount + e.phaseTimer, spd * 0.95, 7);
-        }
-        for (let k = -1; k <= 1; k++) {
-          shoot(angle + k * 0.2, spd * 1.15, 7);
-        }
-        if (e.phase >= 2 && this.dangerZones.activeItems.length < 4 && Math.floor(e.phaseTimer) % 2 === 0) {
-          this.dangerZones.spawn({
-            shape: 'line',
-            x: e.x,
-            y: e.y,
-            angle,
-            length: 480,
-            width: 30,
-            radius: 0,
-            arcAngle: 0,
-            warnDuration: 0.72,
-            activeDuration: 0.14,
-            damage: Math.max(8, Math.round(e.projectileDamage * 1.1)),
-            color: '#fb923c'
-          });
+      case 'dash_burst': {
+        const lunge = clampToArena(
+          e.x + Math.cos(angle) * 52,
+          e.y + Math.sin(angle) * 52,
+          e.radius,
+          this.clampScratch
+        );
+        e.x = lunge.x;
+        e.y = lunge.y;
+        for (const off of [-0.18, 0, 0.18]) {
+          shoot(angle + off, spd * 1.08, 5.5);
         }
         break;
       }
-      case 'boss_architect': {
-        for (let i = 0; i < 6 + e.phase * 2; i++) {
-          shoot((Math.PI * 2 * i) / (6 + e.phase * 2) + e.phaseTimer * 1.2, spd, 7);
+      case 'spiral4': {
+        const n = 4 + voidExtra;
+        for (let i = 0; i < n; i++) {
+          shoot((Math.PI * 2 * i) / n + e.phaseTimer * 1.35, spd * 0.96, 6);
         }
-        if (e.phase >= 2 && this.dangerZones.activeItems.length < 4 && Math.floor(e.phaseTimer) % 2 === 0) {
-          const target = clampToArena(
-            this.player.x + Math.cos(angle + 0.4) * 55,
-            this.player.y + Math.sin(angle + 0.4) * 55,
-            72
-          );
+        break;
+      }
+      case 'cross4': {
+        const base = e.phaseTimer * 0.7;
+        for (let i = 0; i < 4; i++) {
+          shoot(base + (Math.PI * 0.5 * i), spd, 6.5);
+        }
+        break;
+      }
+      case 'mortar_arc': {
+        const target = clampToArena(this.player.x, this.player.y, 64);
+        if (this.dangerZones.activeItems.length < 5) {
           this.dangerZones.spawn({
             shape: 'circle',
             x: target.x,
@@ -2301,264 +2372,77 @@ export class GameEngine {
             angle: 0,
             length: 0,
             width: 0,
-            radius: 74,
+            radius: 58,
             arcAngle: 0,
-            warnDuration: 0.75,
-            activeDuration: 0.14,
-            damage: Math.max(8, Math.round(e.projectileDamage * 1.1)),
+            warnDuration: 0.72,
+            activeDuration: 0.12,
+            damage: Math.max(7, Math.round(e.projectileDamage * 1.1)),
             color: '#fb923c'
           });
         }
-        if (this.enemies.length < 6) {
-          this.enemies.push(
-            spawnEnemyEntity(
-              'prism_turret',
-              e.x + this.rng.range(-120, 120),
-              e.y + this.rng.range(-80, 80),
-              this.currentHpScale * 0.55,
-              this.currentDamageScale * 0.8,
-              this.currentSpeedScale,
-              [],
-              this.rng,
-              1
-            )
-          );
-        }
+        shoot(angle - 0.25, spd * 0.9, 6);
+        shoot(angle + 0.25, spd * 0.9, 6);
         break;
       }
-      case 'boss_paradox': {
-        const count = 5 + e.phase * 2 + voidExtra;
-        for (let i = 0; i < count; i++) {
-          const offset = (i - (count - 1) / 2) * 0.18;
-          shoot(angle + offset, spd * 1.1, 7);
-        }
-        if (e.phase >= 2 && this.dangerZones.activeItems.length < 4 && Math.floor(e.phaseTimer) % 2 === 0) {
-          this.dangerZones.spawn({
-            shape: 'cone',
-            x: e.x,
-            y: e.y,
-            angle,
-            length: 250,
-            width: 0,
-            radius: 250,
-            arcAngle: 0.36,
-            warnDuration: 0.7,
-            activeDuration: 0.14,
-            damage: Math.max(8, Math.round(e.projectileDamage * 1.1)),
-            color: '#f43f5e'
-          });
-        }
+      case 'blink_shot': {
+        const side = this.rng.next() < 0.5 ? 1 : -1;
+        const nextPos = clampToArena(
+          e.x + Math.cos(angle + Math.PI * 0.5 * side) * 72,
+          e.y + Math.sin(angle + Math.PI * 0.5 * side) * 72,
+          e.radius,
+          this.clampScratch
+        );
+        e.x = nextPos.x;
+        e.y = nextPos.y;
+        const newAngle = Math.atan2(this.player.y - e.y, this.player.x - e.x);
+        shoot(newAngle - 0.12, spd * 1.1, 6);
+        shoot(newAngle + 0.12, spd * 1.1, 6);
         break;
       }
-      case 'boss_fate': {
-        const arms = 10 + e.phase * 4 + voidExtra;
-        for (let i = 0; i < arms; i++) {
-          shoot((Math.PI * 2 * i) / arms + e.phaseTimer * 1.4, spd * 1.05, 7);
+      case 'split_orb': {
+        for (const off of [-0.28, 0, 0.28]) {
+          shoot(angle + off, spd * 0.92, 7);
         }
-        for (let k = -2; k <= 2; k++) {
-          shoot(angle + k * 0.16, spd * 1.25, 8);
+        shoot(angle - 0.14, spd * 1.14, 5);
+        shoot(angle + 0.14, spd * 1.14, 5);
+        break;
+      }
+      case 'cross_laser': {
+        for (let i = 0; i < 4; i++) {
+          shoot(angle + (Math.PI * 0.5 * i), spd * 1.12, 6.5);
         }
-        if (e.phase >= 2 && this.dangerZones.activeItems.length < 5 && Math.floor(e.phaseTimer) % 2 === 0) {
+        if (this.dangerZones.activeItems.length < 4) {
           this.dangerZones.spawn({
             shape: 'line',
             x: e.x,
             y: e.y,
             angle,
-            length: 520,
-            width: 34,
+            length: 360,
+            width: 24,
             radius: 0,
             arcAngle: 0,
-            warnDuration: 0.68,
-            activeDuration: 0.14,
-            damage: Math.max(9, Math.round(e.projectileDamage * 1.15)),
+            warnDuration: 0.65,
+            activeDuration: 0.12,
+            damage: Math.max(8, Math.round(e.projectileDamage * 1.1)),
             color: '#f43f5e'
           });
         }
         break;
       }
-    }
-  }
-
-  private triggerBossPhaseTransition(e: EnemyEntity, toPlayerAngle: number): void {
-    // 1. Clear nearby enemy projectiles around the boss with a radial shockwave
-    const clearRadius = 180;
-    for (let pi = this.projectiles.activeItems.length - 1; pi >= 0; pi--) {
-      const p = this.projectiles.activeItems[pi];
-      if (!p.active || p.friendly) continue;
-      if (Math.hypot(p.x - e.x, p.y - e.y) <= clearRadius) {
-        this.projectiles.release(p);
+      case 'spiral_burst': {
+        const n = 6 + voidExtra;
+        for (let i = 0; i < n; i++) {
+          shoot((Math.PI * 2 * i) / n + e.phaseTimer * 1.5, spd * 0.98, 6);
+        }
+        shoot(angle, spd * 1.18, 6.5);
+        break;
       }
-    }
-
-    // 2. Shockwave visual burst, shake, and layered boss_phase audio
-    this.bursts.push({
-      x: e.x,
-      y: e.y,
-      radius: 260 + e.phase * 35,
-      color: e.phase >= 3 ? '#f43f5e' : '#fb923c',
-      age: 0,
-      maxAge: 0.52,
-      kind: 'ring'
-    });
-    this.spawnExplosionParticles(e.x, e.y, 20, e.phase >= 3 ? '#f43f5e' : '#fb923c');
-    this.pushAudio({ type: 'boss_phase', phase: e.phase, intensity: e.phase });
-    this.addShake(10);
-
-    // 3. Boss-specific phase banner and choreographed ground danger zones
-    const zoneDmg = Math.max(10, Math.round(e.projectileDamage * 1.35));
-    if (e.pattern === 'boss_arbiter') {
-      this.showBanner(`秩序仲裁者 · 阶段 ${e.phase}：律令清场冲击！`, 2.0);
-      const lineOffsets = e.phase >= 3 ? [-0.26, 0, 0.26] : [-0.18, 0.18];
-      for (const off of lineOffsets) {
-        this.dangerZones.spawn({
-          shape: 'line',
-          x: e.x,
-          y: e.y,
-          angle: toPlayerAngle + off,
-          length: 520,
-          width: 34,
-          radius: 0,
-          arcAngle: 0,
-          warnDuration: 0.64,
-          activeDuration: 0.14,
-          damage: zoneDmg,
-          color: '#fb923c'
-        });
-      }
-      this.dangerZones.spawn({
-        shape: 'cone',
-        x: e.x,
-        y: e.y,
-        angle: toPlayerAngle,
-        length: 240,
-        width: 0,
-        radius: 240,
-        arcAngle: 0.44,
-        warnDuration: 0.68,
-        activeDuration: 0.14,
-        damage: zoneDmg,
-        color: '#f43f5e'
-      });
-    } else if (e.pattern === 'boss_architect') {
-      this.showBanner(`发条构筑师 · 阶段 ${e.phase}：机械矩阵重构！`, 2.0);
-      const count = e.phase >= 3 ? 3 : 2;
-      for (let i = 0; i < count; i++) {
-        const a = toPlayerAngle + (i - (count - 1) / 2) * 0.85;
-        const pos = clampToArena(
-          this.player.x + Math.cos(a) * 85,
-          this.player.y + Math.sin(a) * 85,
-          86
-        );
-        this.dangerZones.spawn({
-          shape: 'circle',
-          x: pos.x,
-          y: pos.y,
-          angle: 0,
-          length: 0,
-          width: 0,
-          radius: 86,
-          arcAngle: 0,
-          warnDuration: 0.66,
-          activeDuration: 0.14,
-          damage: zoneDmg,
-          color: '#fb923c'
-        });
-      }
-      this.dangerZones.spawn({
-        shape: 'line',
-        x: e.x,
-        y: e.y,
-        angle: toPlayerAngle,
-        length: 480,
-        width: 32,
-        radius: 0,
-        arcAngle: 0,
-        warnDuration: 0.62,
-        activeDuration: 0.14,
-        damage: zoneDmg,
-        color: '#f43f5e'
-      });
-    } else if (e.pattern === 'boss_paradox') {
-      this.showBanner(`双生悖论 · 阶段 ${e.phase}：虚空镜像交错！`, 2.0);
-      const crossOffsets = e.phase >= 3 ? [-0.45, 0, 0.45] : [-0.35, 0.35];
-      for (const off of crossOffsets) {
-        this.dangerZones.spawn({
-          shape: 'line',
-          x: e.x,
-          y: e.y,
-          angle: toPlayerAngle + off,
-          length: 520,
-          width: 32,
-          radius: 0,
-          arcAngle: 0,
-          warnDuration: 0.64,
-          activeDuration: 0.14,
-          damage: zoneDmg,
-          color: '#f43f5e'
-        });
-      }
-      this.dangerZones.spawn({
-        shape: 'cone',
-        x: e.x,
-        y: e.y,
-        angle: toPlayerAngle,
-        length: 265,
-        width: 0,
-        radius: 265,
-        arcAngle: 0.4,
-        warnDuration: 0.68,
-        activeDuration: 0.14,
-        damage: zoneDmg,
-        color: '#fb923c'
-      });
-    } else {
-      this.showBanner(`既定命运 · 阶段 ${e.phase}：终焉律法改写！`, 2.1);
-      const cPos = clampToArena(this.player.x, this.player.y, 92);
-      this.dangerZones.spawn({
-        shape: 'circle',
-        x: cPos.x,
-        y: cPos.y,
-        angle: 0,
-        length: 0,
-        width: 0,
-        radius: 92,
-        arcAngle: 0,
-        warnDuration: 0.66,
-        activeDuration: 0.14,
-        damage: zoneDmg,
-        color: '#f43f5e'
-      });
-      const beams = e.phase >= 3 ? 4 : 2;
-      for (let i = 0; i < beams; i++) {
-        this.dangerZones.spawn({
-          shape: 'line',
-          x: e.x,
-          y: e.y,
-          angle: toPlayerAngle + (Math.PI * i) / beams,
-          length: 540,
-          width: 34,
-          radius: 0,
-          arcAngle: 0,
-          warnDuration: 0.62,
-          activeDuration: 0.14,
-          damage: zoneDmg,
-          color: '#fb923c'
-        });
-      }
-      this.dangerZones.spawn({
-        shape: 'cone',
-        x: e.x,
-        y: e.y,
-        angle: toPlayerAngle,
-        length: 275,
-        width: 0,
-        radius: 275,
-        arcAngle: 0.46,
-        warnDuration: 0.7,
-        activeDuration: 0.14,
-        damage: zoneDmg,
-        color: '#f43f5e'
-      });
+      case 'boss_arbiter':
+      case 'boss_architect':
+      case 'boss_paradox':
+      case 'boss_fate':
+        fireBossPattern(e, angle, spd, voidExtra, shoot, bossCtx);
+        break;
     }
   }
 
@@ -2770,6 +2654,7 @@ export class GameEngine {
       if (p.friendly) {
         for (let ei = this.enemies.length - 1; ei >= 0; ei--) {
           const e = this.enemies[ei];
+          if (!e) continue;
           if (p.hitIds.has(e.id)) continue;
           if (Math.hypot(p.x - e.x, p.y - e.y) <= p.radius + e.radius) {
             p.hitIds.add(e.id);
@@ -2915,6 +2800,16 @@ export class GameEngine {
     e.hp -= remaining;
     e.hitFlashSec = 0.06;
 
+    // Synchronize HP across shared-HP linked entities (e.g. dual-core Twin Paradox)
+    if (e.sharedHpGroupId) {
+      for (const other of this.enemies) {
+        if (other !== e && other.sharedHpGroupId === e.sharedHpGroupId) {
+          other.hp = e.hp;
+          other.hitFlashSec = 0.06;
+        }
+      }
+    }
+
     // Knockback
     const kb = e.role === 'boss' ? 2.5 : 11;
     const pushed = clampToArena(
@@ -2964,6 +2859,16 @@ export class GameEngine {
     if (e.hp <= 0) {
       const idx = this.enemies.indexOf(e);
       if (idx >= 0) this.enemies.splice(idx, 1);
+      // Remove any linked shared-HP siblings cleanly so the room never deadlocks
+      if (e.sharedHpGroupId) {
+        for (let si = this.enemies.length - 1; si >= 0; si--) {
+          if (this.enemies[si].sharedHpGroupId === e.sharedHpGroupId) {
+            const sib = this.enemies[si];
+            this.spawnExplosionParticles(sib.x, sib.y, 14, '#c084fc');
+            this.enemies.splice(si, 1);
+          }
+        }
+      }
       this.stats.kills += 1;
       this.player.gold += Math.max(1, Math.round(e.goldValue * 0.62));
       this.pushAudio({ type: 'kill', combo: this.player.comboCount });
@@ -3097,53 +3002,25 @@ export class GameEngine {
       this.currentRoom.type === 'hazard' ||
       this.currentRoom.type === 'elite'
     ) {
-      this.openRewardChoice(this.currentRoom.type === 'elite' ? 'relic' : 'card');
+      const grantRelic =
+        this.currentRoom.type === 'elite' ||
+        (this.currentRoom.type === 'hazard' && Boolean(this.currentRoom.hazardAltarTrial));
+      this.openRewardChoice(grantRelic ? 'relic' : 'card');
     }
   }
 
   public openForgeAltarChoice(): void {
-    this.rewards = [
-      {
-        id: 'forge_upgrade',
-        kind: 'forge_upgrade',
-        title: '锻造祭坛 · 血淬强化',
-        subtitle: '付出 10 HP，随机 1 张牌等级 +1（耐久 +2）',
-        description: '以 10 点生命为代价永久强化 1 张卡牌威力 +28% 与耐久上限 +2。',
-        rarity: 'rare',
-        refId: 'forge_upgrade'
-      },
-      {
-        id: 'forge_transform',
-        kind: 'forge_transform',
-        title: '锻造祭坛 · 法则重铸',
-        subtitle: '付出 8 HP，转化 1 张普通牌为本流派高稀有度牌',
-        description: '以 8 点生命为代价将 1 张普通牌重铸为稀有/史诗/法则牌。',
-        rarity: 'epic',
-        refId: 'forge_transform'
-      },
-      {
-        id: 'forge_recharge',
-        kind: 'forge_recharge',
-        title: '锻造祭坛 · 核心充能',
-        subtitle: '无代价 · 全牌库普通牌耐久 +3，基础攻击 +1',
-        description: '稳健选择：修复全牌组有限次卡牌耐久 +3，永久基础攻击 +1。',
-        rarity: 'common',
-        refId: 'forge_recharge'
-      }
-    ];
+    this.rewards = buildForgeAltarOptions();
     this.phase = 'reward';
   }
 
   public openLawSwitchChoice(): void {
-    this.rewards = BATTLEFIELD_LAW_PRESETS.map((law) => ({
-      id: `law_${law.id}`,
-      kind: 'law_switch',
-      title: `法则切换 · ${law.name}`,
-      subtitle: '改写当前战局全局律令',
-      description: law.description,
-      rarity: 'law',
-      refId: law.id
-    }));
+    this.rewards = buildLawSwitchOptions();
+    this.phase = 'reward';
+  }
+
+  public openHazardAltarChoice(): void {
+    this.rewards = buildHazardAltarOptions();
     this.phase = 'reward';
   }
 
@@ -3287,6 +3164,23 @@ export class GameEngine {
       this.activeBattlefieldLaw = law;
       this.currentRoom.lawLabel = law.name;
       this.showBanner(`战场律令已切换：${law.name}`, 2.2);
+    } else if (choice.kind === 'altar_blood_forge') {
+      this.player.hp = Math.max(15, this.player.hp - 15);
+      this.player.gold += 35;
+      upgradeRandomCards(this.deck, 2, this.rng);
+      this.showBanner('献祭祭坛 · 血铸锻造：-15 HP，+35 金币，2 张牌强化！', 2.1);
+    } else if (choice.kind === 'altar_law_pact') {
+      this.player.hp = Math.max(15, this.player.hp - 10);
+      this.activeLawMod = ALTAR_LAW_PACT_SPEC;
+      this.currentRoom.lawLabel = ALTAR_LAW_PACT_SPEC.name;
+      this.showBanner(`献祭祭坛 · 律法改写：${ALTAR_LAW_PACT_SPEC.name}`, 2.2);
+    } else if (choice.kind === 'altar_elite_trial') {
+      this.player.gold += 45;
+      this.currentRoom.hazardAltarTrial = true;
+      this.currentRoom.cleared = false;
+      this.spawnEnemyWave([this.chapter.eliteId]);
+      this.pushAudio({ type: 'boss_warn', phase: 1 });
+      this.showBanner('献祭祭坛 · 精英试炼启动：+45 金币，击破精英赢取遗物！', 2.2);
     }
 
     this.rewards = [];
@@ -3649,6 +3543,8 @@ export class GameEngine {
       verdictExecutePreview: Math.round(verdictPreview),
       relicCount: this.player.relics.reduce((sum, r) => sum + r.stacks, 0),
       rewardCount: this.rewards.length,
+      playerInLawZone: this.playerInLawZone,
+      activeLawModName: this.activeLawMod?.name ?? null,
       stats: { ...this.stats }
     };
   }

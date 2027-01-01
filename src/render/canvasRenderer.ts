@@ -5,6 +5,7 @@ import {
   estimateVerdictSlashDamage
 } from '../core/archetypeMechanics.ts';
 import { formatBigNumber } from '../core/bignum.ts';
+import { getTelegraphDuration } from '../core/bossChoreography.ts';
 import { ARENA_H, ARENA_W, WALL_PAD } from '../core/levelGen.ts';
 import { ARCHETYPES } from '../data/index.ts';
 import { RenderRegistry, type DrawParams } from './renderRegistry.ts';
@@ -116,14 +117,20 @@ export class CanvasRenderer {
     if (boss.pattern === 'boss_fate') {
       const cx = ARENA_W * 0.5;
       const cy = ARENA_H * 0.5;
-      const rot = this.reducedMotion ? 0 : t * (0.25 + boss.phase * 0.14);
+      const hasShiftedLaw = Boolean(engine.activeLawMod);
+      const rot = this.reducedMotion ? 0 : t * (0.25 + boss.phase * 0.16);
       const r = 180 + boss.phase * 22;
       const sides = boss.phase >= 3 ? 8 : boss.phase === 2 ? 6 : 4;
       ctx.save();
       ctx.translate(cx, cy);
       ctx.rotate(rot);
-      ctx.strokeStyle = boss.phase >= 3 ? 'rgba(244,63,94,0.26)' : 'rgba(251,146,60,0.22)';
-      ctx.lineWidth = 1.6;
+      ctx.strokeStyle =
+        boss.phase >= 3
+          ? 'rgba(244,63,94,0.34)'
+          : hasShiftedLaw
+            ? 'rgba(251,146,60,0.3)'
+            : 'rgba(251,146,60,0.22)';
+      ctx.lineWidth = hasShiftedLaw ? 2.2 : 1.6;
       ctx.beginPath();
       ctx.arc(0, 0, r, 0, Math.PI * 2);
       ctx.stroke();
@@ -137,27 +144,59 @@ export class CanvasRenderer {
       }
       ctx.closePath();
       ctx.stroke();
+      if (hasShiftedLaw) {
+        ctx.rotate(-rot * 1.8);
+        ctx.setLineDash([10, 6]);
+        ctx.strokeStyle = boss.phase >= 3 ? 'rgba(250,204,21,0.32)' : 'rgba(244,63,94,0.28)';
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 0.68, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
       ctx.restore();
     } else if (boss.pattern === 'boss_paradox') {
-      // Twin-core holographic echo & cross-link line
-      const orbitA = this.reducedMotion ? 0 : t * (1.2 + boss.phase * 0.35);
-      const offset = 52;
-      const ex = boss.x + Math.cos(orbitA) * offset;
-      const ey = boss.y + Math.sin(orbitA) * offset;
+      const twins = engine.enemies.filter((e) => e.pattern === 'boss_paradox');
       ctx.save();
-      ctx.strokeStyle = boss.invulnSec > 0 ? 'rgba(244,63,94,0.65)' : 'rgba(192,132,252,0.45)';
-      ctx.lineWidth = 2;
-      ctx.setLineDash([6, 4]);
-      ctx.beginPath();
-      ctx.moveTo(boss.x, boss.y);
-      ctx.lineTo(ex, ey);
-      ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.fillStyle = 'rgba(192,132,252,0.18)';
-      ctx.beginPath();
-      ctx.arc(ex, ey, 14, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
+      if (twins.length >= 2) {
+        const [a, b] = twins;
+        const anyInvuln = a.invulnSec > 0 || b.invulnSec > 0;
+        ctx.strokeStyle = anyInvuln ? 'rgba(244,63,94,0.72)' : 'rgba(192,132,252,0.55)';
+        ctx.lineWidth = anyInvuln ? 3.2 : 2.2;
+        ctx.setLineDash(anyInvuln ? [10, 5] : [6, 5]);
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        for (const core of twins) {
+          if (core.invulnSec > 0) {
+            ctx.strokeStyle = 'rgba(244,63,94,0.85)';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(core.x, core.y, core.radius + 11, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+        }
+      } else {
+        // Fallback holographic echo when only a single Twin Paradox entity is present
+        const orbitA = this.reducedMotion ? 0 : t * (1.2 + boss.phase * 0.35);
+        const offset = 52;
+        const ex = boss.x + Math.cos(orbitA) * offset;
+        const ey = boss.y + Math.sin(orbitA) * offset;
+        ctx.strokeStyle = boss.invulnSec > 0 ? 'rgba(244,63,94,0.65)' : 'rgba(192,132,252,0.45)';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath();
+        ctx.moveTo(boss.x, boss.y);
+        ctx.lineTo(ex, ey);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = 'rgba(192,132,252,0.18)';
+        ctx.beginPath();
+        ctx.arc(ex, ey, 14, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
       ctx.restore();
     }
   }
@@ -287,7 +326,14 @@ export class CanvasRenderer {
         w: h.w,
         h: h.h,
         time: t,
-        progress: h.type === 'pulse_floor' ? (h.timer % 3.5) / 3.5 : 0
+        progress:
+          h.type === 'pulse_floor'
+            ? (h.timer % 3.5) / 3.5
+            : h.type === 'law_zone'
+              ? engine.playerInLawZone
+                ? 1
+                : 0
+              : 0
       });
       if (h.type === 'destructible_cover' && h.hp < h.maxHp) {
         const ratio = Math.max(0, h.hp / h.maxHp);
@@ -437,7 +483,8 @@ export class CanvasRenderer {
     ctx: CanvasRenderingContext2D,
     e: GameEngine['enemies'][number]
   ): void {
-    const progress = Math.max(0, Math.min(1, 1 - e.telegraphSec / 0.35));
+    const dur = Math.max(0.1, getTelegraphDuration(e));
+    const progress = Math.max(0, Math.min(1, 1 - e.telegraphSec / dur));
     const urgent = progress > 0.72;
     const strokeCol = urgent ? '#f43f5e' : '#fb923c';
     const a = e.telegraphAngle;
@@ -467,7 +514,7 @@ export class CanvasRenderer {
         ctx.closePath();
         ctx.stroke();
       }
-    } else if (e.pattern === 'fan3' || e.pattern === 'burst') {
+    } else if (e.pattern === 'fan3' || e.pattern === 'burst' || e.pattern === 'dash_burst' || e.pattern === 'split_orb' || e.pattern === 'blink_shot') {
       const len = e.radius + 78;
       ctx.beginPath();
       ctx.moveTo(e.x, e.y);
@@ -481,19 +528,20 @@ export class CanvasRenderer {
         ctx.lineTo(e.x + Math.cos(ra) * len, e.y + Math.sin(ra) * len);
         ctx.stroke();
       }
-    } else if (e.pattern === 'ring8' || e.pattern === 'bomber') {
+    } else if (e.pattern === 'ring8' || e.pattern === 'bomber' || e.pattern === 'spiral4' || e.pattern === 'cross4' || e.pattern === 'spiral_burst') {
       const rOuter = e.radius + 14 + progress * 24;
       ctx.beginPath();
       ctx.arc(e.x, e.y, rOuter, 0, Math.PI * 2);
       ctx.stroke();
-      for (let i = 0; i < 8; i++) {
-        const sa = (Math.PI * 2 * i) / 8 + e.phaseTimer * 0.5;
+      const spokes = e.pattern === 'spiral4' || e.pattern === 'cross4' ? 4 : e.pattern === 'spiral_burst' ? 6 : 8;
+      for (let i = 0; i < spokes; i++) {
+        const sa = (Math.PI * 2 * i) / spokes + e.phaseTimer * 0.5;
         ctx.beginPath();
         ctx.moveTo(e.x + Math.cos(sa) * (e.radius + 4), e.y + Math.sin(sa) * (e.radius + 4));
         ctx.lineTo(e.x + Math.cos(sa) * (rOuter + 14), e.y + Math.sin(sa) * (rOuter + 14));
         ctx.stroke();
       }
-    } else if (e.pattern === 'laser_sweep') {
+    } else if (e.pattern === 'laser_sweep' || e.pattern === 'cross_laser' || e.pattern === 'mortar_arc') {
       const len = 170;
       ctx.beginPath();
       ctx.moveTo(e.x, e.y);
@@ -549,6 +597,19 @@ export class CanvasRenderer {
     const p = engine.player;
     const angle = Math.atan2(p.aimY - p.y, p.aimX - p.x);
     const accent = ARCHETYPES[p.archetype].accentColor;
+
+    // Active Chapter 4 law_zone aura around player
+    if (engine.playerInLawZone) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(244,63,94,0.85)';
+      ctx.lineWidth = 2.2;
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.radius + 13, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
 
     // Shield aura
     if (p.shield > 0) {

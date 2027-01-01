@@ -252,6 +252,14 @@ export interface EnemyDef {
     | 'bomber'
     | 'sniper'
     | 'summoner'
+    | 'dash_burst'
+    | 'spiral4'
+    | 'cross4'
+    | 'mortar_arc'
+    | 'blink_shot'
+    | 'split_orb'
+    | 'cross_laser'
+    | 'spiral_burst'
     | 'boss_arbiter'
     | 'boss_architect'
     | 'boss_paradox'
@@ -271,7 +279,10 @@ export interface EndlessAffixDef {
     | 'shield_regen'
     | 'reinforce'
     | 'time_resist'
-    | 'void_link';
+    | 'void_link'
+    | 'vampiric'
+    | 'overclock'
+    | 'phase_shift';
   name: string;
   description: string;
   hpMul: number;
@@ -438,6 +449,7 @@ export interface RoomNode {
   gauntletWave?: number;
   gauntletSecondWaveIds?: string[];
   specialResolved?: boolean;
+  hazardAltarTrial?: boolean;
   lawLabel?: string;
   treasureOpened?: boolean;
 }
@@ -536,6 +548,8 @@ export interface EnemyEntity {
   burnDps: number;
   affixes: EndlessAffixDef['id'][];
   splitGeneration: number;
+  sharedHpGroupId?: string;
+  twinCoreIndex?: 0 | 1;
 }
 
 export interface Particle {
@@ -596,7 +610,10 @@ export interface RewardOption {
     | 'forge_upgrade'
     | 'forge_transform'
     | 'forge_recharge'
-    | 'law_switch';
+    | 'law_switch'
+    | 'altar_blood_forge'
+    | 'altar_law_pact'
+    | 'altar_elite_trial';
   title: string;
   subtitle: string;
   description: string;
@@ -762,5 +779,7 @@ export interface EngineSnapshot {
   verdictExecutePreview: number;
   relicCount: number;
   rewardCount: number;
+  playerInLawZone: boolean;
+  activeLawModName: string | null;
   stats: RunStats;
 }

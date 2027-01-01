@@ -244,10 +244,13 @@ export class GameHud {
     const arch = ARCHETYPES[p.archetype];
     const maxBt = engine.getMaxBulletTime();
 
+    const activeLaw = engine.activeLawMod ?? engine.activeBattlefieldLaw;
     this.elModeBadge.textContent =
       engine.mode === 'endless'
         ? `永恒爬塔 · 第 ${engine.endlessFloor} 层`
-        : `${engine.chapter.name}`;
+        : activeLaw
+          ? `${engine.chapter.name} · ${activeLaw.name}`
+          : `${engine.chapter.name}`;
     this.elArchBadge.textContent = `${arch.name}`;
 
     const hpPct = Math.max(0, Math.min(100, Math.round((p.hp / Math.max(1, p.maxHp)) * 100)));
