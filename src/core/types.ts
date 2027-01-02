@@ -637,12 +637,16 @@ export interface EndlessAffixDef {
 export type HazardType =
   | 'destructible_cover'
   | 'pulse_floor'
+  | 'cryo_field'
   | 'conveyor'
   | 'moving_laser'
   | 'explosive_barrel'
   | 'refract_portal'
   | 'sacrifice_altar'
+  | 'gravity_well'
   | 'law_zone'
+  | 'sanction_pillar'
+  | 'chrono_rift'
   | 'gauntlet_sigil'
   | 'forge_altar_prop'
   | 'law_switch_prop';

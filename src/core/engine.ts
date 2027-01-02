@@ -91,12 +91,13 @@ import {
 import { DamageNumberPool, DangerZonePool, ParticlePool, ProjectilePool } from './pool.ts';
 import { SeededRng } from './rng.ts';
 import {
-  ALTAR_LAW_PACT_SPEC,
   BATTLEFIELD_LAW_PRESETS,
   LAW_ZONE_BONUSES,
   buildForgeAltarOptions,
   buildHazardAltarOptions,
-  buildLawSwitchOptions
+  buildLawSwitchOptions,
+  findAltarLawPactById,
+  findBattlefieldLawById
 } from './roomEvents.ts';
 import {
   SequenceComboEngine,
@@ -251,6 +252,11 @@ export class GameEngine {
   public activeBattlefieldLaw: BattlefieldLawSpec | null = null;
   public activeLawMod: BattlefieldLawSpec | null = null;
   public playerInLawZone = false;
+  public playerInGauntletSigil = false;
+  public playerInChronoRift = false;
+  private chronoRiftVerdictAcc = 0;
+  private activeRewardSource: 'room_clear' | 'forge_altar' | 'law_switch' | 'hazard_altar' =
+    'room_clear';
   private btHeartbeatTimer = 0;
   private readonly statsScratch: ComputedPlayerStats = {
     damageMul: 1,
@@ -897,6 +903,9 @@ export class GameEngine {
     const rtLaw = this.activeLawMod;
     const zoneCrit = this.playerInLawZone ? LAW_ZONE_BONUSES.critBonus : 0;
     const zoneGen = this.playerInLawZone ? LAW_ZONE_BONUSES.cardGenBonus : 0;
+    const hazardBtGainMul =
+      (this.playerInGauntletSigil ? 1.35 : 1) * (this.playerInChronoRift ? 1.45 : 1);
+    const hazardFireRateMul = this.playerInGauntletSigil ? 1.25 : 1;
     return computePlayerStats(
       this.player,
       this.deck?.hand ?? EMPTY_HAND,
@@ -905,7 +914,8 @@ export class GameEngine {
       this.statsScratch,
       safeMul(swLaw?.damageMul ?? 1, rtLaw?.damageMul ?? 1),
       (swLaw?.verdictMultBonus ?? 0) + (rtLaw?.verdictMultBonus ?? 0),
-      (swLaw?.btGainMul ?? 1) * (rtLaw?.btGainMul ?? 1)
+      (swLaw?.btGainMul ?? 1) * (rtLaw?.btGainMul ?? 1) * hazardBtGainMul,
+      hazardFireRateMul
     );
   }
 
@@ -917,6 +927,9 @@ export class GameEngine {
     this.activeBattlefieldLaw = null;
     this.activeLawMod = null;
     this.playerInLawZone = false;
+    this.playerInGauntletSigil = false;
+    this.playerInChronoRift = false;
+    this.chronoRiftVerdictAcc = 0;
     this.currentHpScale = Math.pow(2.62, index - 1);
     this.currentDamageScale = 1 + (index - 1) * 0.96;
     this.currentSpeedScale = 1 + (index - 1) * 0.18;
@@ -930,8 +943,12 @@ export class GameEngine {
     this.stats.endlessFloor = Math.max(this.stats.endlessFloor, floor);
     const spec = generateEndlessFloor(floor, this.rng);
     this.chapter = spec.chapterVisual;
+    this.chapterIndex = spec.chapterVisual.index;
     this.activeLawMod = null;
     this.playerInLawZone = false;
+    this.playerInGauntletSigil = false;
+    this.playerInChronoRift = false;
+    this.chronoRiftVerdictAcc = 0;
     this.currentHpScale = spec.hpScale;
     this.currentDamageScale = spec.damageScale;
     this.currentSpeedScale = spec.speedScale;
@@ -962,6 +979,9 @@ export class GameEngine {
     this.swarmLinkTickTimer = 0;
     this.player.swarmFocusActive = false;
     this.playerInLawZone = false;
+    this.playerInGauntletSigil = false;
+    this.playerInChronoRift = false;
+    this.chronoRiftVerdictAcc = 0;
     this.bursts = [];
     this.relicTriggerDispatcher.resetRoomCaps();
     this.lastShot.resetRoom();
@@ -1018,11 +1038,27 @@ export class GameEngine {
       this.openRewardChoice('relic');
     } else if (room.type === 'shop') {
       this.prepareShopInventory();
-    } else if (room.type === 'forge_altar' && !room.specialResolved) {
+    } else if (
+      this.mode === 'campaign' &&
+      enteredFrom === null &&
+      room.type === 'forge_altar' &&
+      !room.specialResolved
+    ) {
       room.specialResolved = true;
+      for (const h of room.hazards) {
+        if (h.type === 'forge_altar_prop') h.used = true;
+      }
       this.openForgeAltarChoice();
-    } else if (room.type === 'law_switch' && !room.specialResolved) {
+    } else if (
+      this.mode === 'campaign' &&
+      enteredFrom === null &&
+      room.type === 'law_switch' &&
+      !room.specialResolved
+    ) {
       room.specialResolved = true;
+      for (const h of room.hazards) {
+        if (h.type === 'law_switch_prop') h.used = true;
+      }
       this.openLawSwitchChoice();
     }
   }
@@ -3542,6 +3578,17 @@ export class GameEngine {
       );
     }
 
+    if (this.playerInChronoRift) {
+      const interval = wantsBt ? 0.55 : 0.9;
+      this.chronoRiftVerdictAcc += dt;
+      while (this.chronoRiftVerdictAcc >= interval) {
+        this.chronoRiftVerdictAcc -= interval;
+        this.player.verdictStacks = Math.min(25, this.player.verdictStacks + 1);
+      }
+    } else {
+      this.chronoRiftVerdictAcc = 0;
+    }
+
     const worldDt = dt * this.timeScale;
     const playerDt = dt * (wantsBt ? 0.62 : 1.0);
     this.stats.elapsedSec += dt;
@@ -3884,6 +3931,8 @@ export class GameEngine {
 
   private updateHazards(dt: number): void {
     let insideLawZone = false;
+    let insideChronoRift = false;
+    let insideGauntletSigil = false;
     for (const h of this.currentRoom.hazards) {
       if (!h.active) continue;
       h.timer += dt;
@@ -3914,6 +3963,85 @@ export class GameEngine {
             }
           }
         }
+      } else if (h.type === 'cryo_field') {
+        for (const e of this.enemies) {
+          if (Math.hypot(e.x - h.x, e.y - h.y) <= h.radius + e.radius) {
+            e.slowSec = Math.max(e.slowSec, 0.25);
+            e.slowMul = Math.min(e.slowMul, 0.68);
+          }
+        }
+      } else if (h.type === 'gravity_well') {
+        const pullRadius = h.radius * 1.45;
+        const pdx = h.x - this.player.x;
+        const pdy = h.y - this.player.y;
+        const pdist = Math.hypot(pdx, pdy);
+        if (pdist > 18 && pdist <= h.radius) {
+          const pStep = Math.min(pdist - 14, 48 * dt);
+          const pMoved = clampToArena(
+            this.player.x + (pdx / pdist) * pStep,
+            this.player.y + (pdy / pdist) * pStep,
+            this.player.radius,
+            this.clampScratch
+          );
+          this.player.x = pMoved.x;
+          this.player.y = pMoved.y;
+        }
+        for (const e of this.enemies) {
+          const dx = h.x - e.x;
+          const dy = h.y - e.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist > 14 && dist <= pullRadius) {
+            const pullStrength = (e.role === 'boss' ? 42 : 95) * dt;
+            const step = Math.min(dist - 10, pullStrength);
+            const pulled = clampToArena(
+              e.x + (dx / dist) * step,
+              e.y + (dy / dist) * step,
+              e.radius,
+              this.clampScratch
+            );
+            e.x = pulled.x;
+            e.y = pulled.y;
+          }
+        }
+      } else if (h.type === 'sanction_pillar') {
+        const cycle = h.timer % 3.2;
+        if (cycle >= 2.6 && cycle - dt < 2.6) {
+          const orbDmg = Math.max(1, safeMul(10, this.currentDamageScale));
+          const orbSpeed = 265 * this.getEffectiveLawProjectileSpeedMul(false);
+          for (let k = 0; k < 8; k++) {
+            const a = (Math.PI * 2 * k) / 8 + h.timer * 0.35;
+            this.projectiles.spawn({
+              friendly: false,
+              x: h.x + Math.cos(a) * (h.radius + 4),
+              y: h.y + Math.sin(a) * (h.radius + 4),
+              vx: Math.cos(a) * orbSpeed,
+              vy: Math.sin(a) * orbSpeed,
+              radius: 6,
+              damage: orbDmg,
+              isCrit: false,
+              pierceLeft: 0,
+              bouncesLeft: 0,
+              splitCount: 0,
+              homing: 0,
+              age: 0,
+              maxAge: 2.8,
+              spriteId: 'proj_enemy_orb'
+            });
+          }
+          this.bursts.push({
+            x: h.x,
+            y: h.y,
+            radius: h.radius * 3.4,
+            color: '#facc15',
+            age: 0,
+            maxAge: 0.32,
+            kind: 'ring'
+          });
+        }
+      } else if (h.type === 'chrono_rift') {
+        if (Math.hypot(this.player.x - h.x, this.player.y - h.y) <= h.radius) {
+          insideChronoRift = true;
+        }
       } else if (h.type === 'moving_laser') {
         h.x = ARENA_W * 0.5 + Math.sin(h.timer * 0.9) * (ARENA_W * 0.32);
         const hitPlayer =
@@ -3926,14 +4054,66 @@ export class GameEngine {
         if (Math.hypot(this.player.x - h.x, this.player.y - h.y) <= h.radius) {
           insideLawZone = true;
         }
+      } else if (h.type === 'gauntlet_sigil') {
+        if (
+          !this.currentRoom.cleared &&
+          Math.hypot(this.player.x - h.x, this.player.y - h.y) <= h.radius
+        ) {
+          insideGauntletSigil = true;
+        }
       } else if (h.type === 'sacrifice_altar' && !h.used) {
         if (Math.hypot(this.player.x - h.x, this.player.y - h.y) <= h.radius + this.player.radius) {
           h.used = true;
           this.openHazardAltarChoice();
         }
+      } else if (h.type === 'forge_altar_prop' && !h.used) {
+        if (Math.hypot(this.player.x - h.x, this.player.y - h.y) <= h.radius + this.player.radius) {
+          h.used = true;
+          this.currentRoom.specialResolved = true;
+          this.openForgeAltarChoice();
+        }
+      } else if (h.type === 'law_switch_prop' && !h.used) {
+        if (Math.hypot(this.player.x - h.x, this.player.y - h.y) <= h.radius + this.player.radius) {
+          h.used = true;
+          this.currentRoom.specialResolved = true;
+          this.openLawSwitchChoice();
+        }
       }
     }
     this.playerInLawZone = insideLawZone;
+    this.playerInChronoRift = insideChronoRift;
+    this.playerInGauntletSigil = insideGauntletSigil;
+  }
+
+  private overloadSanctionPillar(pillar: HazardEntity): void {
+    if (!pillar.active) return;
+    pillar.active = false;
+    const radius = 165;
+    const dmg = safeMul(safeMul(this.player.baseDamage, 3.2), this.getStats().damageMul);
+    for (const e of [...this.enemies]) {
+      if (Math.hypot(e.x - pillar.x, e.y - pillar.y) <= radius) {
+        this.applyDamageToEnemy(e, dmg, true, 0, 0);
+      }
+    }
+    for (let pi = this.projectiles.activeItems.length - 1; pi >= 0; pi--) {
+      const p = this.projectiles.activeItems[pi];
+      if (!p || !p.active || p.friendly) continue;
+      if (Math.hypot(p.x - pillar.x, p.y - pillar.y) <= 120) {
+        this.projectiles.release(p);
+      }
+    }
+    this.bursts.push({
+      x: pillar.x,
+      y: pillar.y,
+      radius,
+      color: '#facc15',
+      age: 0,
+      maxAge: 0.4,
+      kind: 'ring'
+    });
+    this.spawnExplosionParticles(pillar.x, pillar.y, 22, '#facc15');
+    this.addShake(8);
+    this.triggerHitstop(0.03);
   }
 
   private detonateBarrel(barrel: HazardEntity): void {
@@ -4769,8 +4949,27 @@ export class GameEngine {
             p.vy = Math.sin(nextA) * speed;
           }
         }
-        p.x += p.vx * dt;
-        p.y += p.vy * dt;
+        let moveScale = 1;
+        if (!p.friendly) {
+          for (const h of this.currentRoom.hazards) {
+            if (!h.active) continue;
+            if (
+              h.type === 'cryo_field' &&
+              Math.hypot(p.x - h.x, p.y - h.y) <= h.radius
+            ) {
+              moveScale = 0.68;
+              break;
+            } else if (
+              h.type === 'chrono_rift' &&
+              Math.hypot(p.x - h.x, p.y - h.y) <= h.radius
+            ) {
+              moveScale = 1.18;
+              break;
+            }
+          }
+        }
+        p.x += p.vx * dt * moveScale;
+        p.y += p.vy * dt * moveScale;
       }
 
       // Arena walls & bounce
@@ -4854,6 +5053,37 @@ export class GameEngine {
               p.damage = safeMul(p.damage, 1.35);
               p.hitIds.add(h.id);
               p.hitIds.add(pair.id);
+            }
+          }
+        } else if (h.type === 'gravity_well' && p.friendly) {
+          if (Math.hypot(p.x - h.x, p.y - h.y) <= h.radius) {
+            const speed = Math.hypot(p.vx, p.vy) || 400;
+            const target = this.findNearestEnemy(p.x, p.y);
+            const targetAngle = target
+              ? Math.atan2(target.y - p.y, target.x - p.x)
+              : Math.atan2(h.y - p.y, h.x - p.x) + 0.45;
+            const curAngle = Math.atan2(p.vy, p.vx);
+            const diff = Math.atan2(
+              Math.sin(targetAngle - curAngle),
+              Math.cos(targetAngle - curAngle)
+            );
+            const bend = Math.max(-3.2 * dt, Math.min(3.2 * dt, diff));
+            const nextAngle = curAngle + bend;
+            p.vx = Math.cos(nextAngle) * speed;
+            p.vy = Math.sin(nextAngle) * speed;
+            if (!p.hitIds.has(h.id)) {
+              p.damage = safeMul(p.damage, 1.18);
+              p.hitIds.add(h.id);
+            }
+          }
+        } else if (h.type === 'sanction_pillar' && p.friendly) {
+          if (Math.hypot(p.x - h.x, p.y - h.y) <= h.radius + p.radius) {
+            h.hp -= p.damage;
+            if (h.hp <= 0) this.overloadSanctionPillar(h);
+            if (!p.orbitRadius) {
+              this.projectiles.release(p);
+              consumedByHazard = true;
+              break;
             }
           }
         }
@@ -5341,21 +5571,25 @@ export class GameEngine {
   }
 
   public openForgeAltarChoice(): void {
-    this.rewards = buildForgeAltarOptions();
+    this.activeRewardSource = 'forge_altar';
+    this.rewards = buildForgeAltarOptions(this.chapterIndex);
     this.phase = 'reward';
   }
 
   public openLawSwitchChoice(): void {
-    this.rewards = buildLawSwitchOptions();
+    this.activeRewardSource = 'law_switch';
+    this.rewards = buildLawSwitchOptions(this.chapterIndex);
     this.phase = 'reward';
   }
 
   public openHazardAltarChoice(): void {
-    this.rewards = buildHazardAltarOptions();
+    this.activeRewardSource = 'hazard_altar';
+    this.rewards = buildHazardAltarOptions(this.chapterIndex);
     this.phase = 'reward';
   }
 
   public openRewardChoice(kind: 'card' | 'relic' | 'overlimit' | 'gauntlet'): void {
+    this.activeRewardSource = 'room_clear';
     const options: RewardOption[] = [];
     if (kind === 'card') {
       const candidates = CARDS.filter(
@@ -5520,9 +5754,7 @@ export class GameEngine {
       this.player.baseDamage = safeAdd(this.player.baseDamage, 1);
       this.showBanner('锻造祭坛：全牌库耐久 +3，基础攻击 +1！', 2.0);
     } else if (choice.kind === 'law_switch') {
-      const law =
-        BATTLEFIELD_LAW_PRESETS.find((l) => l.id === choice.refId) ??
-        BATTLEFIELD_LAW_PRESETS[0];
+      const law = findBattlefieldLawById(choice.refId);
       this.activeBattlefieldLaw = law;
       this.currentRoom.lawLabel = law.name;
       this.showBanner(`战场律令已切换：${law.name}`, 2.2);
@@ -5533,9 +5765,10 @@ export class GameEngine {
       this.showBanner('献祭祭坛 · 血铸锻造：-15 HP，+35 金币，2 张牌强化！', 2.1);
     } else if (choice.kind === 'altar_law_pact') {
       this.player.hp = Math.max(15, this.player.hp - 10);
-      this.activeLawMod = ALTAR_LAW_PACT_SPEC;
-      this.currentRoom.lawLabel = ALTAR_LAW_PACT_SPEC.name;
-      this.showBanner(`献祭祭坛 · 律法改写：${ALTAR_LAW_PACT_SPEC.name}`, 2.2);
+      const pact = findAltarLawPactById(choice.refId);
+      this.activeLawMod = pact;
+      this.currentRoom.lawLabel = pact.name;
+      this.showBanner(`献祭祭坛 · 律法改写：${pact.name}`, 2.2);
     } else if (choice.kind === 'altar_elite_trial') {
       this.player.gold += 45;
       this.currentRoom.hazardAltarTrial = true;
@@ -5545,12 +5778,21 @@ export class GameEngine {
       this.showBanner('献祭祭坛 · 精英试炼启动：+45 金币，击破精英赢取遗物！', 2.2);
     }
 
+    const rewardSource = this.activeRewardSource;
+    this.activeRewardSource = 'room_clear';
     this.rewards = [];
     this.phase = 'playing';
 
     if (this.mode === 'endless') {
-      this.player.hp = Math.min(this.player.maxHp, this.player.hp + Math.round(this.player.maxHp * 0.25));
-      this.loadEndlessFloor(this.endlessFloor + 1);
+      if (rewardSource !== 'hazard_altar') {
+        if (rewardSource === 'room_clear') {
+          this.player.hp = Math.min(
+            this.player.maxHp,
+            this.player.hp + Math.round(this.player.maxHp * 0.25)
+          );
+        }
+        this.loadEndlessFloor(this.endlessFloor + 1);
+      }
     } else if (this.currentRoom.type === 'boss' && this.chapterIndex < CHAPTERS.length) {
       this.player.hp = Math.min(this.player.maxHp, this.player.hp + 20);
       this.loadChapter(this.chapterIndex + 1);
@@ -5561,11 +5803,15 @@ export class GameEngine {
 
   public skipReward(): void {
     if (this.phase !== 'reward') return;
+    const rewardSource = this.activeRewardSource;
+    this.activeRewardSource = 'room_clear';
     this.player.gold += 15;
     this.rewards = [];
     this.phase = 'playing';
     if (this.mode === 'endless') {
-      this.loadEndlessFloor(this.endlessFloor + 1);
+      if (rewardSource !== 'hazard_altar') {
+        this.loadEndlessFloor(this.endlessFloor + 1);
+      }
     } else if (this.currentRoom.type === 'boss' && this.chapterIndex < CHAPTERS.length) {
       this.loadChapter(this.chapterIndex + 1);
     }
