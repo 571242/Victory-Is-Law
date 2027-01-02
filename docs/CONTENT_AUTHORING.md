@@ -43,10 +43,10 @@
 ### 字段要点
 - `lifecycle`（四态使用次数体系）：
   - `ANCHORED`（固定牌，不限次数，须填 `cooldownSec`）
-  - `STANDARD`（普通牌，须填有限使用次数 `maxUses`，如 `4`–`10`，耗尽碎裂并触发 `onCardDepleted`，可通过商店或 `rechargeStandardUses` 修复）
-  - `EPHEMERAL`（临时牌，须填 `expireInPlays`，如 `2`–`3`，限制在接下来 N 次出牌内用掉，否则自动消散并触发 `onCardExpired`）
-  - `SPECIAL`（特殊牌，须填 `specialRule`：`AUTO_ON_DRAW` | `PASSIVE_IN_HAND` | `BLOOD_PACT` | `ECHO_REPEAT` | `ONLY_IN_BULLET_TIME` | `CHARGE_ON_KILL` | `SHIELD_BREAK_AUTO` / `AUTO_ON_SHIELD_BREAK`（护盾破碎瞬间自动免费释放） | `SHATTER_ON_DEPLETE`（有限耐久归零碎裂时自动引爆 `onDepleteEffects ?? effects`） | `TRIGGER_ON_EXPIRE`（在手牌倒计时归零消散时自动触发 `onExpireEffects ?? effects`，`SPECIAL` 型自动回到弃牌堆循环） | `COPY_LAST_PLAYED`（复刻上一张打出的非复刻牌效果） | `STREAK_FREE`（连杀达到 `streakRequired`，默认 3 时免耗释放））
-- 生命周期联动字段：可为 `SHATTER_ON_DEPLETE` / `TRIGGER_ON_EXPIRE` 卡牌声明独立的 `onDepleteEffects` 或 `onExpireEffects`（同 `CardEffectBundle` 结构），未填写时默认复用 `effects`。
+  - `STANDARD`（普通牌，须填有限使用次数 `maxUses`，如 `4`–`10`，耗尽碎裂并触发 `onCardDepleted`，可通过商店或 `rechargeStandardUses` 修复；可直接声明 `onDepleteEffects` 在最后一次使用耗尽时自动触发碎裂收益，无需设置 `specialRule`）
+  - `EPHEMERAL`（临时牌，须填 `expireInPlays`，如 `2`–`3`，限制在接下来 N 次出牌内用掉，否则自动消散并触发 `onCardExpired`；可直接声明 `onExpireEffects` 在倒计时归零消散时自动触发兜底收益，无需设置 `specialRule`）
+  - `SPECIAL`（特殊牌，须填 `specialRule`：`AUTO_ON_DRAW` | `PASSIVE_IN_HAND` | `BLOOD_PACT` | `ECHO_REPEAT` | `ONLY_IN_BULLET_TIME` | `CHARGE_ON_KILL` | `SHIELD_BREAK_AUTO`（规范规则名，护盾破碎瞬间自动免费释放；旧别名 `AUTO_ON_SHIELD_BREAK` 已弃用，仅作兼容保留） | `SHATTER_ON_DEPLETE`（有限耐久归零碎裂时自动引爆 `onDepleteEffects ?? effects`） | `TRIGGER_ON_EXPIRE`（在手牌倒计时归零消散时自动触发 `onExpireEffects ?? effects`，`SPECIAL` 型自动回到弃牌堆循环） | `COPY_LAST_PLAYED`（复刻上一张打出的非复刻牌效果） | `STREAK_FREE`（连杀达到 `streakRequired`，默认 3 时免耗释放））
+- 生命周期联动字段：可为任意 `STANDARD`、`EPHEMERAL` 或 `SPECIAL` 卡牌直接声明独立的 `onDepleteEffects`（耗尽碎裂）或 `onExpireEffects`（消散触发，同 `CardEffectBundle` 结构），无需绑定 `specialRule`；对于 `SHATTER_ON_DEPLETE` / `TRIGGER_ON_EXPIRE` 特殊牌，未填写时默认复用 `effects`。
 - `category`（八大效果分类）：`ATTACK_MOD` | `DIRECT_STRIKE` | `STAT_SURVIVE` | `BUFF_LAW` | `SUMMON` | `GENERATOR` | `TACTICAL` | `CURSE_DEBUFF`。
 - `effects` 可自由组合：`fireProjectile`、`addAttackMod`、`directStrike`、`statSurvive`、`debuffEnemies`、`addBuffLaw`、`spawnSummon`、`generateCard`、`drawCards`、`gainEnergy`、`gainBulletTime`、`rechargeStandardUses`、`verdictCharge`、`tactical`、`selfDamage`。
 - 若新增卡牌触发新 `spriteId` 的投射物或召唤物，**必须在 `src/render/renderRegistry.ts` 注册对应矢量绘制器**。

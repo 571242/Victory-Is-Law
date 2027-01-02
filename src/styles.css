@@ -1391,6 +1391,30 @@ dialog::backdrop {
   color: #fef08a;
 }
 
+.card-telemetry-badge.badge-shatter {
+  background: rgba(131, 24, 67, 0.72);
+  border: 1px solid #f472b6;
+  color: #fbcfe8;
+}
+
+.card-telemetry-badge.badge-shatter.is-ready {
+  background: rgba(190, 24, 93, 0.88);
+  border-color: #f9a8d4;
+  color: #ffffff;
+}
+
+.card-telemetry-badge.badge-expire {
+  background: rgba(15, 118, 110, 0.72);
+  border: 1px solid #2dd4bf;
+  color: #ccfbf1;
+}
+
+.card-telemetry-badge.badge-expire.is-ready {
+  background: rgba(13, 148, 136, 0.9);
+  border-color: #5eead4;
+  color: #ffffff;
+}
+
 .tooltip-telemetry {
   display: flex;
   flex-direction: column;

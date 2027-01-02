@@ -1,4 +1,4 @@
-import type { ArchetypeId, CardCategory, SpecialCardRule } from './types.ts';
+import type { ArchetypeId, CardCategory, CardDef, SpecialCardRule } from './types.ts';
 
 export const CARD_CATEGORY_LABELS: Record<CardCategory, string> = {
   ATTACK_MOD: '弹道改装',
@@ -19,6 +19,7 @@ export const SPECIAL_RULE_LABELS: Record<SpecialCardRule, string> = {
   ONLY_IN_BULLET_TIME: '仅限慢放',
   CHARGE_ON_KILL: '击杀充能',
   SHIELD_BREAK_AUTO: '破盾瞬发',
+  /** @deprecated Compatibility alias for canonical `SHIELD_BREAK_AUTO`. */
   AUTO_ON_SHIELD_BREAK: '破盾瞬发',
   SHATTER_ON_DEPLETE: '耗尽碎裂',
   TRIGGER_ON_EXPIRE: '消散触发',
@@ -27,6 +28,19 @@ export const SPECIAL_RULE_LABELS: Record<SpecialCardRule, string> = {
   LAST_SHOT_AMPLIFY: '末发增幅',
   HAND_DUMP: '快速倾泻'
 };
+
+export function getCardLifecyclePayoffTags(
+  def: Pick<CardDef, 'specialRule' | 'onDepleteEffects' | 'onExpireEffects'>
+): string[] {
+  const tags: string[] = [];
+  if (def.onDepleteEffects || def.specialRule === 'SHATTER_ON_DEPLETE') {
+    tags.push(SPECIAL_RULE_LABELS.SHATTER_ON_DEPLETE);
+  }
+  if (def.onExpireEffects || def.specialRule === 'TRIGGER_ON_EXPIRE') {
+    tags.push(SPECIAL_RULE_LABELS.TRIGGER_ON_EXPIRE);
+  }
+  return tags;
+}
 
 export const ARCHETYPE_LABELS: Record<ArchetypeId, string> = {
   barrage: '弹幕织网',

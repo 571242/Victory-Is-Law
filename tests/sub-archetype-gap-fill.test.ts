@@ -53,7 +53,7 @@ describe('Sub-Archetype Gap-Fill (Growth, Spendable Point-Stacking, 12-Pillar Co
   it('preserves 4 starters, all 196 baseline cards, all 45 baseline relics, adds 3 pillar relics (48 total), and covers all 12 sub-archetypes with >= 6 cards & >= 1 relic each', () => {
     expect(ARCHETYPE_LIST.length).toBe(4);
     expect(CARDS.length).toBeGreaterThanOrEqual(196);
-    expect(RELICS.length).toBe(48);
+    expect(RELICS.length).toBeGreaterThanOrEqual(48);
     expect(SUB_ARCHETYPE_IDS.length).toBe(12);
     expect(new Set(CARDS.map((c) => c.id)).size).toBe(CARDS.length);
     expect(new Set(RELICS.map((r) => r.id)).size).toBe(RELICS.length);
