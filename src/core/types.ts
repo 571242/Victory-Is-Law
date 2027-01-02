@@ -8,7 +8,11 @@ export type SubArchetypeId =
   | 'resurrect'
   | 'weapon'
   | 'backstab'
-  | 'chain';
+  | 'chain'
+  | 'magazine'
+  | 'synthesis'
+  | 'overdraw'
+  | 'last_shot';
 
 export type PlayMode =
   | 'RAPID_WEAVE'

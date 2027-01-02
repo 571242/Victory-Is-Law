@@ -19,6 +19,7 @@ import {
   detectNearMissThreat,
   estimateVerdictSlashDamage,
   findChainKamikazeTargets,
+  SYNERGY_DRAFT_TARGET_SHARE,
   pointToSegmentDistance,
   sampleSynergyWeighted,
   selectSwarmTarget
@@ -146,6 +147,7 @@ import type {
   HazardEntity,
   InputState,
   PlayerState,
+  RelicDef,
   RelicTriggerEffect,
   ReviveSummonEffectSpec,
   RewardOption,
@@ -5377,9 +5379,18 @@ export class GameEngine {
           () => this.rng.next()
         );
         const remaining = candidates.filter((c) => c.id !== first.id);
+        const remainingShare = isOwnArchetype(first)
+          ? Math.max(0, (SYNERGY_DRAFT_TARGET_SHARE * 3 - 1) / 2)
+          : SYNERGY_DRAFT_TARGET_SHARE;
         picked = [
           first,
-          ...sampleSynergyWeighted(remaining, isOwnArchetype, 2, () => this.rng.next())
+          ...sampleSynergyWeighted(
+            remaining,
+            isOwnArchetype,
+            2,
+            () => this.rng.next(),
+            remainingShare
+          )
         ];
       } else {
         picked = sampleSynergyWeighted(candidates, isOwnArchetype, 3, () => this.rng.next());
@@ -5407,14 +5418,7 @@ export class GameEngine {
             r.archetype === 'universal' ||
             (r.hybridArchetypes?.includes(this.player.archetype) ?? false))
       );
-      const picked = sampleSynergyWeighted(
-        candidates,
-        (r) =>
-          r.archetype === this.player.archetype ||
-          (r.hybridArchetypes?.includes(this.player.archetype) ?? false),
-        3,
-        () => this.rng.next()
-      );
+      const picked = this.pickAffinityRelics(candidates, 3);
       for (const r of picked) {
         options.push({
           id: `rw_${r.id}`,
@@ -5439,14 +5443,7 @@ export class GameEngine {
             r.archetype === 'universal' ||
             (r.hybridArchetypes?.includes(this.player.archetype) ?? false))
       );
-      const picked = sampleSynergyWeighted(
-        relicCandidates,
-        (r) =>
-          r.archetype === this.player.archetype ||
-          (r.hybridArchetypes?.includes(this.player.archetype) ?? false),
-        2,
-        () => this.rng.next()
-      );
+      const picked = this.pickAffinityRelics(relicCandidates, 2);
       for (const r of picked) {
         options.push({
           id: `rw_gauntlet_${r.id}`,
@@ -5615,6 +5612,45 @@ export class GameEngine {
     }
   }
 
+  private pickAffinityRelics(candidates: readonly RelicDef[], count: number): RelicDef[] {
+    const isRelicSynergy = (r: RelicDef): boolean =>
+      r.archetype === this.player.archetype ||
+      (r.hybridArchetypes?.includes(this.player.archetype) ?? false);
+    const dominantSub = getDominantSubArchetype(this.deck, this.player.relics);
+    const ownedRelicIds = new Set(this.player.relics.map((r) => r.id));
+    const affinityCandidates =
+      dominantSub && count > 0
+        ? RELICS.filter(
+            (r) => !r.overlimit && !ownedRelicIds.has(r.id) && r.subArchetype === dominantSub
+          )
+        : [];
+    if (affinityCandidates.length > 0) {
+      const [first] = sampleSynergyWeighted(
+        affinityCandidates,
+        isRelicSynergy,
+        1,
+        () => this.rng.next()
+      );
+      const remaining = candidates.filter((r) => r.id !== first.id);
+      const remainingCount = Math.max(0, count - 1);
+      const remainingShare =
+        remainingCount > 0 && isRelicSynergy(first)
+          ? Math.max(0, (SYNERGY_DRAFT_TARGET_SHARE * count - 1) / remainingCount)
+          : SYNERGY_DRAFT_TARGET_SHARE;
+      return [
+        first,
+        ...sampleSynergyWeighted(
+          remaining,
+          isRelicSynergy,
+          remainingCount,
+          () => this.rng.next(),
+          remainingShare
+        )
+      ];
+    }
+    return sampleSynergyWeighted(candidates, isRelicSynergy, count, () => this.rng.next());
+  }
+
   private prepareShopInventory(): void {
     const ch = Math.max(1, this.chapterIndex);
     const chapterPriceScale =
@@ -5624,8 +5660,33 @@ export class GameEngine {
     const candidates = CARDS.filter(
       (c) => c.lifecycle === 'STANDARD' || c.lifecycle === 'SPECIAL'
     );
-    const copy = [...candidates];
-    this.rng.shuffle(copy);
+    const dominantSub = getDominantSubArchetype(this.deck, this.player.relics);
+    const isOwnArchetypeCard = (c: CardDef): boolean => c.archetype === this.player.archetype;
+    const shopCards: CardDef[] = [];
+    if (candidates.length > 0) {
+      const affinityCandidates = dominantSub
+        ? candidates.filter((c) => c.subArchetype === dominantSub)
+        : [];
+      const [slot1] =
+        affinityCandidates.length > 0
+          ? sampleSynergyWeighted(
+              affinityCandidates,
+              isOwnArchetypeCard,
+              1,
+              () => this.rng.next()
+            )
+          : sampleSynergyWeighted(
+              candidates,
+              isOwnArchetypeCard,
+              1,
+              () => this.rng.next()
+            );
+      shopCards.push(slot1);
+      const remaining = candidates.filter((c) => c.id !== slot1.id);
+      if (remaining.length > 0) {
+        shopCards.push(remaining[this.rng.int(0, remaining.length - 1)]);
+      }
+    }
 
     const items: RewardOption[] = [
       {
@@ -5658,7 +5719,7 @@ export class GameEngine {
         refId: 'upgrade',
         costGold: scaleCost(34)
       },
-      ...copy.slice(0, 2).map((c) => ({
+      ...shopCards.map((c) => ({
         id: `shop_${c.id}`,
         kind: 'card' as const,
         title: c.name,
@@ -5676,10 +5737,32 @@ export class GameEngine {
     if (ch >= 2) {
       const owned = new Set(this.player.relics.map((r) => r.id));
       const relicPool = RELICS.filter((r) => !r.overlimit && !owned.has(r.id));
-      const pickRelic =
-        relicPool.length > 0
-          ? relicPool[this.rng.int(0, relicPool.length - 1)]
-          : RELICS[this.rng.int(0, RELICS.length - 1)];
+      const isRelicArchetypeMatch = (r: RelicDef): boolean =>
+        r.archetype === this.player.archetype ||
+        (r.hybridArchetypes?.includes(this.player.archetype) ?? false);
+      const isShopRelicSynergy = (r: RelicDef): boolean =>
+        (dominantSub !== null && r.subArchetype === dominantSub) || isRelicArchetypeMatch(r);
+      const dominantRelicPool = dominantSub
+        ? relicPool.filter((r) => r.subArchetype === dominantSub)
+        : [];
+      let pickRelic: RelicDef;
+      if (dominantRelicPool.length > 0) {
+        [pickRelic] = sampleSynergyWeighted(
+          dominantRelicPool,
+          isRelicArchetypeMatch,
+          1,
+          () => this.rng.next()
+        );
+      } else if (relicPool.length > 0) {
+        [pickRelic] = sampleSynergyWeighted(
+          relicPool,
+          isShopRelicSynergy,
+          1,
+          () => this.rng.next()
+        );
+      } else {
+        pickRelic = RELICS[this.rng.int(0, RELICS.length - 1)];
+      }
       items.push({
         id: `shop_relic_${pickRelic.id}`,
         kind: 'relic',
