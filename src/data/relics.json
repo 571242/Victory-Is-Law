@@ -842,6 +842,7 @@
     "nameEn": "Last Chamber Drum",
     "spriteId": "relic_last_chamber_drum",
     "archetype": "universal",
+    "subArchetype": "last_shot",
     "overlimit": false,
     "description": "【末发连携·通用】暴击率 +6%、伤害 ×1.08；每次手牌打空时自动装填 1 张 0 费【终末孤弹】并回复子弹时间（单房上限 10 次）。",
     "stats": {
@@ -870,6 +871,7 @@
     "nameEn": "Empty Mag Capacitor",
     "spriteId": "relic_empty_mag_capacitor",
     "archetype": "cascade",
+    "subArchetype": "last_shot",
     "hybridArchetypes": [
       "cascade",
       "barrage"
@@ -903,6 +905,7 @@
     "nameEn": "Final Round Seal",
     "spriteId": "relic_final_round_seal",
     "archetype": "verdict",
+    "subArchetype": "last_shot",
     "hybridArchetypes": [
       "verdict",
       "swarm"
@@ -1206,6 +1209,105 @@
     ]
   },
   {
+    "id": "relic_ballistic_governor",
+    "name": "弹膛稳压阀",
+    "nameEn": "Ballistic Governor",
+    "spriteId": "relic_ballistic_governor",
+    "archetype": "barrage",
+    "subArchetype": "magazine",
+    "hybridArchetypes": [
+      "barrage",
+      "verdict"
+    ],
+    "overlimit": false,
+    "description": "【次级流派·弹匣】全伤害 ×1.05、暴击率 +4%；开火触发稳压补偿，回复 +4 子弹时间并赋予 2s 穿透 +1 与伤害 ×1.08（冷却 2.2s，单房上限 8 次）。",
+    "stats": {
+      "damageMul": 1.05,
+      "critChanceAdd": 0.04
+    },
+    "triggers": [
+      {
+        "id": "magazine_ballistic_stabilize",
+        "event": "onAttack",
+        "cooldownSec": 2.2,
+        "maxPerRoom": 8,
+        "effect": {
+          "gainBulletTime": 4,
+          "addAttackMod": {
+            "durationSec": 2,
+            "damageMul": 1.08,
+            "pierceAdd": 1
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "relic_alchemical_crucible",
+    "name": "炼金熔合坩埚",
+    "nameEn": "Alchemical Crucible",
+    "spriteId": "relic_alchemical_crucible",
+    "archetype": "universal",
+    "subArchetype": "synthesis",
+    "overlimit": false,
+    "description": "【次级流派·合成】全伤害 ×1.07、能量恢复 ×1.08；每次成功合成卡牌时回复 +0.6 能量、获得 8 护盾并赋予 3s 伤害 ×1.15（冷却 0.6s，单房上限 12 次）。",
+    "stats": {
+      "damageMul": 1.07,
+      "energyRegenMul": 1.08
+    },
+    "triggers": [
+      {
+        "id": "synthesis_crucible_surge",
+        "event": "onCardSynthesized",
+        "cooldownSec": 0.6,
+        "maxPerRoom": 12,
+        "effect": {
+          "gainEnergy": 0.6,
+          "gainShield": 8,
+          "addBuffLaw": {
+            "durationSec": 3,
+            "damageMul": 1.15
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "relic_overflow_vent_core",
+    "name": "过载溢流泄压核",
+    "nameEn": "Overflow Vent Core",
+    "spriteId": "relic_overflow_vent_core",
+    "archetype": "cascade",
+    "subArchetype": "overdraw",
+    "hybridArchetypes": [
+      "cascade",
+      "barrage"
+    ],
+    "overlimit": false,
+    "description": "【次级流派·过抽】能量恢复 ×1.10、暴击率 +5%；每次触发手牌溢流过抽时回复 +0.4 能量、获得 5 护盾并齐射 2 发追踪弹（冷却 0.5s，单房上限 14 次）。",
+    "stats": {
+      "energyRegenMul": 1.1,
+      "critChanceAdd": 0.05
+    },
+    "triggers": [
+      {
+        "id": "overdraw_vent_discharge",
+        "event": "onCardOverdraw",
+        "cooldownSec": 0.5,
+        "maxPerRoom": 14,
+        "effect": {
+          "gainEnergy": 0.4,
+          "gainShield": 5,
+          "fireHomingBolt": {
+            "count": 2,
+            "damageMul": 0.85,
+            "spriteId": "proj_player_bolt"
+          }
+        }
+      }
+    ]
+  },
+  {
     "id": "overlimit_hybrid_cascade_verdict",
     "name": "超限杂交·流光裁决",
     "nameEn": "Overlimit Hybrid: Cascade Verdict",
@@ -1369,18 +1471,17 @@
       "verdict"
     ],
     "overlimit": false,
-    "description": "【跨流派·衍生×裁决·弃牌】全伤害 ×1.08、裁决倍率 +0.15、能量恢复 ×1.08、子弹时间上限 +12；超抽溢出时叠 +1 裁决印、回 +6 子弹时间、抽 1 张牌并齐射 1 发追踪超抽裂片；弃牌时额外抽 1 张牌（冷却 1.2s/1.4s）。",
+    "description": "【跨流派·衍生×裁决·弃牌】全伤害 ×1.06、裁决倍率 +0.20、子弹时间上限 +12；超抽溢出时叠 +1 裁决印、回 +6 子弹时间、抽 1 张牌并齐射 1 发追踪超抽裂片；弃牌时额外抽 1 张牌（冷却 1.4s/1.6s）。",
     "stats": {
-      "damageMul": 1.08,
-      "verdictMultBonus": 0.15,
-      "energyRegenMul": 1.08,
+      "damageMul": 1.06,
+      "verdictMultBonus": 0.2,
       "btMaxAdd": 12
     },
     "triggers": [
       {
         "id": "overdraw_verdict_payoff",
         "event": "onCardOverdraw",
-        "cooldownSec": 1.2,
+        "cooldownSec": 1.4,
         "maxPerRoom": 10,
         "effect": {
           "gainVerdictStacks": 1,
@@ -1388,7 +1489,7 @@
           "drawCards": 1,
           "fireHomingBolt": {
             "count": 1,
-            "damageMul": 0.9,
+            "damageMul": 0.85,
             "spriteId": "proj_overdraw_shrapnel"
           }
         }
@@ -1396,7 +1497,7 @@
       {
         "id": "discard_draw_cycle",
         "event": "onCardDiscarded",
-        "cooldownSec": 1.4,
+        "cooldownSec": 1.6,
         "maxPerRoom": 8,
         "effect": {
           "drawCards": 1
@@ -1416,17 +1517,18 @@
       "cascade"
     ],
     "overlimit": false,
-    "description": "【跨流派·裁决×衍生·连锁】全伤害 ×1.08、暴击率 +8%、能量恢复 ×1.08；触发衍生阶梯时抽 1 张牌并回 +8 子弹时间；完美子弹时间回能 +0.6 并释放 2 目标连锁雷击（冷却 1.5s/1.2s）。",
+    "description": "【跨流派·裁决×衍生·连锁】全伤害 ×1.07、裁决倍率 +0.24、暴击率 +5%、子弹时间上限 +14；触发衍生阶梯时抽 1 张牌并回 +8 子弹时间；完美子弹时间回能 +0.6 并释放 2 目标连锁雷击（冷却 1.6s/1.2s）。",
     "stats": {
-      "damageMul": 1.08,
-      "critChanceAdd": 0.08,
-      "energyRegenMul": 1.08
+      "damageMul": 1.07,
+      "verdictMultBonus": 0.24,
+      "critChanceAdd": 0.05,
+      "btMaxAdd": 14
     },
     "triggers": [
       {
         "id": "cascade_tier_draw",
         "event": "onCascadeTier",
-        "cooldownSec": 1.5,
+        "cooldownSec": 1.6,
         "maxPerRoom": 10,
         "effect": {
           "drawCards": 1,
@@ -1442,7 +1544,7 @@
           "gainEnergy": 0.6,
           "directStrike": {
             "kind": "chain_lightning",
-            "damageMul": 1.1,
+            "damageMul": 1.05,
             "radius": 240,
             "targets": 2
           }
@@ -1462,35 +1564,33 @@
       "cascade"
     ],
     "overlimit": false,
-    "description": "【跨流派·蜂群×衍生·成长】召唤上限 +1、全伤害 ×1.10、最大生命 +10；卡牌合成时永久基础攻击 +0.6、获得 6 护盾并抽 1 张牌；召唤连锁引爆时衍生 1 张临时裂片弹并回能 +0.4（冷却 1.0s/1.1s）。",
+    "description": "【跨流派·蜂群×衍生·成长】子弹时间上限 +6；卡牌合成时永久基础攻击 +0.25、获得 2 护盾并抽 1 张牌；召唤连锁引爆时衍生 1 张临时裂片弹并回能 +0.2（冷却 1.8s/1.8s）。",
     "stats": {
-      "summonCapAdd": 1,
-      "damageMul": 1.1,
-      "maxHpAdd": 10
+      "btMaxAdd": 6
     },
     "triggers": [
       {
         "id": "synth_grow_hive",
         "event": "onCardSynthesized",
-        "cooldownSec": 1,
-        "maxPerRoom": 12,
+        "cooldownSec": 1.8,
+        "maxPerRoom": 6,
         "effect": {
-          "baseDamageAdd": 0.6,
+          "baseDamageAdd": 0.25,
           "drawCards": 1,
-          "gainShield": 6
+          "gainShield": 2
         }
       },
       {
         "id": "detonate_gen_shard",
         "event": "onSummonChainDetonate",
-        "cooldownSec": 1.1,
-        "maxPerRoom": 12,
+        "cooldownSec": 1.8,
+        "maxPerRoom": 6,
         "effect": {
           "generateCard": {
             "cardId": "temp_shard_bolt",
             "count": 1
           },
-          "gainEnergy": 0.4
+          "gainEnergy": 0.2
         }
       }
     ]
@@ -1507,34 +1607,32 @@
       "cascade"
     ],
     "overlimit": false,
-    "description": "【跨流派·弹幕×衍生·换牌】反弹 +1、全伤害 ×1.10、暴击率 +8%；弹幕反弹时 35% 概率回能 +0.35 并抽 1 张牌；弹幕分裂时 35% 概率获得 2.5s 暴击 +8%（冷却 1.1s/1.2s）。",
+    "description": "【跨流派·弹幕×衍生·换牌】暴击率 +3%；弹幕反弹时 25% 概率回能 +0.2 并抽 1 张牌；弹幕分裂时 25% 概率获得 2.0s 暴击 +4%（冷却 1.8s/1.8s）。",
     "stats": {
-      "bounceAdd": 1,
-      "damageMul": 1.1,
-      "critChanceAdd": 0.08
+      "critChanceAdd": 0.03
     },
     "triggers": [
       {
         "id": "bounce_draw_spark",
         "event": "onProjectileBounce",
-        "cooldownSec": 1.1,
-        "maxPerRoom": 12,
-        "chance": 0.35,
+        "cooldownSec": 1.8,
+        "maxPerRoom": 8,
+        "chance": 0.25,
         "effect": {
-          "gainEnergy": 0.35,
+          "gainEnergy": 0.2,
           "drawCards": 1
         }
       },
       {
         "id": "split_crit_tempo",
         "event": "onProjectileSplit",
-        "cooldownSec": 1.2,
-        "maxPerRoom": 10,
-        "chance": 0.35,
+        "cooldownSec": 1.8,
+        "maxPerRoom": 8,
+        "chance": 0.25,
         "effect": {
           "addBuffLaw": {
-            "durationSec": 2.5,
-            "critChanceAdd": 0.08
+            "durationSec": 2,
+            "critChanceAdd": 0.04
           }
         }
       }
@@ -1552,11 +1650,13 @@
       "barrage"
     ],
     "overlimit": false,
-    "description": "【跨流派·裁决×弹幕·背刺】暴击率 +8%、暴击倍率 +0.35x、全伤害 ×1.14；完美子弹时间齐射 2 发追踪背刺弹并获 2.5s 移速 ×1.12；超抽溢出时回能 +0.45 并获 5 护盾（冷却 1.0s/1.2s）。",
+    "description": "【跨流派·裁决×弹幕·背刺】裁决倍率 +0.25、子弹时间上限 +16、暴击率 +6%、暴击倍率 +0.32x、全伤害 ×1.08；完美子弹时间齐射 2 发追踪背刺弹并获 2.5s 移速 ×1.10；超抽溢出时回能 +0.4 并获 5 护盾（冷却 1.0s/1.2s）。",
     "stats": {
-      "critChanceAdd": 0.08,
-      "critMulAdd": 0.35,
-      "damageMul": 1.14
+      "verdictMultBonus": 0.25,
+      "btMaxAdd": 16,
+      "critChanceAdd": 0.06,
+      "critMulAdd": 0.32,
+      "damageMul": 1.08
     },
     "triggers": [
       {
@@ -1567,12 +1667,12 @@
         "effect": {
           "fireHomingBolt": {
             "count": 2,
-            "damageMul": 1,
+            "damageMul": 0.95,
             "spriteId": "proj_blindspot_bolt"
           },
           "addBuffLaw": {
             "durationSec": 2.5,
-            "moveSpeedMul": 1.12
+            "moveSpeedMul": 1.1
           }
         }
       },
@@ -1582,7 +1682,7 @@
         "cooldownSec": 1.2,
         "maxPerRoom": 10,
         "effect": {
-          "gainEnergy": 0.45,
+          "gainEnergy": 0.4,
           "gainShield": 5
         }
       }

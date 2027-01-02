@@ -19,7 +19,11 @@ export const SUB_ARCHETYPE_IDS: readonly SubArchetypeId[] = [
   'resurrect',
   'weapon',
   'backstab',
-  'chain'
+  'chain',
+  'magazine',
+  'synthesis',
+  'overdraw',
+  'last_shot'
 ];
 
 export const MAX_CARD_GROWTH_STACKS = 30;

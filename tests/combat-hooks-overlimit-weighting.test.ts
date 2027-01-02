@@ -128,13 +128,30 @@ describe('Combat Hooks, Hybrid Overlimit Laws & Sub-Archetype Reward Weighting',
       }
     }
 
-    // 4) All 8 sub-archetypes have >= 2 relics/overlimit targets
-    for (const sub of SUB_ARCHETYPE_IDS) {
+    // 4) All 8 core sub-archetypes have >= 2 relics/overlimit targets, and all 12 pillars have >= 1
+    const core8SubArchetypes = [
+      'discard',
+      'swap',
+      'growth',
+      'point_stack',
+      'resurrect',
+      'weapon',
+      'backstab',
+      'chain'
+    ] as const;
+    for (const sub of core8SubArchetypes) {
       const subRelics = RELICS.filter((r) => r.subArchetype === sub);
       expect(
         subRelics.length,
         `Sub-archetype ${sub} must have >= 2 relics`
       ).toBeGreaterThanOrEqual(2);
+    }
+    for (const sub of SUB_ARCHETYPE_IDS) {
+      const subRelics = RELICS.filter((r) => r.subArchetype === sub);
+      expect(
+        subRelics.length,
+        `Sub-archetype ${sub} must have >= 1 relic`
+      ).toBeGreaterThanOrEqual(1);
     }
 
     // 5) RenderRegistry covers all new relic spriteIds and all projectile/summon spriteIds in triggers

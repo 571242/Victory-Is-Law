@@ -12,6 +12,7 @@ import {
   growCardInstance,
   selectAffinityRewardCards
 } from '../src/core/subArchetypeMechanics.ts';
+import { EXTENDED_RELIC_TRIGGER_EVENTS } from '../src/core/triggers.ts';
 import { SeededRng } from '../src/core/rng.ts';
 import { ARCHETYPE_LIST, CARDS, CARD_MAP, RELICS, RELIC_MAP } from '../src/data/index.ts';
 import { RenderRegistry } from '../src/render/renderRegistry.ts';
@@ -42,14 +43,18 @@ const NEW_SUB_ARCHETYPE_RELIC_IDS = [
   'relic_soul_reclaimer',
   'relic_arsenal_gyro',
   'relic_shadow_compass',
-  'relic_cadence_metronome'
+  'relic_cadence_metronome',
+  'relic_ballistic_governor',
+  'relic_alchemical_crucible',
+  'relic_overflow_vent_core'
 ] as const;
 
-describe('Sub-Archetype Gap-Fill (Growth, Spendable Point-Stacking, 8 Sub-Archetype Coverage)', () => {
-  it('preserves 4 starters, all 184 baseline cards, all 37 baseline relics, and covers all 8 sub-archetypes with >= 6 cards & >= 1 relic each', () => {
+describe('Sub-Archetype Gap-Fill (Growth, Spendable Point-Stacking, 12-Pillar Coverage & Affinity)', () => {
+  it('preserves 4 starters, all 196 baseline cards, all 45 baseline relics, adds 3 pillar relics (48 total), and covers all 12 sub-archetypes with >= 6 cards & >= 1 relic each', () => {
     expect(ARCHETYPE_LIST.length).toBe(4);
     expect(CARDS.length).toBe(196);
-    expect(RELICS.length).toBeGreaterThanOrEqual(45);
+    expect(RELICS.length).toBeGreaterThanOrEqual(48);
+    expect(SUB_ARCHETYPE_IDS.length).toBe(12);
     expect(new Set(CARDS.map((c) => c.id)).size).toBe(CARDS.length);
     expect(new Set(RELICS.map((r) => r.id)).size).toBe(RELICS.length);
 
@@ -60,8 +65,19 @@ describe('Sub-Archetype Gap-Fill (Growth, Spendable Point-Stacking, 8 Sub-Archet
     expect(CARD_MAP.has('revive_necro_rebuild')).toBe(true);
     expect(RELIC_MAP.has('relic_prism_lens')).toBe(true);
     expect(RELIC_MAP.has('relic_final_round_seal')).toBe(true);
+    expect(RELIC_MAP.get('relic_last_chamber_drum')?.subArchetype).toBe('last_shot');
+    expect(RELIC_MAP.get('relic_empty_mag_capacitor')?.subArchetype).toBe('last_shot');
+    expect(RELIC_MAP.get('relic_final_round_seal')?.subArchetype).toBe('last_shot');
 
-    // Every one of the 8 sub-archetypes has >= 6 tagged cards and >= 1 tagged relic
+    // All 110 pillar cards (100 draftable) carry subArchetype tags
+    const taggedCards = CARDS.filter((c) => Boolean(c.subArchetype));
+    const draftableTaggedCards = taggedCards.filter(
+      (c) => c.lifecycle === 'STANDARD' || c.lifecycle === 'SPECIAL'
+    );
+    expect(taggedCards.length).toBe(110);
+    expect(draftableTaggedCards.length).toBe(100);
+
+    // Every one of the 12 sub-archetypes has >= 6 tagged cards and >= 1 tagged relic
     for (const sub of SUB_ARCHETYPE_IDS) {
       const subCards = CARDS.filter((c) => c.subArchetype === sub);
       const subRelics = RELICS.filter((r) => r.subArchetype === sub);
@@ -70,7 +86,7 @@ describe('Sub-Archetype Gap-Fill (Growth, Spendable Point-Stacking, 8 Sub-Archet
     }
   });
 
-  it('registers RenderRegistry procedural vector drawers for all 12 new cards, projectiles, and 8 new relics', () => {
+  it('registers RenderRegistry procedural vector drawers for all 12 growth/point cards, projectiles, and 11 sub-archetype relics', () => {
     const reg = new RenderRegistry();
     for (const id of [...NEW_GROWTH_CARD_IDS, ...NEW_POINT_STACK_CARD_IDS]) {
       const def = CARD_MAP.get(id);
@@ -209,5 +225,131 @@ describe('Sub-Archetype Gap-Fill (Growth, Spendable Point-Stacking, 8 Sub-Archet
     const picked = selectAffinityRewardCards(CARDS, dominant, 3, new SeededRng(99));
     expect(picked.length).toBe(3);
     expect(picked[0].subArchetype).toBe('growth');
+  });
+
+  it('resolves getDominantSubArchetype and applies slot-1 affinity across relic rewards, gauntlet rewards, and shop inventory for all 4 newly registered pillars', () => {
+    const pillarCardPairs: ReadonlyArray<{
+      pillar: 'magazine' | 'synthesis' | 'overdraw' | 'last_shot';
+      archetype: 'barrage' | 'cascade' | 'swarm' | 'verdict';
+      cardIds: [string, string];
+    }> = [
+      { pillar: 'magazine', archetype: 'barrage', cardIds: ['mag_tracer_primer', 'mag_rail_finisher'] },
+      { pillar: 'synthesis', archetype: 'verdict', cardIds: ['synth_cat_chrono_crucible', 'synth_mat_ember_shard'] },
+      { pillar: 'overdraw', archetype: 'cascade', cardIds: ['overdraw_spark_conduit', 'overdraw_arc_capacitor'] },
+      { pillar: 'last_shot', archetype: 'verdict', cardIds: ['verdict_empty_sheath', 'empty_chamber_protocol'] }
+    ];
+
+    for (const { pillar, archetype, cardIds } of pillarCardPairs) {
+      const engine = new GameEngine(7171);
+      engine.startRun('campaign', archetype, 7171);
+      engine.deck.drawPile.push(createCardInstance(cardIds[0]), createCardInstance(cardIds[1]));
+
+      expect(getDominantSubArchetype(engine.deck, engine.player.relics)).toBe(pillar);
+
+      // Card reward slot 0 matches dominantSub
+      engine.openRewardChoice('card');
+      expect(engine.rewards.length).toBe(3);
+      expect(CARD_MAP.get(engine.rewards[0].refId)?.subArchetype).toBe(pillar);
+
+      // Relic reward slot 0 surfaces an unowned matching subArchetype relic
+      engine.openRewardChoice('relic');
+      expect(engine.rewards.length).toBe(3);
+      expect(RELIC_MAP.get(engine.rewards[0].refId)?.subArchetype).toBe(pillar);
+
+      // Gauntlet reward slot 0 surfaces an unowned matching subArchetype relic
+      engine.openRewardChoice('gauntlet');
+      expect(engine.rewards.length).toBe(3);
+      expect(RELIC_MAP.get(engine.rewards[0].refId)?.subArchetype).toBe(pillar);
+
+      // Chapter 2 shop: card slot 1 matches dominantSub, slot 2 is a distinct card, and shop relic matches dominantSub
+      engine.chapterIndex = 2;
+      const shopRoom = [...engine.rooms.values()].find((r) => r.type === 'shop');
+      expect(shopRoom).toBeDefined();
+      engine.enterRoom(shopRoom!.id, null);
+      const shopCardItems = engine.shopItems.filter((item) => item.kind === 'card');
+      const shopRelicItem = engine.shopItems.find((item) => item.kind === 'relic');
+      expect(shopCardItems.length).toBe(2);
+      expect(CARD_MAP.get(shopCardItems[0].refId)?.subArchetype).toBe(pillar);
+      expect(shopCardItems[1].refId).not.toBe(shopCardItems[0].refId);
+      expect(shopRelicItem).toBeDefined();
+      expect(RELIC_MAP.get(shopRelicItem!.refId)?.subArchetype).toBe(pillar);
+    }
+  });
+
+  it('wires onCardSynthesized and triggers the 3 new pillar relics with bounded cooldowns and per-room caps', () => {
+    expect(EXTENDED_RELIC_TRIGGER_EVENTS).toContain('onCardSynthesized');
+
+    // 1. Magazine relic: relic_ballistic_governor triggers on onAttack
+    const magEngine = new GameEngine(8101);
+    magEngine.startRun('campaign', 'barrage', 8101);
+    magEngine.grantRelic('relic_ballistic_governor');
+    magEngine.player.bulletTime = 10;
+    magEngine.bus.emit('onAttack', { damage: 20, projectileCount: 1, source: 'player' });
+    expect(magEngine.player.bulletTime).toBe(14);
+    expect(
+      magEngine.relicTriggerDispatcher.getRoomTriggerCount(
+        'relic_ballistic_governor',
+        'magazine_ballistic_stabilize'
+      )
+    ).toBe(1);
+    expect(
+      magEngine.relicTriggerDispatcher.getCooldownRemaining(
+        'relic_ballistic_governor',
+        'magazine_ballistic_stabilize'
+      )
+    ).toBeGreaterThan(0);
+
+    // Cooldown prevents immediate re-trigger
+    magEngine.bus.emit('onAttack', { damage: 20, projectileCount: 1, source: 'player' });
+    expect(
+      magEngine.relicTriggerDispatcher.getRoomTriggerCount(
+        'relic_ballistic_governor',
+        'magazine_ballistic_stabilize'
+      )
+    ).toBe(1);
+
+    // 2. Synthesis relic: relic_alchemical_crucible triggers on onCardSynthesized
+    const synthEngine = new GameEngine(8102);
+    synthEngine.startRun('campaign', 'verdict', 8102);
+    synthEngine.grantRelic('relic_alchemical_crucible');
+    synthEngine.player.energy = 1;
+    const shieldBeforeSynth = synthEngine.player.shield;
+    synthEngine.bus.emit('onCardSynthesized', {
+      trigger: 'manual',
+      mode: 'recipe',
+      recipeId: 'test_recipe',
+      inputCardIds: ['synth_cat_prism_core', 'synth_mat_ember_shard'],
+      resultCardId: 'forged_supernova_volley',
+      fusionTier: 1,
+      durationScale: 1
+    });
+    expect(synthEngine.player.shield).toBe(shieldBeforeSynth + 8);
+    expect(synthEngine.player.energy).toBeGreaterThan(1);
+    expect(
+      synthEngine.relicTriggerDispatcher.getRoomTriggerCount(
+        'relic_alchemical_crucible',
+        'synthesis_crucible_surge'
+      )
+    ).toBe(1);
+
+    // 3. Overdraw relic: relic_overflow_vent_core triggers on onCardOverdraw
+    const overdrawEngine = new GameEngine(8103);
+    overdrawEngine.startRun('campaign', 'cascade', 8103);
+    overdrawEngine.grantRelic('relic_overflow_vent_core');
+    overdrawEngine.player.energy = 1;
+    const shieldBeforeOverdraw = overdrawEngine.player.shield;
+    overdrawEngine.bus.emit('onCardOverdraw', {
+      cardId: 'temp_volatile_ember',
+      source: 'test',
+      count: 1
+    });
+    expect(overdrawEngine.player.shield).toBe(shieldBeforeOverdraw + 5);
+    expect(overdrawEngine.player.energy).toBeGreaterThan(1);
+    expect(
+      overdrawEngine.relicTriggerDispatcher.getRoomTriggerCount(
+        'relic_overflow_vent_core',
+        'overdraw_vent_discharge'
+      )
+    ).toBe(1);
   });
 });
