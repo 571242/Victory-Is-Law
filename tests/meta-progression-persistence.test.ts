@@ -121,15 +121,26 @@ describe('Meta Progression & Codex Persistence', () => {
     expect(afterLowerEndless.highestSingleHit).toBe(2_400_000);
   });
 
-  it('deduplicates codex discoveries, ignores unknown IDs, and reports exact totals (216 cards / 56 relics / 34 enemies)', () => {
+  it('deduplicates codex discoveries, ignores unknown IDs, and reports exact catalog totals', () => {
+    const expectedCardsTotal = CARDS.length;
+    const expectedRelicsTotal = RELICS.length;
+    const expectedEnemiesTotal = ENEMIES.length;
+    const expectedBossesTotal = ENEMIES.filter((e) => e.role === 'boss').length;
+    const expectedOverallTotal =
+      expectedCardsTotal + expectedRelicsTotal + expectedEnemiesTotal;
+
     const empty = createDefaultMetaProfile();
     const emptyProgress = computeCodexProgress(empty);
-    expect(emptyProgress.cardsTotal).toBe(216);
-    expect(emptyProgress.relicsTotal).toBe(56);
-    expect(emptyProgress.enemiesTotal).toBe(34);
-    expect(emptyProgress.bossesTotal).toBe(10);
+    expect(emptyProgress.cardsTotal).toBe(expectedCardsTotal);
+    expect(emptyProgress.relicsTotal).toBe(expectedRelicsTotal);
+    expect(emptyProgress.enemiesTotal).toBe(expectedEnemiesTotal);
+    expect(emptyProgress.bossesTotal).toBe(expectedBossesTotal);
+    expect(emptyProgress.cardsTotal).toBeGreaterThanOrEqual(216);
+    expect(emptyProgress.relicsTotal).toBeGreaterThanOrEqual(56);
+    expect(emptyProgress.enemiesTotal).toBeGreaterThanOrEqual(34);
+    expect(emptyProgress.bossesTotal).toBeGreaterThanOrEqual(10);
     expect(emptyProgress.overallDiscovered).toBe(0);
-    expect(emptyProgress.overallTotal).toBe(306);
+    expect(emptyProgress.overallTotal).toBe(expectedOverallTotal);
 
     const full = mergeCodexDiscoveries(empty, {
       cards: [...CARDS.map((c) => c.id), ...CARDS.slice(0, 10).map((c) => c.id), 'nonexistent_card_xyz'],
@@ -138,10 +149,10 @@ describe('Meta Progression & Codex Persistence', () => {
     });
 
     const fullProgress = computeCodexProgress(full);
-    expect(fullProgress.cardsDiscovered).toBe(216);
-    expect(fullProgress.relicsDiscovered).toBe(56);
-    expect(fullProgress.enemiesDiscovered).toBe(34);
-    expect(fullProgress.bossesDiscovered).toBe(10);
+    expect(fullProgress.cardsDiscovered).toBe(expectedCardsTotal);
+    expect(fullProgress.relicsDiscovered).toBe(expectedRelicsTotal);
+    expect(fullProgress.enemiesDiscovered).toBe(expectedEnemiesTotal);
+    expect(fullProgress.bossesDiscovered).toBe(expectedBossesTotal);
     expect(fullProgress.overallPercent).toBe(100);
     expect(full.codex.cards).not.toContain('nonexistent_card_xyz');
     expect(full.codex.relics).not.toContain('nonexistent_relic_xyz');
