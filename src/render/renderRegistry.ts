@@ -1122,6 +1122,121 @@ export class RenderRegistry {
       ctx.setLineDash([]);
     });
 
+    this.registerVector('hazard_cryo_field', (ctx, p) => {
+      const t = p.time ?? 0;
+      ctx.translate(p.x, p.y);
+      ctx.fillStyle = 'rgba(56,189,248,0.12)';
+      ctx.strokeStyle = 'rgba(125,211,252,0.75)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, p.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.rotate(t * 0.35);
+      ctx.strokeStyle = 'rgba(186,230,253,0.55)';
+      ctx.lineWidth = 1.5;
+      for (let i = 0; i < 6; i++) {
+        const a = (Math.PI * i) / 3;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(Math.cos(a) * p.radius * 0.78, Math.sin(a) * p.radius * 0.78);
+        ctx.stroke();
+      }
+      ctx.fillStyle = 'rgba(224,242,254,0.65)';
+      ctx.beginPath();
+      ctx.arc(0, 0, Math.max(5, p.radius * 0.14), 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    this.registerVector('hazard_gravity_well', (ctx, p) => {
+      const t = p.time ?? 0;
+      ctx.translate(p.x, p.y);
+      ctx.fillStyle = 'rgba(139,92,246,0.14)';
+      ctx.strokeStyle = 'rgba(192,132,252,0.72)';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.arc(0, 0, p.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.rotate(-t * 1.4);
+      ctx.strokeStyle = 'rgba(168,85,247,0.6)';
+      ctx.setLineDash([10, 8]);
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, p.radius * 0.64, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.shadowColor = '#a855f7';
+      ctx.shadowBlur = 16;
+      ctx.fillStyle = '#2e1065';
+      ctx.strokeStyle = '#e879f9';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, Math.max(10, p.radius * 0.2), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    });
+
+    this.registerVector('hazard_sanction_pillar', (ctx, p) => {
+      const prog = p.progress ?? 0;
+      const warn = prog > 0.68;
+      ctx.translate(p.x, p.y);
+      if (warn) {
+        ctx.strokeStyle = `rgba(250,204,21,${0.35 + (prog - 0.68) * 1.8})`;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.arc(0, 0, p.radius * (1.2 + prog * 0.9), 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.shadowColor = warn ? '#facc15' : '#f43f5e';
+      ctx.shadowBlur = warn ? 18 : 12;
+      ctx.fillStyle = '#1f1024';
+      ctx.strokeStyle = warn ? '#fde047' : '#f43f5e';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      for (let i = 0; i < 8; i++) {
+        const a = (Math.PI * 2 * i) / 8 + Math.PI / 8;
+        const px = Math.cos(a) * p.radius;
+        const py = Math.sin(a) * p.radius;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = warn ? '#fef08a' : '#fb7185';
+      ctx.beginPath();
+      ctx.arc(0, 0, Math.max(5, p.radius * 0.34), 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    this.registerVector('hazard_chrono_rift', (ctx, p) => {
+      const t = p.time ?? 0;
+      const active = (p.progress ?? 0) > 0.5;
+      ctx.translate(p.x, p.y);
+      ctx.fillStyle = active ? 'rgba(34,211,238,0.18)' : 'rgba(34,211,238,0.09)';
+      ctx.strokeStyle = active ? '#fde047' : 'rgba(34,211,238,0.75)';
+      ctx.lineWidth = active ? 2.8 : 2;
+      ctx.setLineDash([7, 5]);
+      ctx.beginPath();
+      ctx.arc(0, 0, p.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.strokeStyle = active ? '#fef08a' : '#67e8f9';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(Math.cos(t * 2.2) * p.radius * 0.58, Math.sin(t * 2.2) * p.radius * 0.58);
+      ctx.moveTo(0, 0);
+      ctx.lineTo(Math.cos(-t * 0.8) * p.radius * 0.38, Math.sin(-t * 0.8) * p.radius * 0.38);
+      ctx.stroke();
+    });
+
     // Special Room Props (Loop 2)
     this.registerVector('prop_gauntlet_sigil', (ctx, p) => {
       ctx.translate(p.x, p.y);
@@ -1452,7 +1567,7 @@ export class RenderRegistry {
     registerCardSigil('card_point_growth_infuse', '#c084fc', '#4ade80', 7);
     registerCardSigil('card_point_law_of_ledger', '#e879f9', '#facc15', 8);
 
-    // Sub-archetype relic icons (all 8 secondary playstyles)
+    // Sub-archetype relic icons (all 12 build pillars)
     registerEmblem('relic_brass_salvage_drum', '#fb923c', '#fde047');
     registerEmblem('relic_chamber_indexer', '#22d3ee', '#c4b5fd');
     registerEmblem('relic_living_codex', '#4ade80', '#fde047');
@@ -1461,6 +1576,9 @@ export class RenderRegistry {
     registerEmblem('relic_arsenal_gyro', '#38bdf8', '#fbbf24');
     registerEmblem('relic_shadow_compass', '#a855f7', '#f43f5e');
     registerEmblem('relic_cadence_metronome', '#34d399', '#22d3ee');
+    registerEmblem('relic_ballistic_governor', '#f59e0b', '#38bdf8');
+    registerEmblem('relic_alchemical_crucible', '#fde047', '#c084fc');
+    registerEmblem('relic_overflow_vent_core', '#f43f5e', '#22d3ee');
 
     // Fallback node
     this.registerVector('fallback_node', (ctx, p) => {

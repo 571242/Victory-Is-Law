@@ -15,7 +15,7 @@ import {
 } from '../src/data/index.ts';
 import { RenderRegistry } from '../src/render/renderRegistry.ts';
 
-const EXPECTED_FORGED_BY_SUB: Record<SubArchetypeId, string> = {
+const EXPECTED_FORGED_BY_SUB = {
   discard: 'forged_brass_tempest',
   swap: 'forged_chamber_vortex',
   chain: 'forged_cadence_overture',
@@ -24,9 +24,10 @@ const EXPECTED_FORGED_BY_SUB: Record<SubArchetypeId, string> = {
   resurrect: 'forged_necropolis_reliquary',
   growth: 'forged_worldtree_bloom',
   point_stack: 'forged_sovereign_ledger'
-};
+} as const satisfies Partial<Record<SubArchetypeId, string>>;
 
-const SUB_ARCHETYPES = Object.keys(EXPECTED_FORGED_BY_SUB) as SubArchetypeId[];
+type SynthesisSubArchetypeId = keyof typeof EXPECTED_FORGED_BY_SUB;
+const SUB_ARCHETYPES = Object.keys(EXPECTED_FORGED_BY_SUB) as SynthesisSubArchetypeId[];
 
 describe('Sub-Archetype Synthesis & Persistent Forged Cards', () => {
   it('matches 198 of 198 intra-sub-archetype pairs across all 60 sub-archetype cards to their bespoke forged card', () => {

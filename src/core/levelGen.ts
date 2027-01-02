@@ -50,6 +50,7 @@ export function generateHazardsForRoom(
         timer: 0,
         dirX: 0,
         dirY: 0,
+        used: false,
         spriteId: 'prop_forge_altar'
       }
     ];
@@ -70,6 +71,7 @@ export function generateHazardsForRoom(
         timer: 0,
         dirX: 0,
         dirY: 0,
+        used: false,
         spriteId: 'prop_law_switch'
       }
     ];
@@ -312,10 +314,104 @@ export function generateHazardsForRoom(
         dirY: 0,
         spriteId: 'hazard_law_zone'
       });
+    } else if (hType === 'cryo_field') {
+      hazards.push(
+        {
+          id: `${roomId}_hz_${hIdx++}`,
+          type: 'cryo_field',
+          x: ARENA_W * 0.32,
+          y: ARENA_H * 0.48,
+          w: 152,
+          h: 152,
+          radius: 76,
+          hp: 9999,
+          maxHp: 9999,
+          active: true,
+          timer: 0,
+          dirX: 0,
+          dirY: 0,
+          spriteId: 'hazard_cryo_field'
+        },
+        {
+          id: `${roomId}_hz_${hIdx++}`,
+          type: 'cryo_field',
+          x: ARENA_W * 0.68,
+          y: ARENA_H * 0.52,
+          w: 152,
+          h: 152,
+          radius: 76,
+          hp: 9999,
+          maxHp: 9999,
+          active: true,
+          timer: 0,
+          dirX: 0,
+          dirY: 0,
+          spriteId: 'hazard_cryo_field'
+        }
+      );
+    } else if (hType === 'gravity_well') {
+      hazards.push({
+        id: `${roomId}_hz_${hIdx++}`,
+        type: 'gravity_well',
+        x: ARENA_W * 0.5,
+        y: ARENA_H * 0.48,
+        w: 190,
+        h: 190,
+        radius: 95,
+        hp: 9999,
+        maxHp: 9999,
+        active: true,
+        timer: 0,
+        dirX: 0,
+        dirY: 0,
+        spriteId: 'hazard_gravity_well'
+      });
+    } else if (hType === 'sanction_pillar') {
+      const spots = [
+        { x: ARENA_W * 0.32, y: ARENA_H * 0.42, phase: 0 },
+        { x: ARENA_W * 0.68, y: ARENA_H * 0.58, phase: 2.0 }
+      ];
+      for (const s of spots) {
+        hazards.push({
+          id: `${roomId}_hz_${hIdx++}`,
+          type: 'sanction_pillar',
+          x: s.x,
+          y: s.y,
+          w: 56,
+          h: 56,
+          radius: 28,
+          hp: 240,
+          maxHp: 240,
+          active: true,
+          timer: s.phase,
+          dirX: 0,
+          dirY: 0,
+          spriteId: 'hazard_sanction_pillar'
+        });
+      }
+    } else if (hType === 'chrono_rift') {
+      hazards.push({
+        id: `${roomId}_hz_${hIdx++}`,
+        type: 'chrono_rift',
+        x: ARENA_W * 0.72,
+        y: ARENA_H * 0.5,
+        w: 180,
+        h: 180,
+        radius: 90,
+        hp: 9999,
+        maxHp: 9999,
+        active: true,
+        timer: 0,
+        dirX: 0,
+        dirY: 0,
+        spriteId: 'hazard_chrono_rift'
+      });
     }
   }
   if (roomType === 'hazard' && !hazards.some((hz) => hz.type === 'sacrifice_altar')) {
-    const hasCenterZone = hazards.some((hz) => hz.type === 'law_zone');
+    const hasCenterZone = hazards.some(
+      (hz) => hz.type === 'law_zone' || hz.type === 'gravity_well'
+    );
     hazards.push({
       id: `${roomId}_hz_${hIdx++}`,
       type: 'sacrifice_altar',
@@ -508,54 +604,90 @@ export function computeEndlessScaling(floor: number): {
   };
 }
 
+const ENDLESS_NON_BOSS_ROTATION: readonly RoomType[] = [
+  'combat',
+  'hazard',
+  'gauntlet',
+  'forge_altar',
+  'law_switch'
+];
+
 export function generateEndlessFloor(
   floor: number,
   rng: SeededRng
 ): EndlessFloorSpec {
-  const chapterVisual = CHAPTERS[(floor - 1) % CHAPTERS.length];
-  const scaling = computeEndlessScaling(floor);
-  const isBossFloor = floor % 3 === 0;
+  const f = Math.max(1, Math.floor(floor));
+  const chapterVisual = CHAPTERS[(f - 1) % CHAPTERS.length];
+  const scaling = computeEndlessScaling(f);
+  const isBossFloor = f % 3 === 0;
 
-  const eligibleAffixes = ENDLESS_AFFIXES.filter((a) => floor >= a.minFloor);
+  const eligibleAffixes = ENDLESS_AFFIXES.filter((a) => f >= a.minFloor);
   const poolCopy = [...eligibleAffixes];
   rng.shuffle(poolCopy);
   const affixes = poolCopy.slice(0, scaling.affixCount).map((a) => a.id);
 
+  const nonBossIndex = f - Math.floor(f / 3) - 1;
+  const roomType: RoomType = isBossFloor
+    ? 'boss'
+    : ENDLESS_NON_BOSS_ROTATION[
+        ((nonBossIndex % ENDLESS_NON_BOSS_ROTATION.length) +
+          ENDLESS_NON_BOSS_ROTATION.length) %
+          ENDLESS_NON_BOSS_ROTATION.length
+      ];
+
   const enemyWaveIds: string[] = [];
-  if (isBossFloor) {
+  let gauntletWave: number | undefined;
+  let gauntletSecondWaveIds: string[] | undefined;
+
+  if (roomType === 'boss') {
     enemyWaveIds.push(chapterVisual.bossId);
-    const escortCount = Math.min(4, 1 + Math.floor(floor / 6));
+    const escortCount = Math.min(4, 1 + Math.floor(f / 6));
     for (let i = 0; i < escortCount; i++) {
       enemyWaveIds.push(rng.pick(chapterVisual.enemyPool));
     }
-  } else {
-    const count = Math.min(10, 4 + Math.floor(floor * 0.35));
-    if (floor >= 4) enemyWaveIds.push(chapterVisual.eliteId);
+  } else if (roomType === 'gauntlet') {
+    gauntletWave = 1;
+    const waveSize = Math.min(6, 3 + Math.floor(f * 0.15));
+    enemyWaveIds.push(chapterVisual.eliteId);
+    while (enemyWaveIds.length < waveSize) {
+      enemyWaveIds.push(rng.pick(chapterVisual.enemyPool));
+    }
+    gauntletSecondWaveIds = [chapterVisual.eliteId];
+    while (gauntletSecondWaveIds.length < waveSize) {
+      gauntletSecondWaveIds.push(rng.pick(chapterVisual.enemyPool));
+    }
+  } else if (roomType === 'combat' || roomType === 'hazard') {
+    const count = Math.min(10, 4 + Math.floor(f * 0.35));
+    if (f >= 4) enemyWaveIds.push(chapterVisual.eliteId);
     while (enemyWaveIds.length < count) {
       enemyWaveIds.push(rng.pick(chapterVisual.enemyPool));
     }
   }
 
-  const roomId = `endless_${floor}`;
-  const roomType: RoomType = isBossFloor ? 'boss' : 'combat';
+  const roomId = `endless_${f}`;
+  const initiallyCleared =
+    roomType === 'forge_altar' || roomType === 'law_switch';
   const room: RoomNode = {
     id: roomId,
     gx: 0,
     gy: 0,
     type: roomType,
-    cleared: false,
+    cleared: initiallyCleared,
     visited: true,
     doors: ['N'],
-    hazards: generateHazardsForRoom('combat', chapterVisual.hazards, rng, roomId),
+    hazards: generateHazardsForRoom(roomType, chapterVisual.hazards, rng, roomId),
     enemyWaveIds,
+    gauntletWave,
+    gauntletSecondWaveIds,
+    specialResolved: false,
     lawLabel:
       affixes.length > 0
-        ? `爬塔第 ${floor} 层词条：${affixes.join(' + ')}`
-        : `爬塔第 ${floor} 层`
+        ? `爬塔第 ${f} 层词条：${affixes.join(' + ')}`
+        : `爬塔第 ${f} 层`
   };
 
   return {
-    floor,
+    floor: f,
     hpScale: scaling.hpScale,
     damageScale: scaling.damageScale,
     speedScale: scaling.speedScale,
