@@ -1430,6 +1430,16 @@ export class RenderRegistry {
     registerEmblem('relic_shadow_compass', '#a855f7', '#f43f5e');
     registerEmblem('relic_cadence_metronome', '#34d399', '#22d3ee');
 
+    // Hybrid overlimit & combat-hook reactive relic icons
+    registerEmblem('relic_ol_hybrid_cv', '#34d399', '#c084fc');
+    registerEmblem('relic_ol_hybrid_bs', '#38bdf8', '#fbbf24');
+    registerEmblem('relic_ol_hybrid_sv', '#fbbf24', '#c084fc');
+    registerEmblem('relic_overdraw_verdict_quill', '#f97316', '#c084fc');
+    registerEmblem('relic_chrono_cascade_spool', '#34d399', '#facc15');
+    registerEmblem('relic_hive_synthesis_loom', '#4ade80', '#fbbf24');
+    registerEmblem('relic_ricochet_chamber_dial', '#22d3ee', '#34d399');
+    registerEmblem('relic_flank_overdraw_fang', '#e879f9', '#fb923c');
+
     // Fallback node
     this.registerVector('fallback_node', (ctx, p) => {
       ctx.fillStyle = '#38bdf8';
