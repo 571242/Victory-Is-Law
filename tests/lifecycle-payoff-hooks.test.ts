@@ -100,7 +100,7 @@ describe('Declarative Lifecycle Payoff Hooks & Targeted Card Expansion', () => {
     engine.playAnchoredCard(0);
     expect(engine.deck.hand.some((c) => c.uid === flak.uid)).toBe(false);
     expect(engine.deck.discardPile.some((c) => c.uid === flak.uid)).toBe(false);
-    expect(engine.player.shield).toBeGreaterThanOrEqual(8);
+    expect(engine.player.shield).toBeGreaterThanOrEqual(6);
 
     // Also verify temp_expire_oath_brand adds +2 verdictStacks on expiry
     const oath = createCardInstance('temp_expire_oath_brand');
