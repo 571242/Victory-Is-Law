@@ -906,8 +906,8 @@ export class GameEngine {
     const zoneCrit = this.playerInLawZone ? LAW_ZONE_BONUSES.critBonus : 0;
     const zoneGen = this.playerInLawZone ? LAW_ZONE_BONUSES.cardGenBonus : 0;
     const hazardBtGainMul =
-      (this.playerInGauntletSigil ? 1.35 : 1) * (this.playerInChronoRift ? 1.45 : 1);
-    const hazardFireRateMul = this.playerInGauntletSigil ? 1.25 : 1;
+      (this.playerInGauntletSigil ? 1.25 : 1) * (this.playerInChronoRift ? 1.35 : 1);
+    const hazardFireRateMul = this.playerInGauntletSigil ? 1.18 : 1;
     return computePlayerStats(
       this.player,
       this.deck?.hand ?? EMPTY_HAND,
@@ -932,8 +932,8 @@ export class GameEngine {
     this.playerInGauntletSigil = false;
     this.playerInChronoRift = false;
     this.chronoRiftVerdictAcc = 0;
-    this.currentHpScale = Math.pow(2.62, index - 1);
-    this.currentDamageScale = 1 + (index - 1) * 0.96;
+    this.currentHpScale = Math.pow(2.74, index - 1);
+    this.currentDamageScale = 1 + (index - 1) * 1.04;
     this.currentSpeedScale = 1 + (index - 1) * 0.18;
     this.currentAffixes = [];
     this.enterRoom(gen.startId, null);
@@ -3969,7 +3969,7 @@ export class GameEngine {
         for (const e of this.enemies) {
           if (Math.hypot(e.x - h.x, e.y - h.y) <= h.radius + e.radius) {
             e.slowSec = Math.max(e.slowSec, 0.25);
-            e.slowMul = Math.min(e.slowMul, 0.68);
+            e.slowMul = Math.min(e.slowMul, 0.72);
           }
         }
       } else if (h.type === 'gravity_well') {
@@ -3978,7 +3978,7 @@ export class GameEngine {
         const pdy = h.y - this.player.y;
         const pdist = Math.hypot(pdx, pdy);
         if (pdist > 18 && pdist <= h.radius) {
-          const pStep = Math.min(pdist - 14, 48 * dt);
+          const pStep = Math.min(pdist - 14, 62 * dt);
           const pMoved = clampToArena(
             this.player.x + (pdx / pdist) * pStep,
             this.player.y + (pdy / pdist) * pStep,
@@ -4008,7 +4008,7 @@ export class GameEngine {
       } else if (h.type === 'sanction_pillar') {
         const cycle = h.timer % 3.2;
         if (cycle >= 2.6 && cycle - dt < 2.6) {
-          const orbDmg = Math.max(1, safeMul(10, this.currentDamageScale));
+          const orbDmg = Math.max(1, safeMul(12, this.currentDamageScale));
           const orbSpeed = 265 * this.getEffectiveLawProjectileSpeedMul(false);
           for (let k = 0; k < 8; k++) {
             const a = (Math.PI * 2 * k) / 8 + h.timer * 0.35;
@@ -4091,7 +4091,7 @@ export class GameEngine {
     if (!pillar.active) return;
     pillar.active = false;
     const radius = 165;
-    const dmg = safeMul(safeMul(this.player.baseDamage, 3.2), this.getStats().damageMul);
+    const dmg = safeMul(safeMul(this.player.baseDamage, 2.4), this.getStats().damageMul);
     for (const e of [...this.enemies]) {
       if (Math.hypot(e.x - pillar.x, e.y - pillar.y) <= radius) {
         this.applyDamageToEnemy(e, dmg, true, 0, 0);
@@ -4959,7 +4959,7 @@ export class GameEngine {
               h.type === 'cryo_field' &&
               Math.hypot(p.x - h.x, p.y - h.y) <= h.radius
             ) {
-              moveScale = 0.68;
+              moveScale = 0.72;
               break;
             } else if (
               h.type === 'chrono_rift' &&
