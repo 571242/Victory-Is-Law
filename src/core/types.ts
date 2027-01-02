@@ -1191,3 +1191,28 @@ export interface EngineSnapshot {
   synthesis: SynthesisSnapshotState;
   stats: RunStats;
 }
+
+export interface HudTelemetry {
+  condensedProjectiles: number;
+  maxProjectileResonance: number;
+  verdictExecutePreview: number;
+  verdictStripPreview: number;
+  bonusProjectiles: number;
+  bounceAdd: number;
+  summonCap: number;
+  rearCritGuaranteed: boolean;
+  ephemeralInHand: number;
+  maxGrowthStacks: number;
+  totalGrowthStacks: number;
+  spendPointsReady: number;
+  weaponStance: WeaponStanceSnapshotState | null;
+  cascadeStreak: number;
+  lastShotStreak: number;
+  swarmFocusActive: boolean;
+  swarmLinkCount: number;
+  perfectBulletTimeActive: boolean;
+  cardsOverdrawn: number;
+  overdrawFlashActive: boolean;
+  summonGraveyardCount: number;
+  verdictStacks: number;
+}

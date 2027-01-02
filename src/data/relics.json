@@ -1564,33 +1564,36 @@
       "cascade"
     ],
     "overlimit": false,
-    "description": "【跨流派·蜂群×衍生·成长】子弹时间上限 +6；卡牌合成时永久基础攻击 +0.25、获得 2 护盾并抽 1 张牌；召唤连锁引爆时衍生 1 张临时裂片弹并回能 +0.2（冷却 1.8s/1.8s）。",
+    "description": "【跨流派·蜂群×衍生·成长】召唤上限 +2、全伤害 ×1.12、最大生命 +10、子弹时间上限 +8；卡牌合成时永久基础攻击 +0.6、获得 6 护盾并抽 1 张牌；召唤连锁引爆时衍生 1 张临时裂片弹并回能 +0.4（冷却 1.2s/1.4s）。",
     "stats": {
-      "btMaxAdd": 6
+      "summonCapAdd": 2,
+      "damageMul": 1.12,
+      "maxHpAdd": 10,
+      "btMaxAdd": 8
     },
     "triggers": [
       {
         "id": "synth_grow_hive",
         "event": "onCardSynthesized",
-        "cooldownSec": 1.8,
-        "maxPerRoom": 6,
+        "cooldownSec": 1.2,
+        "maxPerRoom": 10,
         "effect": {
-          "baseDamageAdd": 0.25,
+          "baseDamageAdd": 0.6,
           "drawCards": 1,
-          "gainShield": 2
+          "gainShield": 6
         }
       },
       {
         "id": "detonate_gen_shard",
         "event": "onSummonChainDetonate",
-        "cooldownSec": 1.8,
-        "maxPerRoom": 6,
+        "cooldownSec": 1.4,
+        "maxPerRoom": 10,
         "effect": {
           "generateCard": {
             "cardId": "temp_shard_bolt",
             "count": 1
           },
-          "gainEnergy": 0.2
+          "gainEnergy": 0.4
         }
       }
     ]
@@ -1650,13 +1653,13 @@
       "barrage"
     ],
     "overlimit": false,
-    "description": "【跨流派·裁决×弹幕·背刺】裁决倍率 +0.25、子弹时间上限 +16、暴击率 +6%、暴击倍率 +0.32x、全伤害 ×1.08；完美子弹时间齐射 2 发追踪背刺弹并获 2.5s 移速 ×1.10；超抽溢出时回能 +0.4 并获 5 护盾（冷却 1.0s/1.2s）。",
+    "description": "【跨流派·裁决×弹幕·背刺】裁决倍率 +0.25、子弹时间上限 +14、暴击率 +4%、暴击倍率 +0.22x、全伤害 ×1.05；完美子弹时间齐射 2 发追踪背刺弹并获 2.5s 移速 ×1.10；超抽溢出时回能 +0.4 并获 5 护盾（冷却 1.0s/1.2s）。",
     "stats": {
       "verdictMultBonus": 0.25,
-      "btMaxAdd": 16,
-      "critChanceAdd": 0.06,
-      "critMulAdd": 0.32,
-      "damageMul": 1.08
+      "btMaxAdd": 14,
+      "critChanceAdd": 0.04,
+      "critMulAdd": 0.22,
+      "damageMul": 1.05
     },
     "triggers": [
       {

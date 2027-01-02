@@ -13,6 +13,7 @@ export class ProjectilePool {
   private nextId = 1;
   public activeCount = 0;
   public condensedMerges = 0;
+  private readonly hudCountsScratch = { condensed: 0, maxResonance: 0 };
 
   constructor(initialCapacity = 900) {
     for (let i = 0; i < initialCapacity; i++) {
@@ -190,6 +191,22 @@ export class ProjectilePool {
       }
     }
     return maxRes;
+  }
+
+  getHudCounts(includeResonance: boolean): { condensed: number; maxResonance: number } {
+    let condensed = 0;
+    let maxRes = 0;
+    const items = this.activeItems;
+    for (let i = 0; i < items.length; i++) {
+      const p = items[i];
+      if (p.condensedCount > 1) condensed += 1;
+      if (includeResonance && p.active && p.friendly && p.resonanceCount > maxRes) {
+        maxRes = p.resonanceCount;
+      }
+    }
+    this.hudCountsScratch.condensed = condensed;
+    this.hudCountsScratch.maxResonance = maxRes;
+    return this.hudCountsScratch;
   }
 
   private findNearestFriendly(
