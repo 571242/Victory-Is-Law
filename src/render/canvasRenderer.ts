@@ -122,7 +122,12 @@ export class CanvasRenderer {
     const boss = engine.enemies.find((e) => e.role === 'boss');
     if (!boss) return;
 
-    if (boss.pattern === 'boss_fate') {
+    if (
+      boss.pattern === 'boss_fate' ||
+      boss.pattern === 'boss_sovereign' ||
+      boss.pattern === 'boss_apex_singularity' ||
+      boss.pattern === 'boss_apex_overlord'
+    ) {
       const cx = ARENA_W * 0.5;
       const cy = ARENA_H * 0.5;
       const hasShiftedLaw = Boolean(engine.activeLawMod);
@@ -1437,27 +1442,30 @@ export class CanvasRenderer {
   }
 
   private drawBossBar(ctx: CanvasRenderingContext2D, engine: GameEngine): void {
-    const boss = engine.enemies.find((e) => e.role === 'boss');
-    if (!boss) return;
+    const bosses: typeof engine.enemies = [];
+    const seenSharedGroups = new Set<string>();
+    for (const e of engine.enemies) {
+      if (e.role !== 'boss') continue;
+      if (e.sharedHpGroupId) {
+        if (seenSharedGroups.has(e.sharedHpGroupId)) continue;
+        seenSharedGroups.add(e.sharedHpGroupId);
+      }
+      bosses.push(e);
+    }
+    if (bosses.length === 0) return;
+
+    const stacked = bosses.length > 1;
     const w = 520;
+    const h = stacked ? 21 : 24;
+    const gap = 5;
     const x = (ARENA_W - w) * 0.5;
-    const y = 12;
-    ctx.save();
-    ctx.fillStyle = 'rgba(11,14,23,0.88)';
-    ctx.fillRect(x, y, w, 24);
-    ctx.strokeStyle = '#f43f5e';
-    ctx.lineWidth = 1.8;
-    ctx.strokeRect(x, y, w, 24);
 
-    const ratio = Math.max(0, Math.min(1, boss.hp / Math.max(1, boss.maxHp)));
-    ctx.fillStyle = '#e11d48';
-    ctx.fillRect(x + 2, y + 2, (w - 4) * ratio, 20);
-
-    // Verdict Boss execute threshold highlight
-    let execSuffix = '';
-    if (engine.player.archetype === 'verdict' && engine.player.verdictStacks > 0) {
+    let estVerdictDmg = 0;
+    const showVerdictPreview =
+      engine.player.archetype === 'verdict' && engine.player.verdictStacks > 0;
+    if (showVerdictPreview) {
       const st = engine.getStats();
-      const estDmg = estimateVerdictSlashDamage(
+      estVerdictDmg = estimateVerdictSlashDamage(
         engine.player.baseDamage,
         engine.player.verdictStacks,
         engine.player.verdictMult,
@@ -1465,52 +1473,86 @@ export class CanvasRenderer {
         st.damageMul,
         st.critMul
       );
-      const { canExecute, thresholdRatio } = computeBossExecuteRatio(
-        boss.hp,
-        boss.maxHp,
-        boss.shield,
-        estDmg
-      );
-      if (thresholdRatio > 0) {
-        const markX = x + 2 + (w - 4) * thresholdRatio;
-        ctx.fillStyle = canExecute ? 'rgba(250,204,21,0.42)' : 'rgba(250,204,21,0.2)';
-        ctx.fillRect(x + 2, y + 2, (w - 4) * Math.min(ratio, thresholdRatio), 20);
-        ctx.strokeStyle = '#fde047';
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        ctx.moveTo(markX, y - 2);
-        ctx.lineTo(markX, y + 26);
-        ctx.stroke();
-        if (canExecute) {
-          execSuffix = ' · ⚡可斩杀!';
-        }
-      }
     }
 
-    ctx.fillStyle = '#f8fafc';
-    ctx.font = '700 12px system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText(
-      `${boss.name} [P${boss.phase}] · ${formatBigNumber(boss.hp)} / ${formatBigNumber(boss.maxHp)}${execSuffix}`,
-      ARENA_W * 0.5,
-      y + 16
-    );
+    ctx.save();
+    for (let i = 0; i < bosses.length; i++) {
+      const boss = bosses[i];
+      const y = 12 + i * (h + gap);
+      const isApex =
+        boss.pattern === 'boss_apex_singularity' || boss.pattern === 'boss_apex_overlord';
+
+      ctx.fillStyle = 'rgba(11,14,23,0.88)';
+      ctx.fillRect(x, y, w, h);
+      ctx.strokeStyle = isApex ? '#fb923c' : '#f43f5e';
+      ctx.lineWidth = isApex ? 2.1 : 1.8;
+      ctx.strokeRect(x, y, w, h);
+
+      const ratio = Math.max(0, Math.min(1, boss.hp / Math.max(1, boss.maxHp)));
+      ctx.fillStyle = isApex ? '#be123c' : '#e11d48';
+      ctx.fillRect(x + 2, y + 2, (w - 4) * ratio, h - 4);
+
+      // Verdict Boss execute threshold highlight
+      let execSuffix = '';
+      if (showVerdictPreview) {
+        const { canExecute, thresholdRatio } = computeBossExecuteRatio(
+          boss.hp,
+          boss.maxHp,
+          boss.shield,
+          estVerdictDmg
+        );
+        if (thresholdRatio > 0) {
+          const markX = x + 2 + (w - 4) * thresholdRatio;
+          ctx.fillStyle = canExecute ? 'rgba(250,204,21,0.42)' : 'rgba(250,204,21,0.2)';
+          ctx.fillRect(x + 2, y + 2, (w - 4) * Math.min(ratio, thresholdRatio), h - 4);
+          ctx.strokeStyle = '#fde047';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(markX, y - 2);
+          ctx.lineTo(markX, y + h + 2);
+          ctx.stroke();
+          if (canExecute) {
+            execSuffix = ' · ⚡可斩杀!';
+          }
+        }
+      }
+
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = stacked ? '700 11px system-ui, sans-serif' : '700 12px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(
+        `${boss.name} [P${boss.phase}] · ${formatBigNumber(boss.hp)} / ${formatBigNumber(boss.maxHp)}${execSuffix}`,
+        ARENA_W * 0.5,
+        y + (stacked ? 14 : 16)
+      );
+    }
     ctx.restore();
   }
 
   private drawBanner(ctx: CanvasRenderingContext2D, engine: GameEngine): void {
+    const seenShared = new Set<string>();
+    let independentBossCount = 0;
+    for (const e of engine.enemies) {
+      if (e.role !== 'boss') continue;
+      if (e.sharedHpGroupId) {
+        if (seenShared.has(e.sharedHpGroupId)) continue;
+        seenShared.add(e.sharedHpGroupId);
+      }
+      independentBossCount++;
+    }
+    const bannerY = independentBossCount > 1 ? 12 + independentBossCount * 26 + 6 : 56;
     const alpha = Math.min(1, engine.bannerTimer);
     ctx.save();
     ctx.globalAlpha = alpha;
     ctx.fillStyle = 'rgba(11,14,23,0.82)';
-    ctx.fillRect(ARENA_W * 0.5 - 270, 56, 540, 38);
+    ctx.fillRect(ARENA_W * 0.5 - 270, bannerY, 540, 38);
     ctx.strokeStyle = engine.chapter.accentColor;
     ctx.lineWidth = 1.5;
-    ctx.strokeRect(ARENA_W * 0.5 - 270, 56, 540, 38);
+    ctx.strokeRect(ARENA_W * 0.5 - 270, bannerY, 540, 38);
     ctx.fillStyle = '#f8fafc';
     ctx.font = '700 15px system-ui, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(engine.bannerText, ARENA_W * 0.5, 80);
+    ctx.fillText(engine.bannerText, ARENA_W * 0.5, bannerY + 24);
     ctx.restore();
   }
 }

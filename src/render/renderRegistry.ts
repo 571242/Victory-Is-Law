@@ -937,6 +937,31 @@ export class RenderRegistry {
     this.registerVector('enemy_edict_executioner', drawPolyEnemy(4, '#e11d48', '#fb923c'));
     this.registerVector('enemy_axiom_weaver', drawPolyEnemy(7, '#ff2a6d', '#e879f9'));
 
+    // 4 New Chapter Elites (additive)
+    const drawElite = (
+      sides: number,
+      stroke: string,
+      core: string,
+      ringColor: string
+    ): VectorDrawer => (ctx, p) => {
+      drawPolyEnemy(sides, stroke, core)(ctx, p);
+      ctx.save();
+      ctx.rotate(-(p.time ?? 0) * 1.6);
+      ctx.strokeStyle = p.hitFlash ? '#ffffff' : ringColor;
+      ctx.lineWidth = 1.8;
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      ctx.arc(0, 0, p.radius + 5, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    };
+
+    this.registerVector('enemy_prism_vanguard', drawElite(6, '#fb7185', '#38bdf8', '#22d3ee'));
+    this.registerVector('enemy_slag_juggernaut', drawElite(8, '#f97316', '#facc15', '#ef4444'));
+    this.registerVector('enemy_mirror_archon', drawElite(6, '#c084fc', '#f43f5e', '#e879f9'));
+    this.registerVector('enemy_verdict_inquisitor', drawElite(8, '#f43f5e', '#fde047', '#fb923c'));
+
     // 4 Chapter Bosses
     const drawBoss = (
       primary: string,
@@ -1010,6 +1035,38 @@ export class RenderRegistry {
     this.registerVector('boss_architect', drawBoss('#f59e0b', '#fb7185', 12));
     this.registerVector('boss_paradox', drawBoss('#c084fc', '#f43f5e', 6));
     this.registerVector('boss_fate', drawBoss('#f43f5e', '#facc15', 10));
+
+    // 4 New Chapter Bosses (additive)
+    this.registerVector('boss_prism', drawBoss('#fb7185', '#22d3ee', 6));
+    this.registerVector('boss_furnace', drawBoss('#ea580c', '#facc15', 10));
+    this.registerVector('boss_chrono', drawBoss('#a855f7', '#38bdf8', 12));
+    this.registerVector('boss_sovereign', drawBoss('#e11d48', '#fde047', 8));
+
+    // 2 Endless-Exclusive Apex Bosses (enhanced dual-corona vector profile)
+    const drawApexBoss = (
+      primary: string,
+      secondary: string,
+      corona: string,
+      sides: number
+    ): VectorDrawer => (ctx, p) => {
+      const baseDraw = drawBoss(primary, secondary, sides);
+      baseDraw(ctx, p);
+      const t = p.time ?? 0;
+      const phase = p.phase ?? 1;
+      ctx.save();
+      ctx.rotate(-t * (1.2 + phase * 0.35));
+      ctx.strokeStyle = p.hitFlash ? '#ffffff' : corona;
+      ctx.lineWidth = 2.4;
+      ctx.setLineDash([8, 5]);
+      ctx.beginPath();
+      ctx.arc(0, 0, p.radius + 13, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    };
+
+    this.registerVector('boss_apex_singularity', drawApexBoss('#f43f5e', '#c084fc', '#fb923c', 12));
+    this.registerVector('boss_apex_overlord', drawApexBoss('#ff2a6d', '#facc15', '#f43f5e', 10));
 
     // Hazards
     this.registerVector('hazard_cover', (ctx, p) => {
