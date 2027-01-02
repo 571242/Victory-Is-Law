@@ -654,7 +654,9 @@ export type HazardType =
   | 'chrono_rift'
   | 'gauntlet_sigil'
   | 'forge_altar_prop'
-  | 'law_switch_prop';
+  | 'law_switch_prop'
+  | 'synthesis_bench_prop'
+  | 'vault_prop';
 
 export interface BattlefieldLawSpec {
   id: string;
@@ -769,7 +771,9 @@ export type RoomType =
   | 'boss'
   | 'gauntlet'
   | 'forge_altar'
-  | 'law_switch';
+  | 'law_switch'
+  | 'synthesis_bench'
+  | 'vault';
 
 export interface HazardEntity {
   id: string;
@@ -975,7 +979,13 @@ export interface RewardOption {
     | 'law_switch'
     | 'altar_blood_forge'
     | 'altar_law_pact'
-    | 'altar_elite_trial';
+    | 'altar_elite_trial'
+    | 'bench_fuse'
+    | 'bench_catalyst'
+    | 'bench_empower'
+    | 'vault_relic_wager'
+    | 'vault_forged_wager'
+    | 'vault_safe_cache';
   title: string;
   subtitle: string;
   description: string;

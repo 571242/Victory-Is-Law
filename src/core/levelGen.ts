@@ -76,6 +76,48 @@ export function generateHazardsForRoom(
       }
     ];
   }
+  if (roomType === 'synthesis_bench') {
+    return [
+      {
+        id: `${roomId}_prop_synthesis_bench`,
+        type: 'synthesis_bench_prop',
+        x: ARENA_W * 0.5,
+        y: ARENA_H * 0.45,
+        w: 84,
+        h: 84,
+        radius: 38,
+        hp: 9999,
+        maxHp: 9999,
+        active: true,
+        timer: 0,
+        dirX: 0,
+        dirY: 0,
+        used: false,
+        spriteId: 'prop_synthesis_bench'
+      }
+    ];
+  }
+  if (roomType === 'vault') {
+    return [
+      {
+        id: `${roomId}_prop_vault`,
+        type: 'vault_prop',
+        x: ARENA_W * 0.5,
+        y: ARENA_H * 0.45,
+        w: 84,
+        h: 84,
+        radius: 38,
+        hp: 9999,
+        maxHp: 9999,
+        active: true,
+        timer: 0,
+        dirX: 0,
+        dirY: 0,
+        used: false,
+        spriteId: 'prop_vault'
+      }
+    ];
+  }
   const hazards: HazardEntity[] = [];
   if (roomType === 'gauntlet') {
     hazards.push({
@@ -438,7 +480,7 @@ export function generateChapterFloor(
   rng: SeededRng
 ): { chapter: ChapterDef; rooms: Map<string, RoomNode>; startId: string } {
   const chapter = CHAPTERS[Math.max(0, Math.min(CHAPTERS.length - 1, chapterIndex - 1))];
-  const targetCount = Math.max(10, chapter.roomCount + 2);
+  const targetCount = Math.max(12, chapter.roomCount + 4);
 
   const coords: Array<{ gx: number; gy: number }> = [{ gx: 0, gy: 0 }];
   const occupied = new Set<string>(['0,0']);
@@ -496,6 +538,8 @@ export function generateChapterFloor(
   assignSlot(3, 'hazard');
   assignSlot(4, 'law_switch');
   assignSlot(5, 'forge_altar');
+  assignSlot(6, 'synthesis_bench');
+  assignSlot(7, 'vault');
   assignSlot(nonStart.length - 1, 'treasure');
   assignSlot(Math.max(0, nonStart.length - 2), 'shop');
 
@@ -550,7 +594,9 @@ export function generateChapterFloor(
       type === 'treasure' ||
       type === 'shop' ||
       type === 'forge_altar' ||
-      type === 'law_switch';
+      type === 'law_switch' ||
+      type === 'synthesis_bench' ||
+      type === 'vault';
 
     rooms.set(id, {
       id,
@@ -609,7 +655,9 @@ const ENDLESS_NON_BOSS_ROTATION: readonly RoomType[] = [
   'hazard',
   'gauntlet',
   'forge_altar',
-  'law_switch'
+  'law_switch',
+  'shop',
+  'treasure'
 ];
 
 export function generateEndlessFloor(
@@ -666,7 +714,10 @@ export function generateEndlessFloor(
 
   const roomId = `endless_${f}`;
   const initiallyCleared =
-    roomType === 'forge_altar' || roomType === 'law_switch';
+    roomType === 'forge_altar' ||
+    roomType === 'law_switch' ||
+    roomType === 'shop' ||
+    roomType === 'treasure';
   const room: RoomNode = {
     id: roomId,
     gx: 0,

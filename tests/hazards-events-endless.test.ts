@@ -289,7 +289,16 @@ describe('Victory Is Law — 12 Chapter Hazards, Themed Room Events & Endless Ro
     }
 
     expect(seenTypes).toEqual(
-      new Set<RoomType>(['boss', 'combat', 'hazard', 'gauntlet', 'forge_altar', 'law_switch'])
+      new Set<RoomType>([
+        'boss',
+        'combat',
+        'hazard',
+        'gauntlet',
+        'forge_altar',
+        'law_switch',
+        'shop',
+        'treasure'
+      ])
     );
     expect(generateEndlessFloor(105, new SeededRng(105)).isBossFloor).toBe(true);
     expect(generateEndlessFloor(105, new SeededRng(105)).room.type).toBe('boss');

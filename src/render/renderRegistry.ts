@@ -397,6 +397,9 @@ export class RenderRegistry {
     registerPlayerProj('proj_forged_phantom', '#e879f9', '#a855f7');
     registerPlayerProj('proj_forged_worldtree', '#6ee7b7', '#10b981');
     registerPlayerProj('proj_forged_ledger', '#c4b5fd', '#facc15');
+    registerPlayerProj('proj_forged_rotary', '#38bdf8', '#0284c7');
+    registerPlayerProj('proj_forged_overdraw', '#fde047', '#f97316');
+    registerPlayerProj('proj_forged_reckoning', '#f472b6', '#e11d48');
 
     this.registerVector('summon_forged_reliquary', (ctx, p) => {
       ctx.translate(p.x, p.y);
@@ -1300,6 +1303,52 @@ export class RenderRegistry {
       ctx.moveTo(0, -p.radius * 0.6);
       ctx.lineTo(0, p.radius * 0.6);
       ctx.stroke();
+    });
+
+    this.registerVector('prop_synthesis_bench', (ctx, p) => {
+      ctx.translate(p.x, p.y);
+      ctx.shadowColor = '#22d3ee';
+      ctx.shadowBlur = 18;
+      ctx.fillStyle = 'rgba(34,211,238,0.16)';
+      ctx.strokeStyle = '#67e8f9';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.roundRect(-p.radius * 0.82, -p.radius * 0.56, p.radius * 1.64, p.radius * 1.12, 8);
+      ctx.fill();
+      ctx.stroke();
+      ctx.rotate((p.time ?? 0) * 1.1);
+      ctx.strokeStyle = '#34d399';
+      ctx.beginPath();
+      ctx.moveTo(0, -p.radius * 0.42);
+      ctx.lineTo(p.radius * 0.36, 0);
+      ctx.lineTo(0, p.radius * 0.42);
+      ctx.lineTo(-p.radius * 0.36, 0);
+      ctx.closePath();
+      ctx.stroke();
+    });
+
+    this.registerVector('prop_vault', (ctx, p) => {
+      ctx.translate(p.x, p.y);
+      ctx.shadowColor = '#f59e0b';
+      ctx.shadowBlur = 18;
+      ctx.fillStyle = 'rgba(245,158,11,0.18)';
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 2.8;
+      ctx.beginPath();
+      for (let i = 0; i < 6; i++) {
+        const a = (Math.PI / 3) * i - Math.PI / 6;
+        const rx = Math.cos(a) * p.radius * 0.84;
+        const ry = Math.sin(a) * p.radius * 0.84;
+        if (i === 0) ctx.moveTo(rx, ry);
+        else ctx.lineTo(rx, ry);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.arc(0, 0, p.radius * 0.24, 0, Math.PI * 2);
+      ctx.fill();
     });
 
     this.registerVector('swarm_focus_marker', (ctx, p) => {
