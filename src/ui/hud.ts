@@ -24,7 +24,22 @@ import type {
   HudTelemetry,
   SynthesisPreviewPair
 } from '../core/types.ts';
-import { ARCHETYPES, ARCHETYPE_LIST, RELIC_MAP, getCardDef } from '../data/index.ts';
+import {
+  computeCodexProgress,
+  mergeCodexDiscoveries,
+  recordRunOutcome,
+  type MetaProfile
+} from '../core/metaProfile.ts';
+import {
+  ARCHETYPES,
+  ARCHETYPE_LIST,
+  CARDS,
+  ENEMIES,
+  RELICS,
+  RELIC_MAP,
+  getCardDef
+} from '../data/index.ts';
+import { loadMetaProfile, saveMetaProfile } from './profileStorage.ts';
 
 export { CARD_CATEGORY_LABELS };
 
@@ -596,11 +611,31 @@ export class GameHud {
   private shopDialog = document.getElementById('shop-dialog') as HTMLDialogElement;
   private endDialog = document.getElementById('end-dialog') as HTMLDialogElement;
 
+  private metaProfile: MetaProfile;
+  private careerTab: 'cards' | 'relics' | 'enemies' = 'cards';
+  private runDiscoveredCards = new Set<string>();
+  private runDiscoveredRelics = new Set<string>();
+  private runDiscoveredEnemies = new Set<string>();
+  private lastTrackedRunElapsed = -1;
+  private btnCareer!: HTMLButtonElement;
+  private btnEndCareer: HTMLButtonElement | null = null;
+  private careerDialog!: HTMLDialogElement;
+  private careerStatsEl!: HTMLElement;
+  private careerBadgesEl!: HTMLElement;
+  private careerCodexSummaryEl!: HTMLElement;
+  private careerTabCardsBtn!: HTMLButtonElement;
+  private careerTabRelicsBtn!: HTMLButtonElement;
+  private careerTabEnemiesBtn!: HTMLButtonElement;
+  private careerCodexGridEl!: HTMLElement;
+  private btnCloseCareer!: HTMLButtonElement;
+
   private callbacks: HudCallbacks;
 
   constructor(callbacks: HudCallbacks) {
     this.callbacks = callbacks;
+    this.metaProfile = loadMetaProfile();
     this.mountDynamicHudNodes();
+    this.mountCareerCodexUi();
     this.elArchGauge = document.createElement('span');
     this.elArchGauge.id = 'archetype-gauge-badge';
     this.elArchGauge.className = 'pill pill-gauge';
@@ -1183,11 +1218,274 @@ export class GameHud {
       this.menuDialog,
       this.rewardDialog,
       this.shopDialog,
-      this.endDialog
+      this.endDialog,
+      this.careerDialog
     ]) {
       dlg.addEventListener('close', () => {
         dlg.returnValue = '';
       });
+    }
+
+    this.btnCareer.addEventListener('click', () => this.openCareerCodex());
+    if (this.btnEndCareer) {
+      this.btnEndCareer.addEventListener('click', () => this.openCareerCodex());
+    }
+    this.btnCloseCareer.addEventListener('click', () => this.closeCareerCodex());
+    this.careerTabCardsBtn.addEventListener('click', () => {
+      this.careerTab = 'cards';
+      this.renderCareerCodex();
+    });
+    this.careerTabRelicsBtn.addEventListener('click', () => {
+      this.careerTab = 'relics';
+      this.renderCareerCodex();
+    });
+    this.careerTabEnemiesBtn.addEventListener('click', () => {
+      this.careerTab = 'enemies';
+      this.renderCareerCodex();
+    });
+  }
+
+  private mountCareerCodexUi(): void {
+    this.btnCareer = document.createElement('button');
+    this.btnCareer.id = 'btn-career-codex';
+    this.btnCareer.type = 'button';
+    this.btnCareer.className = 'btn';
+    this.btnCareer.textContent = '生涯 / 图鉴';
+    this.btnMenu.insertAdjacentElement('beforebegin', this.btnCareer);
+
+    const endFooter = this.endDialog.querySelector('.modal-footer');
+    if (endFooter) {
+      this.btnEndCareer = document.createElement('button');
+      this.btnEndCareer.id = 'btn-end-career';
+      this.btnEndCareer.type = 'button';
+      this.btnEndCareer.className = 'btn';
+      this.btnEndCareer.textContent = '生涯 / 图鉴';
+      endFooter.appendChild(this.btnEndCareer);
+    }
+
+    this.careerDialog = document.createElement('dialog');
+    this.careerDialog.id = 'career-codex-dialog';
+    this.careerDialog.className = 'modal-dialog career-codex-dialog';
+    this.careerDialog.setAttribute('aria-labelledby', 'career-codex-title');
+
+    const body = document.createElement('div');
+    body.className = 'modal-body';
+
+    const title = document.createElement('h2');
+    title.id = 'career-codex-title';
+    title.textContent = '生涯档案 & 图鉴收集';
+    body.appendChild(title);
+
+    const lead = document.createElement('p');
+    lead.className = 'modal-lead';
+    lead.textContent = '自动保存最高永恒爬塔层数、流派通关徽章与全量卡牌/遗物/敌人图鉴进度。';
+    body.appendChild(lead);
+
+    this.careerStatsEl = document.createElement('dl');
+    this.careerStatsEl.id = 'career-stats-grid';
+    this.careerStatsEl.className = 'stats-grid career-stats-grid';
+    body.appendChild(this.careerStatsEl);
+
+    const badgesTitle = document.createElement('h3');
+    badgesTitle.className = 'career-section-title';
+    badgesTitle.textContent = '流派通关徽章';
+    body.appendChild(badgesTitle);
+
+    this.careerBadgesEl = document.createElement('div');
+    this.careerBadgesEl.id = 'career-archetype-badges';
+    this.careerBadgesEl.className = 'career-badges-grid';
+    body.appendChild(this.careerBadgesEl);
+
+    const codexHeader = document.createElement('div');
+    codexHeader.className = 'career-codex-header';
+
+    this.careerCodexSummaryEl = document.createElement('span');
+    this.careerCodexSummaryEl.id = 'career-codex-summary';
+    this.careerCodexSummaryEl.className = 'career-codex-summary';
+    codexHeader.appendChild(this.careerCodexSummaryEl);
+
+    const tabs = document.createElement('div');
+    tabs.className = 'career-codex-tabs';
+    tabs.setAttribute('role', 'tablist');
+
+    this.careerTabCardsBtn = document.createElement('button');
+    this.careerTabCardsBtn.id = 'career-tab-cards';
+    this.careerTabCardsBtn.type = 'button';
+    this.careerTabCardsBtn.className = 'btn career-tab-btn active';
+    this.careerTabCardsBtn.setAttribute('role', 'tab');
+    tabs.appendChild(this.careerTabCardsBtn);
+
+    this.careerTabRelicsBtn = document.createElement('button');
+    this.careerTabRelicsBtn.id = 'career-tab-relics';
+    this.careerTabRelicsBtn.type = 'button';
+    this.careerTabRelicsBtn.className = 'btn career-tab-btn';
+    this.careerTabRelicsBtn.setAttribute('role', 'tab');
+    tabs.appendChild(this.careerTabRelicsBtn);
+
+    this.careerTabEnemiesBtn = document.createElement('button');
+    this.careerTabEnemiesBtn.id = 'career-tab-enemies';
+    this.careerTabEnemiesBtn.type = 'button';
+    this.careerTabEnemiesBtn.className = 'btn career-tab-btn';
+    this.careerTabEnemiesBtn.setAttribute('role', 'tab');
+    tabs.appendChild(this.careerTabEnemiesBtn);
+
+    codexHeader.appendChild(tabs);
+    body.appendChild(codexHeader);
+
+    this.careerCodexGridEl = document.createElement('div');
+    this.careerCodexGridEl.id = 'career-codex-grid';
+    this.careerCodexGridEl.className = 'career-codex-grid';
+    body.appendChild(this.careerCodexGridEl);
+
+    const footer = document.createElement('div');
+    footer.className = 'modal-footer';
+    this.btnCloseCareer = document.createElement('button');
+    this.btnCloseCareer.id = 'btn-close-career';
+    this.btnCloseCareer.type = 'button';
+    this.btnCloseCareer.className = 'btn btn-primary';
+    this.btnCloseCareer.textContent = '关闭档案';
+    footer.appendChild(this.btnCloseCareer);
+    body.appendChild(footer);
+
+    this.careerDialog.appendChild(body);
+    document.body.appendChild(this.careerDialog);
+  }
+
+  public getMetaProfile(): MetaProfile {
+    return this.metaProfile;
+  }
+
+  public openCareerCodex(): void {
+    this.renderCareerCodex();
+    if (!this.careerDialog.open) {
+      this.careerDialog.showModal();
+    }
+  }
+
+  public closeCareerCodex(): void {
+    this.closeDialog(this.careerDialog);
+  }
+
+  private collectRunDiscoveries(engine: GameEngine): void {
+    if (engine.stats.elapsedSec < this.lastTrackedRunElapsed) {
+      this.runDiscoveredCards.clear();
+      this.runDiscoveredRelics.clear();
+      this.runDiscoveredEnemies.clear();
+    }
+    this.lastTrackedRunElapsed = engine.stats.elapsedSec;
+
+    const deck = engine.deck;
+    if (deck) {
+      for (let i = 0; i < deck.anchored.length; i++) {
+        this.runDiscoveredCards.add(deck.anchored[i].defId);
+      }
+      for (let i = 0; i < deck.hand.length; i++) {
+        this.runDiscoveredCards.add(deck.hand[i].defId);
+      }
+      for (let i = 0; i < deck.drawPile.length; i++) {
+        this.runDiscoveredCards.add(deck.drawPile[i].defId);
+      }
+      for (let i = 0; i < deck.discardPile.length; i++) {
+        this.runDiscoveredCards.add(deck.discardPile[i].defId);
+      }
+    }
+
+    const relics = engine.player.relics;
+    for (let i = 0; i < relics.length; i++) {
+      this.runDiscoveredRelics.add(relics[i].id);
+    }
+
+    const enemies = engine.enemies;
+    for (let i = 0; i < enemies.length; i++) {
+      this.runDiscoveredEnemies.add(enemies[i].defId);
+    }
+  }
+
+  private renderCareerCodex(): void {
+    const viewProfile = mergeCodexDiscoveries(this.metaProfile, {
+      cards: this.runDiscoveredCards,
+      relics: this.runDiscoveredRelics,
+      enemies: this.runDiscoveredEnemies
+    });
+    const progress = computeCodexProgress(viewProfile);
+
+    this.careerStatsEl.innerHTML = `
+      <div><dt>最高永恒层数</dt><dd>${viewProfile.highestEndlessFloor > 0 ? `${viewProfile.highestEndlessFloor}F` : '未挑战'}</dd></div>
+      <div><dt>总出征 / 通关</dt><dd>${viewProfile.totalRuns} / ${viewProfile.totalVictories}</dd></div>
+      <div><dt>累计击杀</dt><dd>${viewProfile.totalKills}</dd></div>
+      <div><dt>最高单发伤害</dt><dd>${formatBigNumber(viewProfile.highestSingleHit)}</dd></div>
+      <div><dt>累计清空房间</dt><dd>${viewProfile.totalRoomsCleared}</dd></div>
+      <div><dt>图鉴总收集度</dt><dd>${progress.overallDiscovered}/${progress.overallTotal} (${progress.overallPercent}%)</dd></div>
+    `;
+
+    this.careerBadgesEl.innerHTML = ARCHETYPE_LIST.map((arch) => {
+      const clears = viewProfile.archetypeClears[arch.id] ?? 0;
+      const unlocked = clears > 0;
+      return `
+        <div class="career-badge-card${unlocked ? ' is-unlocked' : ''}">
+          <strong>${arch.name}</strong>
+          <span class="career-badge-status">${unlocked ? `✦ 已通关 ×${clears}` : '未通关'}</span>
+        </div>
+      `;
+    }).join('');
+
+    this.careerCodexSummaryEl.textContent = `图鉴进度：卡牌 ${progress.cardsDiscovered}/${progress.cardsTotal} · 遗物 ${progress.relicsDiscovered}/${progress.relicsTotal} · 敌人 ${progress.enemiesDiscovered}/${progress.enemiesTotal}（Boss ${progress.bossesDiscovered}/${progress.bossesTotal}）`;
+
+    this.careerTabCardsBtn.textContent = `卡牌 (${progress.cardsDiscovered}/${progress.cardsTotal})`;
+    this.careerTabRelicsBtn.textContent = `遗物 (${progress.relicsDiscovered}/${progress.relicsTotal})`;
+    this.careerTabEnemiesBtn.textContent = `敌人 (${progress.enemiesDiscovered}/${progress.enemiesTotal})`;
+
+    this.careerTabCardsBtn.classList.toggle('active', this.careerTab === 'cards');
+    this.careerTabRelicsBtn.classList.toggle('active', this.careerTab === 'relics');
+    this.careerTabEnemiesBtn.classList.toggle('active', this.careerTab === 'enemies');
+    this.careerTabCardsBtn.setAttribute('aria-selected', String(this.careerTab === 'cards'));
+    this.careerTabRelicsBtn.setAttribute('aria-selected', String(this.careerTab === 'relics'));
+    this.careerTabEnemiesBtn.setAttribute('aria-selected', String(this.careerTab === 'enemies'));
+
+    if (this.careerTab === 'cards') {
+      const seen = new Set(viewProfile.codex.cards);
+      this.careerCodexGridEl.innerHTML = CARDS.map((card) => {
+        const discovered = seen.has(card.id);
+        return `
+          <div class="codex-entry${discovered ? ' is-discovered' : ' is-locked'}">
+            <strong>${discovered ? card.name : '???'}</strong>
+            <span class="codex-entry-meta">${CARD_CATEGORY_LABELS[card.category] ?? card.category} · ${card.rarity}</span>
+            <span class="codex-entry-desc">${discovered ? card.description : '尚未在实战中获得或打出'}</span>
+          </div>
+        `;
+      }).join('');
+    } else if (this.careerTab === 'relics') {
+      const seen = new Set(viewProfile.codex.relics);
+      this.careerCodexGridEl.innerHTML = RELICS.map((relic) => {
+        const discovered = seen.has(relic.id);
+        const archLabel =
+          relic.archetype === 'universal' ? '通用' : ARCHETYPES[relic.archetype].name;
+        return `
+          <div class="codex-entry${discovered ? ' is-discovered' : ' is-locked'}">
+            <strong>${discovered ? relic.name : '???'}</strong>
+            <span class="codex-entry-meta">${relic.overlimit ? '超限法则' : '遗物'} · ${archLabel}</span>
+            <span class="codex-entry-desc">${discovered ? relic.description : '尚未在实战中收集'}</span>
+          </div>
+        `;
+      }).join('');
+    } else {
+      const seen = new Set(viewProfile.codex.enemies);
+      this.careerCodexGridEl.innerHTML = ENEMIES.map((enemy) => {
+        const discovered = seen.has(enemy.id);
+        const roleLabel =
+          enemy.role === 'boss'
+            ? 'BOSS'
+            : enemy.role === 'elite'
+              ? '精英'
+              : '常规';
+        return `
+          <div class="codex-entry${discovered ? ' is-discovered' : ' is-locked'}">
+            <strong>${discovered ? enemy.name : '???'}</strong>
+            <span class="codex-entry-meta">${roleLabel} · 第 ${enemy.chapterMin} 章起</span>
+            <span class="codex-entry-desc">${discovered ? `HP ${enemy.hp} · 速度 ${enemy.speed}` : '尚未遭遇该敌方单位'}</span>
+          </div>
+        `;
+      }).join('');
     }
   }
 
@@ -1231,7 +1529,8 @@ export class GameHud {
       this.menuDialog.open ||
       this.rewardDialog.open ||
       this.shopDialog.open ||
-      this.endDialog.open
+      this.endDialog.open ||
+      this.careerDialog.open
     );
   }
 
@@ -1246,6 +1545,7 @@ export class GameHud {
 
   public sync(engine: GameEngine): void {
     this.currentEngine = engine;
+    this.collectRunDiscoveries(engine);
     const p = engine.player;
     const arch = ARCHETYPES[p.archetype];
     const maxBt = engine.getMaxBulletTime();
@@ -3175,6 +3475,20 @@ export class GameHud {
       const summary = document.getElementById('end-summary')!;
       const statsEl = document.getElementById('end-stats')!;
       const won = engine.phase === 'victory';
+      this.collectRunDiscoveries(engine);
+      this.metaProfile = recordRunOutcome(this.metaProfile, {
+        mode: engine.mode,
+        archetype: engine.player.archetype,
+        won,
+        stats: engine.stats,
+        endlessFloor: engine.endlessFloor,
+        discovered: {
+          cards: this.runDiscoveredCards,
+          relics: this.runDiscoveredRelics,
+          enemies: this.runDiscoveredEnemies
+        }
+      });
+      saveMetaProfile(this.metaProfile);
       title.textContent = won ? '法则重塑 · 主线全章通关！' : '战局终结 · 胜者即正义';
       summary.textContent = won
         ? '你已击溃《终焉法庭》的既定命运，现可进入【永恒爬塔】体验无限词条与亿级大数膨胀！'

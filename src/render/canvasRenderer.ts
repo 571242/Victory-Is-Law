@@ -1,4 +1,5 @@
 import type { GameEngine } from '../core/engine.ts';
+import type { DamageNumber } from '../core/types.ts';
 import {
   ARCHETYPE_MECHANICS_CONFIG,
   computeBossExecuteRatio,
@@ -14,9 +15,43 @@ import {
 import { ARCHETYPES } from '../data/index.ts';
 import { RenderRegistry, type DrawParams } from './renderRegistry.ts';
 
+export const MAX_CAMERA_LOOKAHEAD_PX = 18;
+
+export function computeCameraLookaheadOffset(
+  playerX: number,
+  playerY: number,
+  aimX: number,
+  aimY: number,
+  reducedMotion: boolean,
+  maxOffset = MAX_CAMERA_LOOKAHEAD_PX
+): { x: number; y: number } {
+  if (reducedMotion || maxOffset <= 0) {
+    return { x: 0, y: 0 };
+  }
+  const dx = aimX - playerX;
+  const dy = aimY - playerY;
+  if (!Number.isFinite(dx) || !Number.isFinite(dy)) {
+    return { x: 0, y: 0 };
+  }
+  const dist = Math.hypot(dx, dy);
+  if (dist < 1e-3) {
+    return { x: 0, y: 0 };
+  }
+  const scaled = Math.min(maxOffset, dist * 0.055);
+  return {
+    x: (dx / dist) * scaled,
+    y: (dy / dist) * scaled
+  };
+}
+
 export class CanvasRenderer {
   public readonly registry: RenderRegistry;
   public reducedMotion = false;
+  private lookaheadX = 0;
+  private lookaheadY = 0;
+  private readonly dmgNormalBatch: DamageNumber[] = [];
+  private readonly dmgCritBatch: DamageNumber[] = [];
+  private readonly dmgOverlimitBatch: DamageNumber[] = [];
   private readonly projDrawParams: DrawParams = {
     x: 0,
     y: 0,
@@ -31,6 +66,10 @@ export class CanvasRenderer {
     this.registry = registry;
   }
 
+  public getCameraLookahead(): { x: number; y: number } {
+    return { x: this.lookaheadX, y: this.lookaheadY };
+  }
+
   public render(ctx: CanvasRenderingContext2D, engine: GameEngine): void {
     const t = engine.stats.elapsedSec;
     ctx.save();
@@ -39,12 +78,31 @@ export class CanvasRenderer {
     ctx.fillStyle = '#0B0E17';
     ctx.fillRect(0, 0, ARENA_W, ARENA_H);
 
-    // Camera micro-shake (capped for anti-nausea)
+    // Subtle reducedMotion-aware camera lookahead toward aim + micro-shake (capped for anti-nausea)
+    if (this.reducedMotion || engine.phase !== 'playing') {
+      this.lookaheadX = 0;
+      this.lookaheadY = 0;
+    } else {
+      const target = computeCameraLookaheadOffset(
+        engine.player.x,
+        engine.player.y,
+        engine.player.aimX,
+        engine.player.aimY,
+        false
+      );
+      this.lookaheadX += (target.x - this.lookaheadX) * 0.25;
+      this.lookaheadY += (target.y - this.lookaheadY) * 0.25;
+    }
+
+    let camX = -this.lookaheadX;
+    let camY = -this.lookaheadY;
     if (!this.reducedMotion && engine.shakeIntensity > 0.2) {
       const mag = Math.min(10, engine.shakeIntensity);
-      const sx = (Math.sin(t * 73) * 0.6 + Math.cos(t * 119) * 0.4) * mag;
-      const sy = (Math.cos(t * 89) * 0.6 + Math.sin(t * 131) * 0.4) * mag;
-      ctx.translate(sx, sy);
+      camX += (Math.sin(t * 73) * 0.6 + Math.cos(t * 119) * 0.4) * mag;
+      camY += (Math.cos(t * 89) * 0.6 + Math.sin(t * 131) * 0.4) * mag;
+    }
+    if (Math.abs(camX) > 0.01 || Math.abs(camY) > 0.01) {
+      ctx.translate(camX, camY);
     }
 
     this.drawArenaGrid(ctx, engine);
@@ -1221,29 +1279,77 @@ export class CanvasRenderer {
     ctx: CanvasRenderingContext2D,
     engine: GameEngine
   ): void {
+    const items = engine.damageNumbers.activeItems;
+    if (items.length === 0) return;
+
+    const normalBatch = this.dmgNormalBatch;
+    const critBatch = this.dmgCritBatch;
+    const overlimitBatch = this.dmgOverlimitBatch;
+    normalBatch.length = 0;
+    critBatch.length = 0;
+    overlimitBatch.length = 0;
+
+    for (let i = 0; i < items.length; i++) {
+      const d = items[i];
+      if (!d.active) continue;
+      if (d.tier === 'overlimit') {
+        overlimitBatch.push(d);
+      } else if (d.tier === 'crit') {
+        critBatch.push(d);
+      } else {
+        normalBatch.push(d);
+      }
+    }
+
+    if (
+      normalBatch.length === 0 &&
+      critBatch.length === 0 &&
+      overlimitBatch.length === 0
+    ) {
+      return;
+    }
+
     ctx.save();
     ctx.textAlign = 'center';
-    for (const d of engine.damageNumbers.activeItems) {
-      if (!d.active) continue;
-      const alpha = Math.max(0, 1 - d.age / d.maxAge);
-      ctx.globalAlpha = alpha;
-      if (d.tier === 'overlimit') {
-        ctx.font = '900 22px system-ui, sans-serif';
-        ctx.fillStyle = '#fde047';
-        ctx.shadowColor = '#f43f5e';
-        ctx.shadowBlur = 10;
-      } else if (d.tier === 'crit') {
-        ctx.font = '800 16px system-ui, sans-serif';
-        ctx.fillStyle = '#fbbf24';
-        ctx.shadowColor = '#f59e0b';
-        ctx.shadowBlur = 6;
-      } else {
-        ctx.font = '600 13px system-ui, sans-serif';
-        ctx.fillStyle = '#e2e8f0';
-        ctx.shadowBlur = 0;
+
+    if (normalBatch.length > 0) {
+      ctx.font = '600 13px system-ui, sans-serif';
+      ctx.fillStyle = '#e2e8f0';
+      ctx.shadowBlur = 0;
+      for (let i = 0; i < normalBatch.length; i++) {
+        const d = normalBatch[i];
+        ctx.globalAlpha = Math.max(0, 1 - d.age / d.maxAge);
+        ctx.fillText(d.text, d.x, d.y);
       }
-      ctx.fillText(d.text, d.x, d.y);
     }
+
+    if (critBatch.length > 0) {
+      ctx.font = '800 16px system-ui, sans-serif';
+      ctx.fillStyle = '#fbbf24';
+      ctx.shadowColor = '#f59e0b';
+      ctx.shadowBlur = 6;
+      for (let i = 0; i < critBatch.length; i++) {
+        const d = critBatch[i];
+        ctx.globalAlpha = Math.max(0, 1 - d.age / d.maxAge);
+        ctx.fillText(d.text, d.x, d.y);
+      }
+    }
+
+    if (overlimitBatch.length > 0) {
+      ctx.font = '900 22px system-ui, sans-serif';
+      ctx.fillStyle = '#fde047';
+      ctx.shadowColor = '#f43f5e';
+      ctx.shadowBlur = 10;
+      for (let i = 0; i < overlimitBatch.length; i++) {
+        const d = overlimitBatch[i];
+        ctx.globalAlpha = Math.max(0, 1 - d.age / d.maxAge);
+        ctx.fillText(d.text, d.x, d.y);
+      }
+    }
+
+    normalBatch.length = 0;
+    critBatch.length = 0;
+    overlimitBatch.length = 0;
     ctx.restore();
   }
 
