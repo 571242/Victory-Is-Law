@@ -744,6 +744,7 @@
     "nameEn": "Last Chamber Drum",
     "spriteId": "relic_last_chamber_drum",
     "archetype": "universal",
+    "subArchetype": "last_shot",
     "overlimit": false,
     "description": "【末发连携·通用】暴击率 +6%、伤害 ×1.08；每次手牌打空时自动装填 1 张 0 费【终末孤弹】并回复子弹时间（单房上限 10 次）。",
     "stats": {
@@ -772,6 +773,7 @@
     "nameEn": "Empty Mag Capacitor",
     "spriteId": "relic_empty_mag_capacitor",
     "archetype": "cascade",
+    "subArchetype": "last_shot",
     "hybridArchetypes": [
       "cascade",
       "barrage"
@@ -805,6 +807,7 @@
     "nameEn": "Final Round Seal",
     "spriteId": "relic_final_round_seal",
     "archetype": "verdict",
+    "subArchetype": "last_shot",
     "hybridArchetypes": [
       "verdict",
       "swarm"
@@ -1102,6 +1105,105 @@
             "damageMul": 0.75,
             "radius": 220,
             "targets": 2
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "relic_ballistic_governor",
+    "name": "弹膛稳压阀",
+    "nameEn": "Ballistic Governor",
+    "spriteId": "relic_ballistic_governor",
+    "archetype": "barrage",
+    "subArchetype": "magazine",
+    "hybridArchetypes": [
+      "barrage",
+      "verdict"
+    ],
+    "overlimit": false,
+    "description": "【次级流派·弹匣】全伤害 ×1.05、暴击率 +4%；开火触发稳压补偿，回复 +4 子弹时间并赋予 2s 穿透 +1 与伤害 ×1.08（冷却 2.2s，单房上限 8 次）。",
+    "stats": {
+      "damageMul": 1.05,
+      "critChanceAdd": 0.04
+    },
+    "triggers": [
+      {
+        "id": "magazine_ballistic_stabilize",
+        "event": "onAttack",
+        "cooldownSec": 2.2,
+        "maxPerRoom": 8,
+        "effect": {
+          "gainBulletTime": 4,
+          "addAttackMod": {
+            "durationSec": 2,
+            "damageMul": 1.08,
+            "pierceAdd": 1
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "relic_alchemical_crucible",
+    "name": "炼金熔合坩埚",
+    "nameEn": "Alchemical Crucible",
+    "spriteId": "relic_alchemical_crucible",
+    "archetype": "universal",
+    "subArchetype": "synthesis",
+    "overlimit": false,
+    "description": "【次级流派·合成】全伤害 ×1.07、能量恢复 ×1.08；每次成功合成卡牌时回复 +0.6 能量、获得 8 护盾并赋予 3s 伤害 ×1.15（冷却 0.6s，单房上限 12 次）。",
+    "stats": {
+      "damageMul": 1.07,
+      "energyRegenMul": 1.08
+    },
+    "triggers": [
+      {
+        "id": "synthesis_crucible_surge",
+        "event": "onCardSynthesized",
+        "cooldownSec": 0.6,
+        "maxPerRoom": 12,
+        "effect": {
+          "gainEnergy": 0.6,
+          "gainShield": 8,
+          "addBuffLaw": {
+            "durationSec": 3,
+            "damageMul": 1.15
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "relic_overflow_vent_core",
+    "name": "过载溢流泄压核",
+    "nameEn": "Overflow Vent Core",
+    "spriteId": "relic_overflow_vent_core",
+    "archetype": "cascade",
+    "subArchetype": "overdraw",
+    "hybridArchetypes": [
+      "cascade",
+      "barrage"
+    ],
+    "overlimit": false,
+    "description": "【次级流派·过抽】能量恢复 ×1.10、暴击率 +5%；每次触发手牌溢流过抽时回复 +0.4 能量、获得 5 护盾并齐射 2 发追踪弹（冷却 0.5s，单房上限 14 次）。",
+    "stats": {
+      "energyRegenMul": 1.1,
+      "critChanceAdd": 0.05
+    },
+    "triggers": [
+      {
+        "id": "overdraw_vent_discharge",
+        "event": "onCardOverdraw",
+        "cooldownSec": 0.5,
+        "maxPerRoom": 14,
+        "effect": {
+          "gainEnergy": 0.4,
+          "gainShield": 5,
+          "fireHomingBolt": {
+            "count": 2,
+            "damageMul": 0.85,
+            "spriteId": "proj_player_bolt"
           }
         }
       }
