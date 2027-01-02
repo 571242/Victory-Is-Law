@@ -15,8 +15,9 @@ import type {
   ArchetypeId,
   CardDef,
   CardInstance,
-  EngineSnapshot,
-  GameMode
+  GameMode,
+  HudTelemetry,
+  SynthesisPreviewPair
 } from '../core/types.ts';
 import { ARCHETYPES, ARCHETYPE_LIST, RELIC_MAP, getCardDef } from '../data/index.ts';
 
@@ -28,6 +29,268 @@ const LIFECYCLE_LABELS: Record<string, string> = {
   EPHEMERAL: '⏳ 临时牌',
   SPECIAL: '✦ 特殊牌'
 };
+
+const ROOM_NAMES: Record<string, string> = {
+  start: '起点房',
+  combat: '战斗房',
+  hazard: '机关房',
+  treasure: '宝箱遗物房',
+  shop: '商店/熔炉房',
+  elite: '精英房',
+  boss: '章末 BOSS 房',
+  gauntlet: '双精英车轮战房',
+  forge_altar: '卡牌锻造祭坛',
+  law_switch: '动态法则切换房'
+};
+
+const TRAIT_MAP: Record<string, string> = {
+  multishot: '扇形多弹道齐射',
+  bounce: '墙壁折射弹跳',
+  pierce: '贯穿穿甲',
+  laser: '高速磁轨光束',
+  orbit: '环绕护体光刃',
+  split: '命中分裂扩散',
+  aoe: '范围爆裂冲击',
+  homing: '自动追踪制导',
+  firerate: '高射速压制'
+};
+
+interface AnchoredCardView {
+  uid: string;
+  btn: HTMLButtonElement;
+  elCdOverlay: HTMLSpanElement;
+  elKey: HTMLSpanElement;
+  elCost: HTMLSpanElement;
+  elName: HTMLDivElement;
+  elMeta: HTMLDivElement;
+  elTelemetryWrap: HTMLDivElement;
+  elGrowthBadge: HTMLSpanElement;
+  elSpendBadge: HTMLSpanElement;
+  elProgressFill: HTMLDivElement;
+  anchoredIndex: number;
+  className: string;
+  ariaDisabled: boolean;
+  cdPct: number;
+  keyText: string;
+  costText: string;
+  nameText: string;
+  metaText: string;
+  telemetryVisible: boolean;
+  growthVisible: boolean;
+  growthText: string;
+  spendVisible: boolean;
+  spendText: string;
+  spendReady: boolean;
+  progressPct: number;
+  progressReady: boolean;
+}
+
+interface HandCardView {
+  uid: string;
+  btn: HTMLButtonElement;
+  elOrderPip: HTMLSpanElement;
+  elKeySuffix: Text;
+  elCost: HTMLSpanElement;
+  elNameText: Text;
+  elChamberBadge: HTMLSpanElement;
+  elMeta: HTMLDivElement;
+  elTelemetryWrap: HTMLDivElement;
+  elGrowthBadge: HTMLSpanElement;
+  elSpendBadge: HTMLSpanElement;
+  elProgressFill: HTMLDivElement;
+  handIndex: number;
+  magazineOrder: string;
+  chambered: boolean;
+  className: string;
+  ariaDisabled: boolean;
+  orderPipText: string;
+  keySuffixText: string;
+  costText: string;
+  nameText: string;
+  chamberBadgeVisible: boolean;
+  chamberBadgeText: string;
+  metaText: string;
+  telemetryVisible: boolean;
+  growthVisible: boolean;
+  growthText: string;
+  spendVisible: boolean;
+  spendText: string;
+  spendReady: boolean;
+  progressPct: number;
+  progressReady: boolean;
+}
+
+interface ConnectorView {
+  el: HTMLSpanElement;
+  elTag: HTMLSpanElement;
+  className: string;
+  title: string;
+  label: string;
+}
+
+interface ArchetypeStripNodes {
+  archetype: ArchetypeId;
+  // Barrage
+  elHeatStrong?: HTMLElement;
+  elHeatFill?: HTMLSpanElement;
+  elComboWrap?: HTMLSpanElement;
+  elComboStrong?: HTMLElement;
+  // Cascade
+  elCascadeCombo?: HTMLElement;
+  elCascadeEph?: HTMLElement;
+  elCascadeGen?: HTMLElement;
+  // Swarm
+  elSwarmCapStrong?: HTMLElement;
+  elSwarmCapFill?: HTMLSpanElement;
+  elSwarmCombo?: HTMLElement;
+  // Verdict
+  elVerdictStacks?: HTMLElement;
+  elVerdictPreviewWrap?: HTMLSpanElement;
+  elVerdictPreviewStrong?: HTMLElement;
+  elVerdictPreviewTail?: Text;
+  elVerdictCombo?: HTMLElement;
+  // Shared overdraw + contextual pills
+  elOverdrawWrap: HTMLSpanElement;
+  elOverdrawStrong: HTMLElement;
+  elWeaponPill: HTMLSpanElement;
+  elWeaponStrong: HTMLElement;
+  elWeaponTail: Text;
+  elGraveyardPill: HTMLSpanElement;
+  elGraveyardStrong: HTMLElement;
+  elRearCritPill: HTMLSpanElement;
+  elGrowthPill: HTMLSpanElement;
+  elGrowthStrong: HTMLElement;
+  elGrowthTail: Text;
+  elSpendPill: HTMLSpanElement;
+  elSpendStrong: HTMLElement;
+  elSpendTail: Text;
+  // Last written primitive cache
+  heatPct: number;
+  heatHot: boolean;
+  heatStatus: string;
+  comboTier: number;
+  comboLabel: string;
+  comboCount: number;
+  ephCount: number;
+  ephemeralGenerated: number;
+  swarmText: string;
+  swarmPct: number;
+  verdictStacks: number;
+  verdictPreviewText: string;
+  verdictReady: boolean;
+  cardsOverdrawn: number;
+  overdrawActive: boolean;
+  weaponVisible: boolean;
+  weaponName: string;
+  weaponTail: string;
+  graveyardVisible: boolean;
+  graveyardCount: number;
+  rearCritVisible: boolean;
+  growthVisible: boolean;
+  growthText: string;
+  growthTail: string;
+  spendVisible: boolean;
+  spendText: string;
+  spendTail: string;
+}
+
+interface ChamberStatusNodes {
+  elComboStrong: HTMLElement;
+  elTriggerBadge: HTMLSpanElement;
+  elEmpoweredBadge: HTMLSpanElement;
+  elDiscardWrap: HTMLSpanElement;
+  elDiscardStrong: HTMLElement;
+  elSwapWrap: HTMLSpanElement;
+  elSwapStrong: HTMLElement;
+  elParityBadge: HTMLSpanElement;
+  comboLength: number;
+  triggerLabel: string;
+  empoweredCharges: number;
+  roomDiscardCount: number;
+  swapRotateStacks: number;
+  parityActive: boolean;
+}
+
+interface SynthStripNodes {
+  btnToggle: HTMLButtonElement;
+  btnQuick: HTMLButtonElement;
+  elPreview: HTMLDivElement;
+  elPill: HTMLSpanElement;
+  elLeadText: Text;
+  elHighlightStrong: HTMLElement;
+  elMidText: Text;
+  elStats: HTMLSpanElement;
+  active: boolean;
+  flashing: boolean;
+  toggleText: string;
+  quickText: string;
+  quickDisabled: boolean;
+  previewKey: string;
+}
+
+interface TooltipNodes {
+  elTitle: HTMLElement;
+  elPill: HTMLSpanElement;
+  elCost: HTMLSpanElement;
+  elStatus: HTMLSpanElement;
+  elReady: HTMLSpanElement;
+  elForgeWrap: HTMLDivElement;
+  elForgeText: HTMLSpanElement;
+  elTelemetryWrap: HTMLDivElement;
+  elGrowthRow: HTMLDivElement;
+  elGrowthLead: Text;
+  elGrowthStrong1: HTMLElement;
+  elGrowthMid: Text;
+  elGrowthStrong2: HTMLElement;
+  elGrowthTail: Text;
+  elSpendRow: HTMLDivElement;
+  elSpendLead: Text;
+  elSpendStrong1: HTMLElement;
+  elSpendMid: Text;
+  elSpendStrong2: HTMLElement;
+  elSpendTail: Text;
+  elBallisticsWrap: HTMLDivElement;
+  elBallisticRole: HTMLSpanElement;
+  elBallisticCaliber: HTMLSpanElement;
+  elBallisticRecoil: HTMLSpanElement;
+  elBallisticHeat: HTMLSpanElement;
+  elBallisticCadence: HTMLSpanElement;
+  elDesc: HTMLParagraphElement;
+  // Last written primitive cache
+  titleText: string;
+  pillText: string;
+  costText: string;
+  statusText: string;
+  ready: boolean;
+  forgeVisible: boolean;
+  forgeText: string;
+  telemetryVisible: boolean;
+  growthVisible: boolean;
+  growthKey: string;
+  spendVisible: boolean;
+  spendReady: boolean;
+  spendKey: string;
+  ballisticsVisible: boolean;
+  ballisticsKey: string;
+  descText: string;
+}
+
+function reconcileChildren(container: HTMLElement, desired: readonly Element[]): void {
+  let cursor = container.firstElementChild;
+  for (let i = 0; i < desired.length; i++) {
+    const node = desired[i];
+    if (cursor === node) {
+      cursor = cursor.nextElementSibling;
+    } else {
+      container.insertBefore(node, cursor);
+    }
+  }
+  while (cursor) {
+    const next = cursor.nextElementSibling;
+    cursor.remove();
+    cursor = next;
+  }
+}
 
 export interface HudCallbacks {
   onStartRun: (mode: GameMode, archetype: ArchetypeId) => void;
@@ -51,14 +314,15 @@ export interface HudCallbacks {
 export class GameHud {
   private selectedMode: GameMode = 'campaign';
   private selectedArchetype: ArchetypeId = 'barrage';
-  private lastDeckSig = '';
+  private currentEngine: GameEngine | null = null;
   private lastMinimapSig = '';
-  private lastStatusSig = '';
   private lastPhase = '';
   private lastOverdrawCount = 0;
   private overdrawFlashUntil = 0;
   private activeTooltipUid: string | null = null;
-  private isRebuildingCards = false;
+  private activeTooltipBtn: HTMLButtonElement | null = null;
+  private activeTooltipAnchored = false;
+  private tooltipPositionedForUid: string | null = null;
   private dragSourceIdx: number | null = null;
   private cardDock = document.querySelector<HTMLElement>('.card-dock')!;
   private elArchetypeStrip!: HTMLElement;
@@ -76,7 +340,56 @@ export class GameHud {
   private elReloadTrack!: HTMLElement;
   private elReloadFill!: HTMLElement;
   private elReloadLabel!: HTMLElement;
-  private lastChamberSig = '';
+
+  private stripNodes: ArchetypeStripNodes | null = null;
+  private chamberNodes!: ChamberStatusNodes;
+  private synthNodes!: SynthStripNodes;
+  private tooltipNodes!: TooltipNodes;
+
+  private anchoredViews = new Map<string, AnchoredCardView>();
+  private handViews = new Map<string, HandCardView>();
+  private connectorViews = new Map<string, ConnectorView>();
+  private lastAnchoredOrderSig = '';
+  private lastHandStructSig = '';
+  private lastSynthStructSig = '';
+  private cachedPairUidSet = new Set<string>();
+
+  private topCache = {
+    modeText: '',
+    archText: '',
+    hpPct: -1,
+    hpText: '',
+    btPct: -1,
+    btText: '',
+    btPressed: '',
+    energyText: '',
+    goldText: '',
+    verdictHidden: true,
+    verdictText: '',
+    archGaugeHidden: true,
+    archGaugeText: '',
+    archGaugeActive: false,
+    lastShotHidden: true,
+    lastShotText: '',
+    shopHidden: true,
+    roomLabel: '',
+    perfText: '',
+    summaryText: '',
+    overdrawFlash: false,
+    pileCountsText: ''
+  };
+
+  private magCache = {
+    chamberText: '',
+    finalRound: false,
+    comboPulse: false,
+    recoilPct: -1,
+    recoilBand: '',
+    reloadPct: -1,
+    reloadActive: false,
+    reloadSnapped: false,
+    reloadLabel: ''
+  };
 
   private elModeBadge = document.getElementById('hud-mode-badge')!;
   private elArchBadge = document.getElementById('hud-archetype-badge')!;
@@ -148,16 +461,18 @@ export class GameHud {
         <button type="button" class="chamber-btn chamber-btn-eject" data-chamber-act="eject-0" title="X / 中键卡牌">⏏ 退壳 X</button>
         <button type="button" class="chamber-btn" data-chamber-act="rot-right" title="滚轮下 / ]">右旋 ⟳ ]</button>
       </div>
-      <div id="sequence-combo-status" class="sequence-combo-status">顺序连击 0 · 滚轮旋膛 · 中键退壳</div>
+      <div id="sequence-combo-status" class="sequence-combo-status"></div>
     `;
     this.elArchetypeStrip.insertAdjacentElement('afterend', this.elChamberBar);
     this.elSeqStatus = this.elChamberBar.querySelector<HTMLElement>('#sequence-combo-status')!;
+    this.mountChamberStatusNodes();
 
     this.elSynthStrip = document.createElement('div');
     this.elSynthStrip.id = 'synthesis-preview-strip';
     this.elSynthStrip.className = 'synthesis-preview-strip';
     this.elSynthStrip.setAttribute('aria-label', '卡牌双模式合成预览');
     this.elChamberBar.insertAdjacentElement('afterend', this.elSynthStrip);
+    this.mountSynthesisStripNodes();
 
     this.elChamberBar.addEventListener('click', (ev) => {
       const target = (ev.target as HTMLElement | null)?.closest<HTMLButtonElement>('[data-chamber-act]');
@@ -169,12 +484,30 @@ export class GameHud {
       else if (act === 'eject-0') this.callbacks.onDiscardHand(0);
     });
 
+    this.elSynthStrip.addEventListener('click', (ev) => {
+      const target = (ev.target as HTMLElement | null)?.closest<HTMLButtonElement>('button');
+      if (!target || !this.currentEngine) return;
+      if (target.id === 'btn-synth-toggle') {
+        this.toggleSynthesisMode();
+        this.syncCards(this.currentEngine);
+      } else if (target.id === 'btn-synth-quick') {
+        if (this.callbacks.onQuickFuse()) {
+          this.synthesisMode = false;
+          this.selectedSynthUid = null;
+          this.lastSynthStructSig = '';
+          this.syncCards(this.currentEngine);
+          this.announce('快捷合成成功！锻造牌已加入手牌。');
+        }
+      }
+    });
+
     this.elTooltip = document.createElement('div');
     this.elTooltip.id = 'card-tooltip';
     this.elTooltip.className = 'card-tooltip';
     this.elTooltip.setAttribute('role', 'tooltip');
     this.elTooltip.hidden = true;
     this.cardDock.appendChild(this.elTooltip);
+    this.mountTooltipNodes();
 
     // Tactile Magazine Telemetry Strip (chamber status, recoil recovery gauge, reload bar)
     this.elMagBar = document.createElement('div');
@@ -207,6 +540,417 @@ export class GameHud {
     this.elReloadTrack = this.elMagBar.querySelector('#mag-reload-track')!;
     this.elReloadFill = this.elMagBar.querySelector('#mag-reload-fill')!;
     this.elReloadLabel = this.elMagBar.querySelector('#mag-reload-label')!;
+
+    this.bindDelegatedCardListeners();
+  }
+
+  private mountChamberStatusNodes(): void {
+    const comboWrap = document.createElement('span');
+    comboWrap.append('顺序连击 ');
+    const elComboStrong = document.createElement('strong');
+    elComboStrong.textContent = '0';
+    comboWrap.appendChild(elComboStrong);
+
+    const elTriggerBadge = document.createElement('span');
+    elTriggerBadge.className = 'seq-badge';
+    elTriggerBadge.hidden = true;
+
+    const elEmpoweredBadge = document.createElement('span');
+    elEmpoweredBadge.className = 'seq-badge seq-empowered';
+    elEmpoweredBadge.hidden = true;
+
+    const elDiscardWrap = document.createElement('span');
+    elDiscardWrap.append('本房退壳 ');
+    const elDiscardStrong = document.createElement('strong');
+    elDiscardStrong.textContent = '0';
+    elDiscardWrap.appendChild(elDiscardStrong);
+    elDiscardWrap.hidden = true;
+
+    const elSwapWrap = document.createElement('span');
+    elSwapWrap.append('调膛蓄能 ');
+    const elSwapStrong = document.createElement('strong');
+    elSwapStrong.textContent = '0';
+    elSwapWrap.appendChild(elSwapStrong);
+    elSwapWrap.hidden = true;
+
+    const elParityBadge = document.createElement('span');
+    elParityBadge.className = 'seq-badge';
+    elParityBadge.textContent = '奇偶翻倍';
+    elParityBadge.hidden = true;
+
+    this.elSeqStatus.append(
+      comboWrap,
+      elTriggerBadge,
+      elEmpoweredBadge,
+      elDiscardWrap,
+      elSwapWrap,
+      elParityBadge
+    );
+
+    this.chamberNodes = {
+      elComboStrong,
+      elTriggerBadge,
+      elEmpoweredBadge,
+      elDiscardWrap,
+      elDiscardStrong,
+      elSwapWrap,
+      elSwapStrong,
+      elParityBadge,
+      comboLength: 0,
+      triggerLabel: '',
+      empoweredCharges: 0,
+      roomDiscardCount: 0,
+      swapRotateStacks: 0,
+      parityActive: false
+    };
+  }
+
+  private mountSynthesisStripNodes(): void {
+    const controls = document.createElement('div');
+    controls.className = 'synth-controls';
+
+    const btnToggle = document.createElement('button');
+    btnToggle.id = 'btn-synth-toggle';
+    btnToggle.type = 'button';
+    btnToggle.className = 'synth-btn';
+    btnToggle.setAttribute('aria-pressed', 'false');
+    btnToggle.textContent = '[C] 合成模式';
+
+    const btnQuick = document.createElement('button');
+    btnQuick.id = 'btn-synth-quick';
+    btnQuick.type = 'button';
+    btnQuick.className = 'synth-btn synth-btn-quick';
+    btnQuick.disabled = true;
+    btnQuick.textContent = '[V] 快捷合成';
+
+    controls.append(btnToggle, btnQuick);
+
+    const elPreview = document.createElement('div');
+    elPreview.id = 'synth-preview-text';
+    elPreview.className = 'synth-preview-text';
+
+    const elPill = document.createElement('span');
+    elPill.className = 'synth-mode-pill';
+    elPill.hidden = true;
+
+    const elLeadText = document.createTextNode('双模式合成：按 ');
+    const elHighlightStrong = document.createElement('strong');
+    elHighlightStrong.textContent = '[C]';
+    const elMidText = document.createTextNode(' 选两张手牌锻造，或连续打出兼容牌触发自动合成');
+    const elStats = document.createElement('span');
+    elStats.className = 'synth-stats';
+    elStats.hidden = true;
+
+    elPreview.append(elPill, elLeadText, elHighlightStrong, elMidText, elStats);
+    this.elSynthStrip.append(controls, elPreview);
+
+    this.synthNodes = {
+      btnToggle,
+      btnQuick,
+      elPreview,
+      elPill,
+      elLeadText,
+      elHighlightStrong,
+      elMidText,
+      elStats,
+      active: false,
+      flashing: false,
+      toggleText: '[C] 合成模式',
+      quickText: '[V] 快捷合成',
+      quickDisabled: true,
+      previewKey: 'default'
+    };
+  }
+
+  private mountTooltipNodes(): void {
+    const head = document.createElement('div');
+    head.className = 'tooltip-head';
+    const elTitle = document.createElement('strong');
+    elTitle.className = 'tooltip-title';
+    const elPill = document.createElement('span');
+    elPill.className = 'tooltip-pill';
+    head.append(elTitle, elPill);
+
+    const meta = document.createElement('div');
+    meta.className = 'tooltip-meta';
+    const elCost = document.createElement('span');
+    const elStatus = document.createElement('span');
+    const elReady = document.createElement('span');
+    elReady.className = 'tooltip-ready';
+    meta.append(elCost, elStatus, elReady);
+
+    const elForgeWrap = document.createElement('div');
+    elForgeWrap.className = 'tooltip-meta';
+    elForgeWrap.hidden = true;
+    const elForgeText = document.createElement('span');
+    elForgeText.className = 'tooltip-ready';
+    elForgeWrap.appendChild(elForgeText);
+
+    const elTelemetryWrap = document.createElement('div');
+    elTelemetryWrap.className = 'tooltip-telemetry';
+    elTelemetryWrap.hidden = true;
+
+    const elGrowthRow = document.createElement('div');
+    elGrowthRow.className = 'tooltip-telemetry-row is-growth';
+    elGrowthRow.hidden = true;
+    const elGrowthLead = document.createTextNode('');
+    const elGrowthStrong1 = document.createElement('strong');
+    const elGrowthMid = document.createTextNode('');
+    const elGrowthStrong2 = document.createElement('strong');
+    const elGrowthTail = document.createTextNode('');
+    elGrowthRow.append(elGrowthLead, elGrowthStrong1, elGrowthMid, elGrowthStrong2, elGrowthTail);
+
+    const elSpendRow = document.createElement('div');
+    elSpendRow.className = 'tooltip-telemetry-row is-spend';
+    elSpendRow.hidden = true;
+    const elSpendLead = document.createTextNode('');
+    const elSpendStrong1 = document.createElement('strong');
+    const elSpendMid = document.createTextNode('');
+    const elSpendStrong2 = document.createElement('strong');
+    const elSpendTail = document.createTextNode('');
+    elSpendRow.append(elSpendLead, elSpendStrong1, elSpendMid, elSpendStrong2, elSpendTail);
+
+    elTelemetryWrap.append(elGrowthRow, elSpendRow);
+
+    const elBallisticsWrap = document.createElement('div');
+    elBallisticsWrap.className = 'tooltip-ballistics';
+    elBallisticsWrap.hidden = true;
+    const elBallisticRole = document.createElement('span');
+    elBallisticRole.className = 'ballistic-cue role';
+    const elBallisticCaliber = document.createElement('span');
+    elBallisticCaliber.className = 'ballistic-cue';
+    const elBallisticRecoil = document.createElement('span');
+    elBallisticRecoil.className = 'ballistic-cue';
+    const elBallisticHeat = document.createElement('span');
+    elBallisticHeat.className = 'ballistic-cue';
+    const elBallisticCadence = document.createElement('span');
+    elBallisticCadence.className = 'ballistic-cue';
+    elBallisticsWrap.append(
+      elBallisticRole,
+      elBallisticCaliber,
+      elBallisticRecoil,
+      elBallisticHeat,
+      elBallisticCadence
+    );
+
+    const elDesc = document.createElement('p');
+    elDesc.className = 'tooltip-desc';
+
+    this.elTooltip.append(head, meta, elForgeWrap, elTelemetryWrap, elBallisticsWrap, elDesc);
+
+    this.tooltipNodes = {
+      elTitle,
+      elPill,
+      elCost,
+      elStatus,
+      elReady,
+      elForgeWrap,
+      elForgeText,
+      elTelemetryWrap,
+      elGrowthRow,
+      elGrowthLead,
+      elGrowthStrong1,
+      elGrowthMid,
+      elGrowthStrong2,
+      elGrowthTail,
+      elSpendRow,
+      elSpendLead,
+      elSpendStrong1,
+      elSpendMid,
+      elSpendStrong2,
+      elSpendTail,
+      elBallisticsWrap,
+      elBallisticRole,
+      elBallisticCaliber,
+      elBallisticRecoil,
+      elBallisticHeat,
+      elBallisticCadence,
+      elDesc,
+      titleText: '',
+      pillText: '',
+      costText: '',
+      statusText: '',
+      ready: true,
+      forgeVisible: false,
+      forgeText: '',
+      telemetryVisible: false,
+      growthVisible: false,
+      growthKey: '',
+      spendVisible: false,
+      spendReady: false,
+      spendKey: '',
+      ballisticsVisible: false,
+      ballisticsKey: '',
+      descText: ''
+    };
+  }
+
+  private bindDelegatedCardListeners(): void {
+    const resolveCardForBtn = (
+      btn: HTMLButtonElement,
+      fromAnchored: boolean
+    ): { engine: GameEngine; card: CardInstance; idx: number } | null => {
+      const engine = this.currentEngine;
+      if (!engine) return null;
+      const uid = btn.dataset.cardUid;
+      if (!uid) return null;
+      const list = fromAnchored ? engine.deck.anchored : engine.deck.hand;
+      const idx = list.findIndex((c) => c.uid === uid);
+      if (idx < 0) return null;
+      return { engine, card: list[idx], idx };
+    };
+
+    const bindTooltipDelegation = (container: HTMLElement, fromAnchored: boolean) => {
+      container.addEventListener('mouseover', (ev) => {
+        const btn = (ev.target as HTMLElement | null)?.closest<HTMLButtonElement>('.card-btn');
+        if (!btn) return;
+        if (this.activeTooltipBtn === btn && !this.elTooltip.hidden) return;
+        const resolved = resolveCardForBtn(btn, fromAnchored);
+        if (resolved) {
+          this.showCardTooltip(btn, resolved.card, fromAnchored, resolved.engine);
+        }
+      });
+
+      container.addEventListener('mouseout', (ev) => {
+        const btn = (ev.target as HTMLElement | null)?.closest<HTMLButtonElement>('.card-btn');
+        if (!btn) return;
+        const related = (ev as MouseEvent).relatedTarget as Node | null;
+        if (related && btn.contains(related)) return;
+        if (document.activeElement !== btn) {
+          this.hideCardTooltip();
+        }
+      });
+
+      container.addEventListener('focusin', (ev) => {
+        const btn = (ev.target as HTMLElement | null)?.closest<HTMLButtonElement>('.card-btn');
+        if (!btn) return;
+        const resolved = resolveCardForBtn(btn, fromAnchored);
+        if (resolved) {
+          this.showCardTooltip(btn, resolved.card, fromAnchored, resolved.engine);
+        }
+      });
+
+      container.addEventListener('focusout', (ev) => {
+        const btn = (ev.target as HTMLElement | null)?.closest<HTMLButtonElement>('.card-btn');
+        if (!btn) return;
+        const related = (ev as FocusEvent).relatedTarget as Node | null;
+        if (related && btn.contains(related)) return;
+        this.hideCardTooltip();
+      });
+
+      container.addEventListener('keydown', (ev) => {
+        if ((ev as KeyboardEvent).key === 'Escape') {
+          this.hideCardTooltip();
+        }
+      });
+    };
+
+    // Anchored card slot delegation
+    this.elAnchored.addEventListener('click', (ev) => {
+      const btn = (ev.target as HTMLElement | null)?.closest<HTMLButtonElement>('.card-btn');
+      if (!btn) return;
+      const resolved = resolveCardForBtn(btn, true);
+      if (resolved && resolved.engine.canPlayCard(resolved.card, true)) {
+        this.callbacks.onPlayAnchored(resolved.idx);
+      }
+    });
+    bindTooltipDelegation(this.elAnchored, true);
+
+    // Hand card slot delegation
+    this.elHand.addEventListener('click', (ev) => {
+      const btn = (ev.target as HTMLElement | null)?.closest<HTMLButtonElement>('.card-btn');
+      if (!btn) return;
+      const resolved = resolveCardForBtn(btn, false);
+      if (!resolved) return;
+      if (this.synthesisMode) {
+        this.handleSynthesisCardPick(resolved.engine, resolved.idx, resolved.card);
+        this.syncCards(resolved.engine);
+        return;
+      }
+      if (resolved.engine.canPlayCard(resolved.card, false)) {
+        this.callbacks.onPlayHand(resolved.idx);
+      }
+    });
+
+    this.elHand.addEventListener('dragstart', (ev) => {
+      const btn = (ev.target as HTMLElement | null)?.closest<HTMLButtonElement>('.card-btn');
+      if (!btn) return;
+      const idx = Number.parseInt(btn.dataset.handIndex ?? '', 10);
+      if (!Number.isInteger(idx)) return;
+      this.dragSourceIdx = idx;
+      btn.classList.add('is-dragging');
+      const dragEv = ev as DragEvent;
+      if (dragEv.dataTransfer) {
+        dragEv.dataTransfer.effectAllowed = 'move';
+        dragEv.dataTransfer.setData('text/plain', String(idx));
+      }
+    });
+
+    this.elHand.addEventListener('dragover', (ev) => {
+      const btn = (ev.target as HTMLElement | null)?.closest<HTMLButtonElement>('.card-btn');
+      if (!btn) return;
+      const idx = Number.parseInt(btn.dataset.handIndex ?? '', 10);
+      if (this.dragSourceIdx === null || !Number.isInteger(idx) || this.dragSourceIdx === idx) return;
+      ev.preventDefault();
+      btn.classList.add('is-drop-target');
+    });
+
+    this.elHand.addEventListener('dragleave', (ev) => {
+      const btn = (ev.target as HTMLElement | null)?.closest<HTMLButtonElement>('.card-btn');
+      if (!btn) return;
+      const related = (ev as DragEvent).relatedTarget as Node | null;
+      if (related && btn.contains(related)) return;
+      btn.classList.remove('is-drop-target');
+    });
+
+    this.elHand.addEventListener('drop', (ev) => {
+      const btn = (ev.target as HTMLElement | null)?.closest<HTMLButtonElement>('.card-btn');
+      if (!btn) return;
+      ev.preventDefault();
+      btn.classList.remove('is-drop-target');
+      const idx = Number.parseInt(btn.dataset.handIndex ?? '', 10);
+      const dragEv = ev as DragEvent;
+      const fromIdx =
+        this.dragSourceIdx ??
+        Number.parseInt(dragEv.dataTransfer?.getData('text/plain') ?? '', 10);
+      this.dragSourceIdx = null;
+      if (Number.isInteger(fromIdx) && Number.isInteger(idx) && fromIdx !== idx) {
+        this.callbacks.onReorderHand(fromIdx, idx);
+      }
+    });
+
+    this.elHand.addEventListener('dragend', (ev) => {
+      const btn = (ev.target as HTMLElement | null)?.closest<HTMLButtonElement>('.card-btn');
+      this.dragSourceIdx = null;
+      if (btn) {
+        btn.classList.remove('is-dragging', 'is-drop-target');
+      }
+    });
+
+    this.elHand.addEventListener('mousedown', (ev) => {
+      if ((ev as MouseEvent).button !== 1) return;
+      const btn = (ev.target as HTMLElement | null)?.closest<HTMLButtonElement>('.card-btn');
+      if (btn) ev.preventDefault();
+    });
+
+    this.elHand.addEventListener('auxclick', (ev) => {
+      if ((ev as MouseEvent).button !== 1) return;
+      const btn = (ev.target as HTMLElement | null)?.closest<HTMLButtonElement>('.card-btn');
+      if (!btn) return;
+      ev.preventDefault();
+      const resolved = resolveCardForBtn(btn, false);
+      if (resolved && !this.isAnyModalOpen() && resolved.engine.phase === 'playing') {
+        this.callbacks.onDiscardHand(resolved.idx);
+      }
+    });
+
+    bindTooltipDelegation(this.elHand, false);
+
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      window.addEventListener('resize', () => {
+        this.tooltipPositionedForUid = null;
+      });
+    }
   }
 
   private bindStaticEvents(): void {
@@ -329,115 +1073,186 @@ export class GameHud {
   }
 
   public sync(engine: GameEngine): void {
+    this.currentEngine = engine;
     const p = engine.player;
     const arch = ARCHETYPES[p.archetype];
     const maxBt = engine.getMaxBulletTime();
+    const tc = this.topCache;
 
     const activeLaw = engine.activeLawMod ?? engine.activeBattlefieldLaw;
-    this.elModeBadge.textContent =
+    const modeText =
       engine.mode === 'endless'
         ? `永恒爬塔 · 第 ${engine.endlessFloor} 层`
         : activeLaw
           ? `${engine.chapter.name} · ${activeLaw.name}`
           : `${engine.chapter.name}`;
-    this.elArchBadge.textContent = `${arch.name}`;
+    if (modeText !== tc.modeText) {
+      tc.modeText = modeText;
+      this.elModeBadge.textContent = modeText;
+    }
 
+    const archText = `${arch.name}`;
+    if (archText !== tc.archText) {
+      tc.archText = archText;
+      this.elArchBadge.textContent = archText;
+    }
+
+    const hpRound = Math.round(p.hp);
+    const maxHpRound = Math.round(p.maxHp);
     const hpPct = Math.max(0, Math.min(100, Math.round((p.hp / Math.max(1, p.maxHp)) * 100)));
-    this.elHpFill.style.width = `${hpPct}%`;
-    this.elHpTrack.setAttribute('aria-valuenow', String(hpPct));
-    this.elHpText.textContent =
+    if (hpPct !== tc.hpPct) {
+      tc.hpPct = hpPct;
+      this.elHpFill.style.width = `${hpPct}%`;
+      this.elHpTrack.setAttribute('aria-valuenow', String(hpPct));
+    }
+    const hpText =
       p.shield > 0
-        ? `${Math.round(p.hp)}/${Math.round(p.maxHp)} (+${Math.round(p.shield)})`
-        : `${Math.round(p.hp)}/${Math.round(p.maxHp)}`;
+        ? `${hpRound}/${maxHpRound} (+${Math.round(p.shield)})`
+        : `${hpRound}/${maxHpRound}`;
+    if (hpText !== tc.hpText) {
+      tc.hpText = hpText;
+      this.elHpText.textContent = hpText;
+    }
 
     const btPct = Math.max(0, Math.min(100, Math.round((p.bulletTime / Math.max(1, maxBt)) * 100)));
-    this.elBtFill.style.width = `${btPct}%`;
-    this.elBtTrack.setAttribute('aria-valuenow', String(btPct));
-    this.elBtText.textContent = `${Math.round(p.bulletTime)}`;
+    if (btPct !== tc.btPct) {
+      tc.btPct = btPct;
+      this.elBtFill.style.width = `${btPct}%`;
+      this.elBtTrack.setAttribute('aria-valuenow', String(btPct));
+    }
+    const btText = `${Math.round(p.bulletTime)}`;
+    if (btText !== tc.btText) {
+      tc.btText = btText;
+      this.elBtText.textContent = btText;
+    }
 
-    this.btnBt.setAttribute('aria-pressed', String(p.bulletTimeActive));
-    this.elEnergy.textContent = `能量 ${Math.floor(p.energy)}/${p.maxEnergy}`;
-    this.elGold.textContent = `金币 ${p.gold}`;
+    const btPressed = String(p.bulletTimeActive);
+    if (btPressed !== tc.btPressed) {
+      tc.btPressed = btPressed;
+      this.btnBt.setAttribute('aria-pressed', btPressed);
+    }
 
-    if (p.verdictStacks > 0) {
-      this.elVerdict.hidden = false;
-      this.elVerdict.textContent =
+    const energyText = `能量 ${Math.floor(p.energy)}/${p.maxEnergy}`;
+    if (energyText !== tc.energyText) {
+      tc.energyText = energyText;
+      this.elEnergy.textContent = energyText;
+    }
+
+    const goldText = `金币 ${p.gold}`;
+    if (goldText !== tc.goldText) {
+      tc.goldText = goldText;
+      this.elGold.textContent = goldText;
+    }
+
+    const verdictHidden = p.verdictStacks <= 0;
+    if (verdictHidden !== tc.verdictHidden) {
+      tc.verdictHidden = verdictHidden;
+      this.elVerdict.hidden = verdictHidden;
+    }
+    if (!verdictHidden) {
+      const verdictText =
         p.perfectBulletTimeTimer > 0
           ? `⚡极限裁决 ${p.verdictStacks}层`
           : `裁决 ${p.verdictStacks}层`;
-    } else {
-      this.elVerdict.hidden = true;
+      if (verdictText !== tc.verdictText) {
+        tc.verdictText = verdictText;
+        this.elVerdict.textContent = verdictText;
+      }
     }
 
-    // Archetype signature mechanic gauge feedback
-    const snap = engine.getSnapshot();
+    // Lean telemetry accessor: single getStats(), zero deck spreads, single projectile pass
+    const telemetry = engine.getHudTelemetry();
+
+    let archGaugeHidden = true;
+    let archGaugeText = '';
+    let archGaugeActive = false;
     if (p.archetype === 'barrage') {
-      this.elArchGauge.hidden = false;
-      this.elArchGauge.textContent =
-        snap.maxProjectileResonance > 0
-          ? `弹道共振 Lv.${snap.maxProjectileResonance}`
+      archGaugeHidden = false;
+      archGaugeText =
+        telemetry.maxProjectileResonance > 0
+          ? `弹道共振 Lv.${telemetry.maxProjectileResonance}`
           : '弹道共振 就绪';
-      this.elArchGauge.classList.toggle('is-active', snap.maxProjectileResonance > 0);
+      archGaugeActive = telemetry.maxProjectileResonance > 0;
     } else if (p.archetype === 'cascade') {
-      this.elArchGauge.hidden = false;
-      this.elArchGauge.textContent = `衍生连击 ${snap.cascadeStreak}/10`;
-      this.elArchGauge.classList.toggle('is-active', snap.cascadeStreak >= 3);
+      archGaugeHidden = false;
+      archGaugeText = `衍生连击 ${telemetry.cascadeStreak}/10`;
+      archGaugeActive = telemetry.cascadeStreak >= 3;
     } else if (p.archetype === 'swarm') {
-      this.elArchGauge.hidden = false;
-      const focusTag = snap.swarmFocusActive ? '集火锁定' : '蜂群待命';
-      this.elArchGauge.textContent =
-        snap.swarmLinkCount > 0
-          ? `${focusTag} · 光束×${snap.swarmLinkCount}`
+      archGaugeHidden = false;
+      const focusTag = telemetry.swarmFocusActive ? '集火锁定' : '蜂群待命';
+      archGaugeText =
+        telemetry.swarmLinkCount > 0
+          ? `${focusTag} · 光束×${telemetry.swarmLinkCount}`
           : focusTag;
-      this.elArchGauge.classList.toggle(
-        'is-active',
-        snap.swarmFocusActive || snap.swarmLinkCount > 0
-      );
+      archGaugeActive = telemetry.swarmFocusActive || telemetry.swarmLinkCount > 0;
     } else if (p.archetype === 'verdict') {
-      this.elArchGauge.hidden = false;
-      this.elArchGauge.textContent = snap.perfectBulletTimeActive
+      archGaugeHidden = false;
+      archGaugeText = telemetry.perfectBulletTimeActive
         ? '极限时停 触发!'
-        : snap.verdictExecutePreview > 0
-          ? `拔刀预估 ${formatBigNumber(snap.verdictExecutePreview)}`
+        : telemetry.verdictExecutePreview > 0
+          ? `拔刀预估 ${formatBigNumber(telemetry.verdictExecutePreview)}`
           : '贴弹慢放 蓄印';
-      this.elArchGauge.classList.toggle('is-active', snap.perfectBulletTimeActive);
-    } else {
-      this.elArchGauge.hidden = true;
+      archGaugeActive = telemetry.perfectBulletTimeActive;
+    }
+    if (archGaugeHidden !== tc.archGaugeHidden) {
+      tc.archGaugeHidden = archGaugeHidden;
+      this.elArchGauge.hidden = archGaugeHidden;
+    }
+    if (!archGaugeHidden) {
+      if (archGaugeText !== tc.archGaugeText) {
+        tc.archGaugeText = archGaugeText;
+        this.elArchGauge.textContent = archGaugeText;
+      }
+      if (archGaugeActive !== tc.archGaugeActive) {
+        tc.archGaugeActive = archGaugeActive;
+        this.elArchGauge.classList.toggle('is-active', archGaugeActive);
+      }
     }
 
-    if (snap.lastShotStreak > 0) {
-      this.elLastShotBadge.hidden = false;
-      this.elLastShotBadge.textContent = `末发连击 ×${snap.lastShotStreak}`;
-    } else {
-      this.elLastShotBadge.hidden = true;
+    const lastShotHidden = telemetry.lastShotStreak <= 0;
+    if (lastShotHidden !== tc.lastShotHidden) {
+      tc.lastShotHidden = lastShotHidden;
+      this.elLastShotBadge.hidden = lastShotHidden;
+    }
+    if (!lastShotHidden) {
+      const lastShotText = `末发连击 ×${telemetry.lastShotStreak}`;
+      if (lastShotText !== tc.lastShotText) {
+        tc.lastShotText = lastShotText;
+        this.elLastShotBadge.textContent = lastShotText;
+      }
     }
 
-    this.btnShop.hidden = engine.currentRoom.type !== 'shop' || engine.phase !== 'playing';
+    const shopHidden = engine.currentRoom.type !== 'shop' || engine.phase !== 'playing';
+    if (shopHidden !== tc.shopHidden) {
+      tc.shopHidden = shopHidden;
+      this.btnShop.hidden = shopHidden;
+    }
 
-    const roomNames: Record<string, string> = {
-      start: '起点房',
-      combat: '战斗房',
-      hazard: '机关房',
-      treasure: '宝箱遗物房',
-      shop: '商店/熔炉房',
-      elite: '精英房',
-      boss: '章末 BOSS 房',
-      gauntlet: '双精英车轮战房',
-      forge_altar: '卡牌锻造祭坛',
-      law_switch: '动态法则切换房'
-    };
-    this.elRoomLabel.textContent = roomNames[engine.currentRoom.type] ?? engine.currentRoom.type;
-    const condensed = engine.projectiles.getCondensedCount();
-    this.elPerfBadge.textContent =
+    const roomLabel = ROOM_NAMES[engine.currentRoom.type] ?? engine.currentRoom.type;
+    if (roomLabel !== tc.roomLabel) {
+      tc.roomLabel = roomLabel;
+      this.elRoomLabel.textContent = roomLabel;
+    }
+
+    const condensed = telemetry.condensedProjectiles;
+    const perfText =
       condensed > 0
         ? `弹幕 ${engine.projectiles.activeCount} (聚合 ${condensed})`
         : `弹幕 ${engine.projectiles.activeCount}`;
+    if (perfText !== tc.perfText) {
+      tc.perfText = perfText;
+      this.elPerfBadge.textContent = perfText;
+    }
 
-    this.elSummary.textContent = `${this.elModeBadge.textContent}，${this.elRoomLabel.textContent}，剩余敌人 ${engine.enemies.length}，生命 ${Math.round(p.hp)}。`;
+    const summaryText = `${modeText}，${roomLabel}，剩余敌人 ${engine.enemies.length}，生命 ${hpRound}。`;
+    if (summaryText !== tc.summaryText) {
+      tc.summaryText = summaryText;
+      this.elSummary.textContent = summaryText;
+    }
 
     this.syncMinimap(engine);
-    this.syncOverdrawFlash(snap.cardsOverdrawn, snap.overdrawFlashActive);
-    this.syncArchetypeStrip(engine, snap);
+    this.syncOverdrawFlash(telemetry.cardsOverdrawn, telemetry.overdrawFlashActive);
+    this.syncArchetypeStrip(engine, telemetry);
     this.syncMagazineTelemetry(engine);
     this.syncChamberBar(engine);
     this.syncCards(engine);
@@ -454,14 +1269,14 @@ export class GameHud {
   public toggleSynthesisMode(): void {
     this.synthesisMode = !this.synthesisMode;
     this.selectedSynthUid = null;
-    this.lastDeckSig = '';
+    this.lastSynthStructSig = '';
   }
 
   public clearSynthesisMode(): void {
     if (!this.synthesisMode && !this.selectedSynthUid) return;
     this.synthesisMode = false;
     this.selectedSynthUid = null;
-    this.lastDeckSig = '';
+    this.lastSynthStructSig = '';
   }
 
   public handleSynthesisDigit(engine: GameEngine, idx: number): boolean {
@@ -479,7 +1294,7 @@ export class GameHud {
   ): void {
     if (this.selectedSynthUid === card.uid) {
       this.selectedSynthUid = null;
-      this.lastDeckSig = '';
+      this.lastSynthStructSig = '';
       return;
     }
     if (this.selectedSynthUid) {
@@ -489,14 +1304,14 @@ export class GameHud {
         if (ok) {
           this.synthesisMode = false;
           this.selectedSynthUid = null;
-          this.lastDeckSig = '';
+          this.lastSynthStructSig = '';
           this.announce('手牌合成成功！锻造牌已加入手牌。');
         }
         return;
       }
     }
     this.selectedSynthUid = card.uid;
-    this.lastDeckSig = '';
+    this.lastSynthStructSig = '';
   }
 
   private syncOverdrawFlash(cardsOverdrawn: number, flashActive: boolean): void {
@@ -509,154 +1324,496 @@ export class GameHud {
       this.overdrawFlashUntil = now + 450;
     }
     const showFlash = flashActive || now < this.overdrawFlashUntil;
-    this.cardDock.classList.toggle('overdraw-flash', showFlash);
+    if (showFlash !== this.topCache.overdrawFlash) {
+      this.topCache.overdrawFlash = showFlash;
+      this.cardDock.classList.toggle('overdraw-flash', showFlash);
+    }
   }
 
-  private syncArchetypeStrip(engine: GameEngine, snap: EngineSnapshot = engine.getSnapshot()): void {
-    const p = engine.player;
-    const st = engine.getStats();
-    const arch = ARCHETYPES[p.archetype];
-    const cardsOverdrawn = snap.cardsOverdrawn;
-    const ephCount = engine.deck.hand.filter(
-      (c) => getCardDef(c.defId).lifecycle === 'EPHEMERAL'
-    ).length;
-    const verdictPreview =
-      p.archetype === 'verdict' ? Math.round(engine.estimateVerdictSlashDamage()) : 0;
+  private mountArchetypeStripFor(archetype: ArchetypeId): ArchetypeStripNodes {
+    const arch = ARCHETYPES[archetype];
+    while (this.elArchetypeStrip.firstChild) {
+      this.elArchetypeStrip.firstChild.remove();
+    }
 
-    const mag = p.magazine;
-    const heatPct = Math.max(
-      0,
-      Math.min(100, Math.round((mag.barrelHeat / Math.max(1, mag.maxHeat)) * 100))
+    const title = document.createElement('span');
+    title.className = 'strip-title';
+    title.style.color = arch.accentColor;
+    title.textContent =
+      archetype === 'barrage'
+        ? `${arch.name} · 弹夹膛位顺序`
+        : `${arch.name} · ${arch.playModeLabel}`;
+    this.elArchetypeStrip.appendChild(title);
+
+    const nodes: Partial<ArchetypeStripNodes> = { archetype };
+
+    if (archetype === 'barrage') {
+      const heatWrap = document.createElement('span');
+      heatWrap.className = 'strip-metric strip-bar-wrap';
+      heatWrap.append('枪管热量 ');
+      const elHeatStrong = document.createElement('strong');
+      elHeatStrong.textContent = '枪管凉爽';
+      const track = document.createElement('span');
+      track.className = 'strip-bar-track';
+      track.setAttribute('aria-hidden', 'true');
+      const elHeatFill = document.createElement('span');
+      elHeatFill.className = 'strip-bar-fill heat-bar-fill';
+      elHeatFill.style.width = '0%';
+      track.appendChild(elHeatFill);
+      heatWrap.append(elHeatStrong, track);
+
+      const elComboWrap = document.createElement('span');
+      elComboWrap.className = 'strip-metric';
+      elComboWrap.append('弹夹连段 ');
+      const elComboStrong = document.createElement('strong');
+      elComboStrong.textContent = '待起手';
+      elComboWrap.appendChild(elComboStrong);
+
+      const hint = document.createElement('span');
+      hint.className = 'strip-metric';
+      hint.append('拖拽手牌或按 ');
+      const hintKey = document.createElement('strong');
+      hintKey.textContent = 'Z / R';
+      hint.append(hintKey, ' 调序');
+
+      this.elArchetypeStrip.append(heatWrap, elComboWrap, hint);
+      nodes.elHeatStrong = elHeatStrong;
+      nodes.elHeatFill = elHeatFill;
+      nodes.elComboWrap = elComboWrap;
+      nodes.elComboStrong = elComboStrong;
+    } else if (archetype === 'cascade') {
+      const comboWrap = document.createElement('span');
+      comboWrap.className = 'strip-metric';
+      comboWrap.append('连击 ');
+      const elCascadeCombo = document.createElement('strong');
+      elCascadeCombo.textContent = '0';
+      comboWrap.appendChild(elCascadeCombo);
+
+      const ephWrap = document.createElement('span');
+      ephWrap.className = 'strip-metric';
+      ephWrap.append('手中临时牌 ');
+      const elCascadeEph = document.createElement('strong');
+      elCascadeEph.textContent = '0';
+      ephWrap.append(elCascadeEph, ' 张');
+
+      const genWrap = document.createElement('span');
+      genWrap.className = 'strip-metric';
+      genWrap.append('累计衍生 ');
+      const elCascadeGen = document.createElement('strong');
+      elCascadeGen.textContent = '0';
+      genWrap.appendChild(elCascadeGen);
+
+      this.elArchetypeStrip.append(comboWrap, ephWrap, genWrap);
+      nodes.elCascadeCombo = elCascadeCombo;
+      nodes.elCascadeEph = elCascadeEph;
+      nodes.elCascadeGen = elCascadeGen;
+    } else if (archetype === 'swarm') {
+      const capWrap = document.createElement('span');
+      capWrap.className = 'strip-metric strip-bar-wrap';
+      capWrap.append('召唤上限 ');
+      const elSwarmCapStrong = document.createElement('strong');
+      elSwarmCapStrong.textContent = '0/1';
+      const track = document.createElement('span');
+      track.className = 'strip-bar-track';
+      track.setAttribute('aria-hidden', 'true');
+      const elSwarmCapFill = document.createElement('span');
+      elSwarmCapFill.className = 'strip-bar-fill';
+      elSwarmCapFill.style.width = '0%';
+      track.appendChild(elSwarmCapFill);
+      capWrap.append(elSwarmCapStrong, track);
+
+      const comboWrap = document.createElement('span');
+      comboWrap.className = 'strip-metric';
+      comboWrap.append('连击 ');
+      const elSwarmCombo = document.createElement('strong');
+      elSwarmCombo.textContent = '0';
+      comboWrap.appendChild(elSwarmCombo);
+
+      this.elArchetypeStrip.append(capWrap, comboWrap);
+      nodes.elSwarmCapStrong = elSwarmCapStrong;
+      nodes.elSwarmCapFill = elSwarmCapFill;
+      nodes.elSwarmCombo = elSwarmCombo;
+    } else {
+      const stacksWrap = document.createElement('span');
+      stacksWrap.className = 'strip-metric';
+      stacksWrap.append('裁决印 ');
+      const elVerdictStacks = document.createElement('strong');
+      elVerdictStacks.textContent = '0';
+      stacksWrap.append(elVerdictStacks, ' 层');
+
+      const elVerdictPreviewWrap = document.createElement('span');
+      elVerdictPreviewWrap.className = 'strip-metric';
+      elVerdictPreviewWrap.append('拔刀斩预估 ');
+      const elVerdictPreviewStrong = document.createElement('strong');
+      elVerdictPreviewStrong.textContent = '0';
+      const elVerdictPreviewTail = document.createTextNode('');
+      elVerdictPreviewWrap.append(elVerdictPreviewStrong, elVerdictPreviewTail);
+
+      const comboWrap = document.createElement('span');
+      comboWrap.className = 'strip-metric';
+      comboWrap.append('连击 ');
+      const elVerdictCombo = document.createElement('strong');
+      elVerdictCombo.textContent = '0';
+      comboWrap.appendChild(elVerdictCombo);
+
+      this.elArchetypeStrip.append(stacksWrap, elVerdictPreviewWrap, comboWrap);
+      nodes.elVerdictStacks = elVerdictStacks;
+      nodes.elVerdictPreviewWrap = elVerdictPreviewWrap;
+      nodes.elVerdictPreviewStrong = elVerdictPreviewStrong;
+      nodes.elVerdictPreviewTail = elVerdictPreviewTail;
+      nodes.elVerdictCombo = elVerdictCombo;
+    }
+
+    // Shared overdraw metric
+    const elOverdrawWrap = document.createElement('span');
+    elOverdrawWrap.id = 'hud-overdraw-metric';
+    elOverdrawWrap.className = 'strip-metric strip-overdraw';
+    elOverdrawWrap.append('爆牌 ');
+    const elOverdrawStrong = document.createElement('strong');
+    elOverdrawStrong.textContent = '0';
+    elOverdrawWrap.appendChild(elOverdrawStrong);
+
+    // Shared contextual telemetry pills (hidden until active)
+    const elWeaponPill = document.createElement('span');
+    elWeaponPill.id = 'hud-weapon-stance-pill';
+    elWeaponPill.className = 'strip-metric strip-pill strip-pill-weapon';
+    elWeaponPill.hidden = true;
+    elWeaponPill.append('姿态 ');
+    const elWeaponStrong = document.createElement('strong');
+    const elWeaponTail = document.createTextNode('');
+    elWeaponPill.append(elWeaponStrong, elWeaponTail);
+
+    const elGraveyardPill = document.createElement('span');
+    elGraveyardPill.id = 'hud-graveyard-pill';
+    elGraveyardPill.className = 'strip-metric strip-pill strip-pill-graveyard';
+    elGraveyardPill.hidden = true;
+    elGraveyardPill.append('召唤墓地 ');
+    const elGraveyardStrong = document.createElement('strong');
+    elGraveyardPill.appendChild(elGraveyardStrong);
+
+    const elRearCritPill = document.createElement('span');
+    elRearCritPill.id = 'hud-rear-crit-pill';
+    elRearCritPill.className = 'strip-metric strip-pill strip-pill-backstab';
+    elRearCritPill.hidden = true;
+    elRearCritPill.append('背刺必暴 ');
+    const rearCritStrong = document.createElement('strong');
+    rearCritStrong.textContent = '就绪';
+    elRearCritPill.appendChild(rearCritStrong);
+
+    const elGrowthPill = document.createElement('span');
+    elGrowthPill.id = 'hud-growth-pill';
+    elGrowthPill.className = 'strip-metric strip-pill strip-pill-growth';
+    elGrowthPill.hidden = true;
+    elGrowthPill.append('成长 ');
+    const elGrowthStrong = document.createElement('strong');
+    const elGrowthTail = document.createTextNode('');
+    elGrowthPill.append(elGrowthStrong, elGrowthTail);
+
+    const elSpendPill = document.createElement('span');
+    elSpendPill.id = 'hud-spend-points-pill';
+    elSpendPill.className = 'strip-metric strip-pill strip-pill-spend';
+    elSpendPill.hidden = true;
+    elSpendPill.append('耗点就绪 ');
+    const elSpendStrong = document.createElement('strong');
+    const elSpendTail = document.createTextNode('');
+    elSpendPill.append(elSpendStrong, elSpendTail);
+
+    this.elArchetypeStrip.append(
+      elOverdrawWrap,
+      elWeaponPill,
+      elGraveyardPill,
+      elRearCritPill,
+      elGrowthPill,
+      elSpendPill
     );
-    const weaponSig = snap.weaponStance
-      ? `${snap.weaponStance.stanceId}:${snap.weaponStance.sustainedShots}`
-      : '';
-    const sig = `${p.archetype}|${p.comboCount}|${p.activeMods.length}|${st.bonusProjectiles}|${st.bounceAdd}|${heatPct}|${mag.comboTier}|${ephCount}|${engine.stats.ephemeralGenerated}|${cardsOverdrawn}|${engine.summons.length}|${st.summonCap}|${p.verdictStacks}|${verdictPreview}|${weaponSig}|${snap.summonGraveyardCount}|${snap.rearCritGuaranteed ? 1 : 0}|${snap.totalGrowthStacks}|${snap.maxGrowthStacks}|${snap.spendPointsReady}`;
-    if (sig === this.lastStatusSig) return;
-    this.lastStatusSig = sig;
 
-    const overdrawMetric = `<span class="strip-metric strip-overdraw${cardsOverdrawn > 0 ? ' is-active' : ''}" id="hud-overdraw-metric">爆牌 <strong>${cardsOverdrawn}</strong></span>`;
-    const contextualPills: string[] = [];
-    if (snap.weaponStance) {
-      const shotsSuffix =
-        snap.weaponStance.sustainedShots > 0 ? ` · 连射 ${snap.weaponStance.sustainedShots}` : '';
-      contextualPills.push(
-        `<span class="strip-metric strip-pill strip-pill-weapon" id="hud-weapon-stance-pill">姿态 <strong>${snap.weaponStance.name}</strong>${shotsSuffix}</span>`
-      );
-    }
-    if (snap.summonGraveyardCount > 0) {
-      contextualPills.push(
-        `<span class="strip-metric strip-pill strip-pill-graveyard" id="hud-graveyard-pill">召唤墓地 <strong>${snap.summonGraveyardCount}</strong></span>`
-      );
-    }
-    if (snap.rearCritGuaranteed) {
-      contextualPills.push(
-        `<span class="strip-metric strip-pill strip-pill-backstab" id="hud-rear-crit-pill">背刺必暴 <strong>就绪</strong></span>`
-      );
-    }
-    if (snap.totalGrowthStacks > 0) {
-      const maxSuffix = snap.maxGrowthStacks > 0 ? ` (最高${snap.maxGrowthStacks})` : '';
-      contextualPills.push(
-        `<span class="strip-metric strip-pill strip-pill-growth" id="hud-growth-pill">成长 <strong>${snap.totalGrowthStacks}层</strong>${maxSuffix}</span>`
-      );
-    }
-    if (snap.spendPointsReady > 0) {
-      contextualPills.push(
-        `<span class="strip-metric strip-pill strip-pill-spend" id="hud-spend-points-pill">耗点就绪 <strong>${snap.spendPointsReady}张</strong> (${snap.verdictStacks}点)</span>`
-      );
-    }
-    const contextualPillsHtml = contextualPills.join('');
+    const fullNodes: ArchetypeStripNodes = {
+      ...(nodes as ArchetypeStripNodes),
+      archetype,
+      elOverdrawWrap,
+      elOverdrawStrong,
+      elWeaponPill,
+      elWeaponStrong,
+      elWeaponTail,
+      elGraveyardPill,
+      elGraveyardStrong,
+      elRearCritPill,
+      elGrowthPill,
+      elGrowthStrong,
+      elGrowthTail,
+      elSpendPill,
+      elSpendStrong,
+      elSpendTail,
+      heatPct: 0,
+      heatHot: false,
+      heatStatus: '枪管凉爽',
+      comboTier: 0,
+      comboLabel: '待起手',
+      comboCount: 0,
+      ephCount: 0,
+      ephemeralGenerated: 0,
+      swarmText: '0/1',
+      swarmPct: 0,
+      verdictStacks: 0,
+      verdictPreviewText: '0',
+      verdictReady: false,
+      cardsOverdrawn: 0,
+      overdrawActive: false,
+      weaponVisible: false,
+      weaponName: '',
+      weaponTail: '',
+      graveyardVisible: false,
+      graveyardCount: 0,
+      rearCritVisible: false,
+      growthVisible: false,
+      growthText: '',
+      growthTail: '',
+      spendVisible: false,
+      spendText: '',
+      spendTail: ''
+    };
+    this.stripNodes = fullNodes;
+    return fullNodes;
+  }
+
+  private syncArchetypeStrip(
+    engine: GameEngine,
+    telemetry: HudTelemetry = engine.getHudTelemetry()
+  ): void {
+    const p = engine.player;
+    const sn =
+      this.stripNodes && this.stripNodes.archetype === p.archetype
+        ? this.stripNodes
+        : this.mountArchetypeStripFor(p.archetype);
 
     if (p.archetype === 'barrage') {
-      const heatStatus =
-        heatPct >= 75 ? '过热软限' : heatPct >= 40 ? '枪管升温' : '枪管凉爽';
-      const comboLabel =
-        mag.comboTier >= 2
-          ? '引信+加速 就绪'
-          : mag.comboTier === 1
-            ? '引信已点燃'
-            : '待起手';
-      this.elArchetypeStrip.innerHTML = `
-        <span class="strip-title" style="color:${arch.accentColor}">${arch.name} · 弹夹膛位顺序</span>
-        <span class="strip-metric strip-bar-wrap">
-          枪管热量 <strong>${heatStatus}</strong>
-          <span class="strip-bar-track" aria-hidden="true"><span class="strip-bar-fill heat-bar-fill${heatPct >= 75 ? ' is-hot' : ''}" style="width:${heatPct}%"></span></span>
-        </span>
-        <span class="strip-metric${mag.comboTier >= 2 ? ' strip-highlight' : ''}">弹夹连段 <strong>${comboLabel}</strong></span>
-        <span class="strip-metric">拖拽手牌或按 <strong>Z / R</strong> 调序</span>
-        ${overdrawMetric}
-        ${contextualPillsHtml}
-      `;
+      const mag = p.magazine;
+      const heatPct = Math.max(
+        0,
+        Math.min(100, Math.round((mag.barrelHeat / Math.max(1, mag.maxHeat)) * 100))
+      );
+      if (heatPct !== sn.heatPct) {
+        sn.heatPct = heatPct;
+        sn.elHeatFill!.style.width = `${heatPct}%`;
+        const heatHot = heatPct >= 75;
+        if (heatHot !== sn.heatHot) {
+          sn.heatHot = heatHot;
+          sn.elHeatFill!.classList.toggle('is-hot', heatHot);
+        }
+        const heatStatus =
+          heatPct >= 75 ? '过热软限' : heatPct >= 40 ? '枪管升温' : '枪管凉爽';
+        if (heatStatus !== sn.heatStatus) {
+          sn.heatStatus = heatStatus;
+          sn.elHeatStrong!.textContent = heatStatus;
+        }
+      }
+
+      if (mag.comboTier !== sn.comboTier) {
+        sn.comboTier = mag.comboTier;
+        const comboLabel =
+          mag.comboTier >= 2
+            ? '引信+加速 就绪'
+            : mag.comboTier === 1
+              ? '引信已点燃'
+              : '待起手';
+        if (comboLabel !== sn.comboLabel) {
+          sn.comboLabel = comboLabel;
+          sn.elComboStrong!.textContent = comboLabel;
+        }
+        sn.elComboWrap!.classList.toggle('strip-highlight', mag.comboTier >= 2);
+      }
     } else if (p.archetype === 'cascade') {
-      this.elArchetypeStrip.innerHTML = `
-        <span class="strip-title" style="color:${arch.accentColor}">${arch.name} · ${arch.playModeLabel}</span>
-        <span class="strip-metric">连击 <strong>${p.comboCount}</strong></span>
-        <span class="strip-metric">手中临时牌 <strong>${ephCount}</strong> 张</span>
-        <span class="strip-metric">累计衍生 <strong>${engine.stats.ephemeralGenerated}</strong></span>
-        ${overdrawMetric}
-        ${contextualPillsHtml}
-      `;
+      if (p.comboCount !== sn.comboCount) {
+        sn.comboCount = p.comboCount;
+        sn.elCascadeCombo!.textContent = String(p.comboCount);
+      }
+      if (telemetry.ephemeralInHand !== sn.ephCount) {
+        sn.ephCount = telemetry.ephemeralInHand;
+        sn.elCascadeEph!.textContent = String(telemetry.ephemeralInHand);
+      }
+      if (engine.stats.ephemeralGenerated !== sn.ephemeralGenerated) {
+        sn.ephemeralGenerated = engine.stats.ephemeralGenerated;
+        sn.elCascadeGen!.textContent = String(engine.stats.ephemeralGenerated);
+      }
     } else if (p.archetype === 'swarm') {
-      const cap = Math.max(1, st.summonCap);
-      const pct = Math.min(100, Math.round((engine.summons.length / cap) * 100));
-      this.elArchetypeStrip.innerHTML = `
-        <span class="strip-title" style="color:${arch.accentColor}">${arch.name} · ${arch.playModeLabel}</span>
-        <span class="strip-metric strip-bar-wrap">
-          召唤上限 <strong>${engine.summons.length}/${cap}</strong>
-          <span class="strip-bar-track" aria-hidden="true"><span class="strip-bar-fill" style="width:${pct}%"></span></span>
-        </span>
-        <span class="strip-metric">连击 <strong>${p.comboCount}</strong></span>
-        ${overdrawMetric}
-        ${contextualPillsHtml}
-      `;
+      const cap = Math.max(1, telemetry.summonCap);
+      const count = engine.summons.length;
+      const swarmText = `${count}/${cap}`;
+      if (swarmText !== sn.swarmText) {
+        sn.swarmText = swarmText;
+        sn.elSwarmCapStrong!.textContent = swarmText;
+      }
+      const swarmPct = Math.min(100, Math.round((count / cap) * 100));
+      if (swarmPct !== sn.swarmPct) {
+        sn.swarmPct = swarmPct;
+        sn.elSwarmCapFill!.style.width = `${swarmPct}%`;
+      }
+      if (p.comboCount !== sn.comboCount) {
+        sn.comboCount = p.comboCount;
+        sn.elSwarmCombo!.textContent = String(p.comboCount);
+      }
     } else {
+      if (p.verdictStacks !== sn.verdictStacks) {
+        sn.verdictStacks = p.verdictStacks;
+        sn.elVerdictStacks!.textContent = String(p.verdictStacks);
+      }
       const readySlash = p.verdictStacks >= 2;
-      this.elArchetypeStrip.innerHTML = `
-        <span class="strip-title" style="color:${arch.accentColor}">${arch.name} · ${arch.playModeLabel}</span>
-        <span class="strip-metric">裁决印 <strong>${p.verdictStacks}</strong> 层</span>
-        <span class="strip-metric${readySlash ? ' strip-highlight' : ''}">
-          拔刀斩预估 <strong>${formatBigNumber(verdictPreview)}</strong>${readySlash ? ' · 退出慢放即斩' : ''}
-        </span>
-        <span class="strip-metric">连击 <strong>${p.comboCount}</strong></span>
-        ${overdrawMetric}
-        ${contextualPillsHtml}
-      `;
+      const previewText = formatBigNumber(telemetry.verdictStripPreview);
+      if (previewText !== sn.verdictPreviewText) {
+        sn.verdictPreviewText = previewText;
+        sn.elVerdictPreviewStrong!.textContent = previewText;
+      }
+      if (readySlash !== sn.verdictReady) {
+        sn.verdictReady = readySlash;
+        sn.elVerdictPreviewWrap!.classList.toggle('strip-highlight', readySlash);
+        sn.elVerdictPreviewTail!.data = readySlash ? ' · 退出慢放即斩' : '';
+      }
+      if (p.comboCount !== sn.comboCount) {
+        sn.comboCount = p.comboCount;
+        sn.elVerdictCombo!.textContent = String(p.comboCount);
+      }
+    }
+
+    // Shared overdraw metric
+    const cardsOverdrawn = telemetry.cardsOverdrawn;
+    if (cardsOverdrawn !== sn.cardsOverdrawn) {
+      sn.cardsOverdrawn = cardsOverdrawn;
+      sn.elOverdrawStrong.textContent = String(cardsOverdrawn);
+    }
+    const overdrawActive = cardsOverdrawn > 0;
+    if (overdrawActive !== sn.overdrawActive) {
+      sn.overdrawActive = overdrawActive;
+      sn.elOverdrawWrap.classList.toggle('is-active', overdrawActive);
+    }
+
+    // Contextual pills
+    const ws = telemetry.weaponStance;
+    const weaponVisible = ws !== null;
+    if (weaponVisible !== sn.weaponVisible) {
+      sn.weaponVisible = weaponVisible;
+      sn.elWeaponPill.hidden = !weaponVisible;
+    }
+    if (ws) {
+      if (ws.name !== sn.weaponName) {
+        sn.weaponName = ws.name;
+        sn.elWeaponStrong.textContent = ws.name;
+      }
+      const tail = ws.sustainedShots > 0 ? ` · 连射 ${ws.sustainedShots}` : '';
+      if (tail !== sn.weaponTail) {
+        sn.weaponTail = tail;
+        sn.elWeaponTail.data = tail;
+      }
+    }
+
+    const graveyardVisible = telemetry.summonGraveyardCount > 0;
+    if (graveyardVisible !== sn.graveyardVisible) {
+      sn.graveyardVisible = graveyardVisible;
+      sn.elGraveyardPill.hidden = !graveyardVisible;
+    }
+    if (graveyardVisible && telemetry.summonGraveyardCount !== sn.graveyardCount) {
+      sn.graveyardCount = telemetry.summonGraveyardCount;
+      sn.elGraveyardStrong.textContent = String(telemetry.summonGraveyardCount);
+    }
+
+    const rearCritVisible = telemetry.rearCritGuaranteed;
+    if (rearCritVisible !== sn.rearCritVisible) {
+      sn.rearCritVisible = rearCritVisible;
+      sn.elRearCritPill.hidden = !rearCritVisible;
+    }
+
+    const growthVisible = telemetry.totalGrowthStacks > 0;
+    if (growthVisible !== sn.growthVisible) {
+      sn.growthVisible = growthVisible;
+      sn.elGrowthPill.hidden = !growthVisible;
+    }
+    if (growthVisible) {
+      const growthText = `${telemetry.totalGrowthStacks}层`;
+      if (growthText !== sn.growthText) {
+        sn.growthText = growthText;
+        sn.elGrowthStrong.textContent = growthText;
+      }
+      const growthTail =
+        telemetry.maxGrowthStacks > 0 ? ` (最高${telemetry.maxGrowthStacks})` : '';
+      if (growthTail !== sn.growthTail) {
+        sn.growthTail = growthTail;
+        sn.elGrowthTail.data = growthTail;
+      }
+    }
+
+    const spendVisible = telemetry.spendPointsReady > 0;
+    if (spendVisible !== sn.spendVisible) {
+      sn.spendVisible = spendVisible;
+      sn.elSpendPill.hidden = !spendVisible;
+    }
+    if (spendVisible) {
+      const spendText = `${telemetry.spendPointsReady}张`;
+      if (spendText !== sn.spendText) {
+        sn.spendText = spendText;
+        sn.elSpendStrong.textContent = spendText;
+      }
+      const spendTail = ` (${telemetry.verdictStacks}点)`;
+      if (spendTail !== sn.spendTail) {
+        sn.spendTail = spendTail;
+        sn.elSpendTail.data = spendTail;
+      }
     }
   }
 
   private syncChamberBar(engine: GameEngine): void {
     const sc = engine.sequenceCombo;
-    const empowered = sc.hasPendingEmpowerment();
-    const pending = sc.getPendingEmpowerment();
-    const sig = `${sc.comboLength}|${empowered ? pending.charges : 0}|${sc.roomDiscardCount}|${sc.swapRotateStacks}|${sc.parityFlipTimer > 0 ? 1 : 0}|${sc.lastTriggerLabel}`;
-    if (sig === this.lastChamberSig) return;
-    this.lastChamberSig = sig;
+    const cn = this.chamberNodes;
+    const empoweredCharges = sc.hasPendingEmpowerment() ? sc.getPendingEmpowerment().charges : 0;
+    const parityActive = sc.parityFlipTimer > 0;
 
-    const parts: string[] = [`顺序连击 <strong>${sc.comboLength}</strong>`];
-    if (sc.lastTriggerLabel) {
-      parts.push(`<span class="seq-badge">${sc.lastTriggerLabel}</span>`);
+    if (sc.comboLength !== cn.comboLength) {
+      cn.comboLength = sc.comboLength;
+      cn.elComboStrong.textContent = String(sc.comboLength);
     }
-    if (empowered) {
-      parts.push(`<span class="seq-badge seq-empowered">下一发充能×${pending.charges}</span>`);
+
+    if (sc.lastTriggerLabel !== cn.triggerLabel) {
+      cn.triggerLabel = sc.lastTriggerLabel;
+      cn.elTriggerBadge.hidden = !sc.lastTriggerLabel;
+      if (sc.lastTriggerLabel) {
+        cn.elTriggerBadge.textContent = sc.lastTriggerLabel;
+      }
     }
-    if (sc.roomDiscardCount > 0) {
-      parts.push(`本房退壳 <strong>${sc.roomDiscardCount}</strong>`);
+
+    if (empoweredCharges !== cn.empoweredCharges) {
+      cn.empoweredCharges = empoweredCharges;
+      cn.elEmpoweredBadge.hidden = empoweredCharges <= 0;
+      if (empoweredCharges > 0) {
+        cn.elEmpoweredBadge.textContent = `下一发充能×${empoweredCharges}`;
+      }
     }
-    if (sc.swapRotateStacks > 0) {
-      parts.push(`调膛蓄能 <strong>${sc.swapRotateStacks}</strong>`);
+
+    if (sc.roomDiscardCount !== cn.roomDiscardCount) {
+      cn.roomDiscardCount = sc.roomDiscardCount;
+      cn.elDiscardWrap.hidden = sc.roomDiscardCount <= 0;
+      if (sc.roomDiscardCount > 0) {
+        cn.elDiscardStrong.textContent = String(sc.roomDiscardCount);
+      }
     }
-    if (sc.parityFlipTimer > 0) {
-      parts.push(`<span class="seq-badge">奇偶翻倍</span>`);
+
+    if (sc.swapRotateStacks !== cn.swapRotateStacks) {
+      cn.swapRotateStacks = sc.swapRotateStacks;
+      cn.elSwapWrap.hidden = sc.swapRotateStacks <= 0;
+      if (sc.swapRotateStacks > 0) {
+        cn.elSwapStrong.textContent = String(sc.swapRotateStacks);
+      }
     }
-    this.elSeqStatus.innerHTML = parts.join(' · ');
+
+    if (parityActive !== cn.parityActive) {
+      cn.parityActive = parityActive;
+      cn.elParityBadge.hidden = !parityActive;
+    }
   }
 
-  private showCardTooltip(
-    btn: HTMLButtonElement,
+  private patchTooltipContent(
     card: CardInstance,
     fromAnchored: boolean,
     engine: GameEngine
   ): void {
+    const tn = this.tooltipNodes;
     const def = getCardDef(card.defId);
     const catLabel = CARD_CATEGORY_LABELS[def.category] ?? def.category;
     const lifeLabel = LIFECYCLE_LABELS[def.lifecycle] ?? def.lifecycle;
@@ -692,122 +1849,218 @@ export class GameHud {
             ? '中后座'
             : '轻后座'
         : '';
+
+    const titleText = `${def.name}${card.upgradeLevel > 0 ? ` +${card.upgradeLevel}` : ''}`;
+    if (titleText !== tn.titleText) {
+      tn.titleText = titleText;
+      tn.elTitle.textContent = titleText;
+    }
+
+    const pillText = `${lifeLabel} · ${catLabel}${recoilLabel ? ` · ${recoilLabel}` : ''}`;
+    if (pillText !== tn.pillText) {
+      tn.pillText = pillText;
+      tn.elPill.textContent = pillText;
+    }
+
+    if (costLabel !== tn.costText) {
+      tn.costText = costLabel;
+      tn.elCost.textContent = costLabel;
+    }
+
+    if (statusLine !== tn.statusText) {
+      tn.statusText = statusLine;
+      tn.elStatus.textContent = statusLine;
+    }
+
+    if (ready !== tn.ready) {
+      tn.ready = ready;
+      tn.elReady.className = ready ? 'tooltip-ready' : 'tooltip-blocked';
+      tn.elReady.textContent = ready ? '可打出' : '条件未满';
+    } else if (tn.elReady.textContent === '') {
+      tn.elReady.textContent = ready ? '可打出' : '条件未满';
+    }
+
+    const forgeVisible = Boolean(card.fusionTier && card.fusionTier > 0);
+    if (forgeVisible !== tn.forgeVisible) {
+      tn.forgeVisible = forgeVisible;
+      tn.elForgeWrap.hidden = !forgeVisible;
+    }
+    if (forgeVisible) {
+      const forgeText = `⚒ 锻造阶位 T${card.fusionTier} · 持续时长 ×${(card.durationScale ?? 1).toFixed(2)}`;
+      if (forgeText !== tn.forgeText) {
+        tn.forgeText = forgeText;
+        tn.elForgeText.textContent = forgeText;
+      }
+    }
+
+    // Telemetry rows (growth + spendPoints)
+    const growthStacks = Math.max(0, Math.floor(card.growthStacks ?? 0));
+    const growthVisible = growthStacks > 0 || Boolean(def.effects.cardGrowth);
+    if (growthVisible !== tn.growthVisible) {
+      tn.growthVisible = growthVisible;
+      tn.elGrowthRow.hidden = !growthVisible;
+    }
+    if (growthVisible) {
+      const maxG = def.effects.cardGrowth?.maxStacks ?? MAX_CARD_GROWTH_STACKS;
+      const growthKey = `${growthStacks}|${maxG}`;
+      if (growthKey !== tn.growthKey) {
+        tn.growthKey = growthKey;
+        if (growthStacks > 0) {
+          const growthScale = computeGrowthScale(growthStacks);
+          tn.elGrowthLead.data = '成长层数 ';
+          tn.elGrowthStrong1.textContent = `+${growthStacks}`;
+          tn.elGrowthMid.data = ' · 实时威力 ';
+          tn.elGrowthStrong2.textContent = `×${growthScale.toFixed(2)}`;
+          tn.elGrowthTail.data = '';
+        } else {
+          tn.elGrowthLead.data = '成长潜能：当前 ';
+          tn.elGrowthStrong1.textContent = `0/${maxG}`;
+          tn.elGrowthMid.data = ' 层（基础 ×1.00）';
+          tn.elGrowthStrong2.textContent = '';
+          tn.elGrowthTail.data = '';
+        }
+      }
+    }
+
+    const spendVisible = Boolean(def.effects.spendPoints);
+    if (spendVisible !== tn.spendVisible) {
+      tn.spendVisible = spendVisible;
+      tn.elSpendRow.hidden = !spendVisible;
+    }
+    if (spendVisible && def.effects.spendPoints) {
+      const verdictStacks = engine.player.verdictStacks;
+      const spendKey = `${def.id}|${verdictStacks}`;
+      if (spendKey !== tn.spendKey) {
+        tn.spendKey = spendKey;
+        const spend = computeSpendPointsOutcome(verdictStacks, def.effects.spendPoints);
+        const spendReady = spend.spent > 0;
+        if (spendReady !== tn.spendReady) {
+          tn.spendReady = spendReady;
+          tn.elSpendRow.classList.toggle('is-ready', spendReady);
+        }
+        if (spendReady) {
+          const payouts: string[] = [];
+          if (spend.damageMul > 1) payouts.push(`伤害 ×${spend.damageMul.toFixed(2)}`);
+          if (spend.shieldGain > 0) payouts.push(`护盾 +${spend.shieldGain}`);
+          if (spend.energyGain > 0) payouts.push(`能量 +${Number(spend.energyGain.toFixed(1))}`);
+          if (spend.drawCount > 0) payouts.push(`抽牌 +${spend.drawCount}`);
+          if (spend.growthStacksToInfuse > 0) {
+            payouts.push(`成长注能 +${spend.growthStacksToInfuse}层`);
+          }
+          tn.elSpendLead.data = '耗点预估（消耗 ';
+          tn.elSpendStrong1.textContent = String(spend.spent);
+          tn.elSpendMid.data = `/${verdictStacks} 点，余 ${spend.remaining}）：`;
+          tn.elSpendStrong2.textContent = payouts.join(' · ') || '已就绪';
+          tn.elSpendTail.data = '';
+        } else {
+          const minSpend = Math.max(1, Math.floor(def.effects.spendPoints.minSpend ?? 1));
+          tn.elSpendLead.data = '耗点预估：需至少 ';
+          tn.elSpendStrong1.textContent = String(minSpend);
+          tn.elSpendMid.data = ` 点（当前 ${verdictStacks} 点，暂按基础效果打出）`;
+          tn.elSpendStrong2.textContent = '';
+          tn.elSpendTail.data = '';
+        }
+      }
+    }
+
+    const telemetryVisible = growthVisible || spendVisible;
+    if (telemetryVisible !== tn.telemetryVisible) {
+      tn.telemetryVisible = telemetryVisible;
+      tn.elTelemetryWrap.hidden = !telemetryVisible;
+    }
+
+    // Ballistics row + description
     const ballistics =
       !fromAnchored && (def.ballistics || engine.player.archetype === 'barrage')
         ? resolveBallisticsForCard(def)
         : null;
-    const ballisticRow = ballistics
-      ? (() => {
-          const cues = getQualitativeBallisticsCues(ballistics);
-          return `
-            <div class="tooltip-ballistics">
-              <span class="ballistic-cue role">${cues.roleLabel}</span>
-              <span class="ballistic-cue">${cues.caliberLabel}</span>
-              <span class="ballistic-cue">${cues.recoilLabel}</span>
-              <span class="ballistic-cue">${cues.heatLabel}</span>
-              <span class="ballistic-cue">${cues.cadenceLabel}</span>
-            </div>
-          `;
-        })()
-      : '';
-    const displayDesc =
-      ballistics && !def.ballistics
-        ? (() => {
-            const cues = getQualitativeBallisticsCues(ballistics);
-            const traitMap: Record<string, string> = {
-              multishot: '扇形多弹道齐射',
-              bounce: '墙壁折射弹跳',
-              pierce: '贯穿穿甲',
-              laser: '高速磁轨光束',
-              orbit: '环绕护体光刃',
-              split: '命中分裂扩散',
-              aoe: '范围爆裂冲击',
-              homing: '自动追踪制导',
-              firerate: '高射速压制'
-            };
-            const traits = def.tags
-              .map((t) => traitMap[t])
-              .filter((v): v is string => Boolean(v));
-            const traitPhrase =
-              traits.length > 0 ? `并附带${traits.slice(0, 2).join('与')}特性` : '并融入弹夹连段节奏';
-            return `以${cues.caliberLabel}规格击发，${cues.recoilLabel}、${cues.heatLabel}，${traitPhrase}。`;
-          })()
-        : def.description;
-    const forgeLine =
-      card.fusionTier && card.fusionTier > 0
-        ? `<div class="tooltip-meta"><span class="tooltip-ready">⚒ 锻造阶位 T${card.fusionTier} · 持续时长 ×${(card.durationScale ?? 1).toFixed(2)}</span></div>`
-        : '';
-
-    const telemetryRows: string[] = [];
-    const growthStacks = Math.max(0, Math.floor(card.growthStacks ?? 0));
-    if (growthStacks > 0) {
-      const growthScale = computeGrowthScale(growthStacks);
-      telemetryRows.push(
-        `<div class="tooltip-telemetry-row is-growth">成长层数 <strong>+${growthStacks}</strong> · 实时威力 <strong>×${growthScale.toFixed(2)}</strong></div>`
-      );
-    } else if (def.effects.cardGrowth) {
-      const maxG = def.effects.cardGrowth.maxStacks ?? MAX_CARD_GROWTH_STACKS;
-      telemetryRows.push(
-        `<div class="tooltip-telemetry-row is-growth">成长潜能：当前 <strong>0/${maxG}</strong> 层（基础 ×1.00）</div>`
-      );
+    const ballisticsVisible = ballistics !== null;
+    if (ballisticsVisible !== tn.ballisticsVisible) {
+      tn.ballisticsVisible = ballisticsVisible;
+      tn.elBallisticsWrap.hidden = !ballisticsVisible;
     }
 
-    if (def.effects.spendPoints) {
-      const spend = computeSpendPointsOutcome(engine.player.verdictStacks, def.effects.spendPoints);
-      if (spend.spent > 0) {
-        const payouts: string[] = [];
-        if (spend.damageMul > 1) payouts.push(`伤害 ×${spend.damageMul.toFixed(2)}`);
-        if (spend.shieldGain > 0) payouts.push(`护盾 +${spend.shieldGain}`);
-        if (spend.energyGain > 0) payouts.push(`能量 +${Number(spend.energyGain.toFixed(1))}`);
-        if (spend.drawCount > 0) payouts.push(`抽牌 +${spend.drawCount}`);
-        if (spend.growthStacksToInfuse > 0) {
-          payouts.push(`成长注能 +${spend.growthStacksToInfuse}层`);
+    const ballisticsKey = ballistics ? `${def.id}|${engine.player.archetype}` : '';
+    if (ballistics && ballisticsKey !== tn.ballisticsKey) {
+      tn.ballisticsKey = ballisticsKey;
+      const cues = getQualitativeBallisticsCues(ballistics);
+      tn.elBallisticRole.textContent = cues.roleLabel;
+      tn.elBallisticCaliber.textContent = cues.caliberLabel;
+      tn.elBallisticRecoil.textContent = cues.recoilLabel;
+      tn.elBallisticHeat.textContent = cues.heatLabel;
+      tn.elBallisticCadence.textContent = cues.cadenceLabel;
+    }
+
+    let displayDesc = def.description;
+    if (ballistics && !def.ballistics) {
+      const cues = getQualitativeBallisticsCues(ballistics);
+      const traits: string[] = [];
+      for (let i = 0; i < def.tags.length; i++) {
+        const mapped = TRAIT_MAP[def.tags[i]];
+        if (mapped) {
+          traits.push(mapped);
+          if (traits.length >= 2) break;
         }
-        telemetryRows.push(
-          `<div class="tooltip-telemetry-row is-spend is-ready">耗点预估（消耗 <strong>${spend.spent}</strong>/${engine.player.verdictStacks} 点，余 ${spend.remaining}）：<strong>${payouts.join(' · ') || '已就绪'}</strong></div>`
-        );
-      } else {
-        const minSpend = Math.max(1, Math.floor(def.effects.spendPoints.minSpend ?? 1));
-        telemetryRows.push(
-          `<div class="tooltip-telemetry-row is-spend">耗点预估：需至少 <strong>${minSpend}</strong> 点（当前 ${engine.player.verdictStacks} 点，暂按基础效果打出）</div>`
-        );
       }
+      const traitPhrase =
+        traits.length > 0 ? `并附带${traits.join('与')}特性` : '并融入弹夹连段节奏';
+      displayDesc = `以${cues.caliberLabel}规格击发，${cues.recoilLabel}、${cues.heatLabel}，${traitPhrase}。`;
     }
-    const telemetryBlock =
-      telemetryRows.length > 0
-        ? `<div class="tooltip-telemetry">${telemetryRows.join('')}</div>`
-        : '';
+    if (displayDesc !== tn.descText) {
+      tn.descText = displayDesc;
+      tn.elDesc.textContent = displayDesc;
+    }
+  }
 
-    this.elTooltip.innerHTML = `
-      <div class="tooltip-head">
-        <strong class="tooltip-title">${def.name}${card.upgradeLevel > 0 ? ` +${card.upgradeLevel}` : ''}</strong>
-        <span class="tooltip-pill">${lifeLabel} · ${catLabel}${recoilLabel ? ` · ${recoilLabel}` : ''}</span>
-      </div>
-      <div class="tooltip-meta">
-        <span>${costLabel}</span>
-        <span>${statusLine}</span>
-        <span class="${ready ? 'tooltip-ready' : 'tooltip-blocked'}">${ready ? '可打出' : '条件未满'}</span>
-      </div>
-      ${forgeLine}
-      ${telemetryBlock}
-      ${ballisticRow}
-      <p class="tooltip-desc">${displayDesc}</p>
-    `;
-    this.elTooltip.hidden = false;
-    this.activeTooltipUid = card.uid;
-    btn.setAttribute('aria-describedby', 'card-tooltip');
-
+  private positionTooltipFor(btn: HTMLButtonElement, uid: string): void {
     const dockRect = this.cardDock.getBoundingClientRect();
     const btnRect = btn.getBoundingClientRect();
     const tipWidth = Math.min(340, Math.max(220, this.elTooltip.offsetWidth || 300));
     const centerX = btnRect.left - dockRect.left + btnRect.width * 0.5;
-    const clampedLeft = Math.max(8, Math.min(dockRect.width - tipWidth - 8, centerX - tipWidth * 0.5));
+    const clampedLeft = Math.max(
+      8,
+      Math.min(dockRect.width - tipWidth - 8, centerX - tipWidth * 0.5)
+    );
     this.elTooltip.style.left = `${Math.round(clampedLeft)}px`;
+    this.tooltipPositionedForUid = uid;
+  }
+
+  private showCardTooltip(
+    btn: HTMLButtonElement,
+    card: CardInstance,
+    fromAnchored: boolean,
+    engine: GameEngine
+  ): void {
+    this.patchTooltipContent(card, fromAnchored, engine);
+    const wasHidden = this.elTooltip.hidden;
+    if (wasHidden) {
+      this.elTooltip.hidden = false;
+    }
+    if (this.activeTooltipBtn && this.activeTooltipBtn !== btn) {
+      this.activeTooltipBtn.removeAttribute('aria-describedby');
+    }
+    if (this.activeTooltipBtn !== btn) {
+      btn.setAttribute('aria-describedby', 'card-tooltip');
+    }
+    this.activeTooltipUid = card.uid;
+    this.activeTooltipBtn = btn;
+    this.activeTooltipAnchored = fromAnchored;
+
+    if (wasHidden || this.tooltipPositionedForUid !== card.uid) {
+      this.positionTooltipFor(btn, card.uid);
+    }
   }
 
   private hideCardTooltip(): void {
-    this.elTooltip.hidden = true;
+    if (!this.elTooltip.hidden) {
+      this.elTooltip.hidden = true;
+    }
+    if (this.activeTooltipBtn) {
+      this.activeTooltipBtn.removeAttribute('aria-describedby');
+    }
     this.activeTooltipUid = null;
+    this.activeTooltipBtn = null;
+    this.tooltipPositionedForUid = null;
   }
 
   private syncMinimap(engine: GameEngine): void {
@@ -872,19 +2125,213 @@ export class GameHud {
     }
   }
 
-  private buildCardTelemetryBadges(
+  private createAnchoredCardView(card: CardInstance): AnchoredCardView {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.dataset.cardUid = card.uid;
+
+    const elCdOverlay = document.createElement('span');
+    elCdOverlay.className = 'card-cd-overlay';
+    elCdOverlay.style.height = '0%';
+    elCdOverlay.setAttribute('aria-hidden', 'true');
+
+    const head = document.createElement('div');
+    head.className = 'card-head';
+    const elKey = document.createElement('span');
+    elKey.className = 'card-key';
+    const elCost = document.createElement('span');
+    elCost.className = 'card-cost';
+    head.append(elKey, elCost);
+
+    const elName = document.createElement('div');
+    elName.className = 'card-name';
+
+    const elMeta = document.createElement('div');
+    elMeta.className = 'card-meta';
+
+    const elTelemetryWrap = document.createElement('div');
+    elTelemetryWrap.className = 'card-telemetry-badges';
+    elTelemetryWrap.hidden = true;
+    const elGrowthBadge = document.createElement('span');
+    elGrowthBadge.className = 'card-telemetry-badge badge-growth';
+    elGrowthBadge.hidden = true;
+    const elSpendBadge = document.createElement('span');
+    elSpendBadge.className = 'card-telemetry-badge badge-spend';
+    elSpendBadge.hidden = true;
+    elTelemetryWrap.append(elGrowthBadge, elSpendBadge);
+
+    const progressTrack = document.createElement('div');
+    progressTrack.className = 'card-progress-track';
+    progressTrack.setAttribute('aria-hidden', 'true');
+    const elProgressFill = document.createElement('div');
+    elProgressFill.className = 'card-progress-fill';
+    elProgressFill.style.width = '0%';
+    progressTrack.appendChild(elProgressFill);
+
+    btn.append(elCdOverlay, head, elName, elMeta, elTelemetryWrap, progressTrack);
+
+    return {
+      uid: card.uid,
+      btn,
+      elCdOverlay,
+      elKey,
+      elCost,
+      elName,
+      elMeta,
+      elTelemetryWrap,
+      elGrowthBadge,
+      elSpendBadge,
+      elProgressFill,
+      anchoredIndex: -1,
+      className: '',
+      ariaDisabled: false,
+      cdPct: 0,
+      keyText: '',
+      costText: '',
+      nameText: '',
+      metaText: '',
+      telemetryVisible: false,
+      growthVisible: false,
+      growthText: '',
+      spendVisible: false,
+      spendText: '',
+      spendReady: false,
+      progressPct: 0,
+      progressReady: false
+    };
+  }
+
+  private createHandCardView(card: CardInstance): HandCardView {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.draggable = true;
+    btn.dataset.cardUid = card.uid;
+
+    const head = document.createElement('div');
+    head.className = 'card-head';
+    const keySpan = document.createElement('span');
+    keySpan.className = 'card-key';
+    const elOrderPip = document.createElement('span');
+    elOrderPip.className = 'card-order-pip';
+    elOrderPip.setAttribute('aria-hidden', 'true');
+    const elKeySuffix = document.createTextNode('');
+    keySpan.append(elOrderPip, elKeySuffix);
+    const elCost = document.createElement('span');
+    elCost.className = 'card-cost';
+    head.append(keySpan, elCost);
+
+    const nameDiv = document.createElement('div');
+    nameDiv.className = 'card-name';
+    const elNameText = document.createTextNode('');
+    const elChamberBadge = document.createElement('span');
+    elChamberBadge.className = 'chamber-badge';
+    elChamberBadge.hidden = true;
+    nameDiv.append(elNameText, elChamberBadge);
+
+    const elMeta = document.createElement('div');
+    elMeta.className = 'card-meta';
+
+    const elTelemetryWrap = document.createElement('div');
+    elTelemetryWrap.className = 'card-telemetry-badges';
+    elTelemetryWrap.hidden = true;
+    const elGrowthBadge = document.createElement('span');
+    elGrowthBadge.className = 'card-telemetry-badge badge-growth';
+    elGrowthBadge.hidden = true;
+    const elSpendBadge = document.createElement('span');
+    elSpendBadge.className = 'card-telemetry-badge badge-spend';
+    elSpendBadge.hidden = true;
+    elTelemetryWrap.append(elGrowthBadge, elSpendBadge);
+
+    const progressTrack = document.createElement('div');
+    progressTrack.className = 'card-progress-track';
+    progressTrack.setAttribute('aria-hidden', 'true');
+    const elProgressFill = document.createElement('div');
+    elProgressFill.className = 'card-progress-fill';
+    elProgressFill.style.width = '0%';
+    progressTrack.appendChild(elProgressFill);
+
+    btn.append(head, nameDiv, elMeta, elTelemetryWrap, progressTrack);
+
+    return {
+      uid: card.uid,
+      btn,
+      elOrderPip,
+      elKeySuffix,
+      elCost,
+      elNameText,
+      elChamberBadge,
+      elMeta,
+      elTelemetryWrap,
+      elGrowthBadge,
+      elSpendBadge,
+      elProgressFill,
+      handIndex: -1,
+      magazineOrder: '',
+      chambered: false,
+      className: '',
+      ariaDisabled: false,
+      orderPipText: '',
+      keySuffixText: '',
+      costText: '',
+      nameText: '',
+      chamberBadgeVisible: false,
+      chamberBadgeText: '',
+      metaText: '',
+      telemetryVisible: false,
+      growthVisible: false,
+      growthText: '',
+      spendVisible: false,
+      spendText: '',
+      spendReady: false,
+      progressPct: 0,
+      progressReady: false
+    };
+  }
+
+  private createConnectorView(): ConnectorView {
+    const el = document.createElement('span');
+    el.setAttribute('aria-hidden', 'true');
+    const line1 = document.createElement('span');
+    line1.className = 'link-line';
+    const elTag = document.createElement('span');
+    elTag.className = 'link-tag';
+    const line2 = document.createElement('span');
+    line2.className = 'link-line';
+    el.append(line1, elTag, line2);
+    return { el, elTag, className: '', title: '', label: '' };
+  }
+
+  private patchCardTelemetryBadges(
+    view: AnchoredCardView | HandCardView,
     card: CardInstance,
     def: CardDef,
     verdictStacks: number
-  ): string {
-    const badges: string[] = [];
+  ): void {
     const growthStacks = Math.max(0, Math.floor(card.growthStacks ?? 0));
-    if (growthStacks > 0) {
-      badges.push(`<span class="card-telemetry-badge badge-growth">成长+${growthStacks}</span>`);
+    const growthVisible = growthStacks > 0;
+    if (growthVisible !== view.growthVisible) {
+      view.growthVisible = growthVisible;
+      view.elGrowthBadge.hidden = !growthVisible;
     }
-    if (def.effects.spendPoints) {
-      const outcome = computeSpendPointsOutcome(verdictStacks, def.effects.spendPoints);
-      if (outcome.spent > 0) {
+    if (growthVisible) {
+      const growthText = `成长+${growthStacks}`;
+      if (growthText !== view.growthText) {
+        view.growthText = growthText;
+        view.elGrowthBadge.textContent = growthText;
+      }
+    }
+
+    const spendSpec = def.effects.spendPoints;
+    const spendVisible = Boolean(spendSpec);
+    if (spendVisible !== view.spendVisible) {
+      view.spendVisible = spendVisible;
+      view.elSpendBadge.hidden = !spendVisible;
+    }
+    if (spendSpec) {
+      const outcome = computeSpendPointsOutcome(verdictStacks, spendSpec);
+      const spendReady = outcome.spent > 0;
+      let spendText: string;
+      if (spendReady) {
         let primary = '';
         if (outcome.damageMul > 1) {
           primary = `×${outcome.damageMul.toFixed(2)}`;
@@ -897,167 +2344,208 @@ export class GameHud {
         } else if (outcome.growthStacksToInfuse > 0) {
           primary = `+${outcome.growthStacksToInfuse}成长`;
         }
-        badges.push(
-          `<span class="card-telemetry-badge badge-spend is-ready">耗${outcome.spent}点${primary ? ` ${primary}` : ''}</span>`
-        );
+        spendText = `耗${outcome.spent}点${primary ? ` ${primary}` : ''}`;
       } else {
-        const minSpend = Math.max(1, Math.floor(def.effects.spendPoints.minSpend ?? 1));
-        badges.push(`<span class="card-telemetry-badge badge-spend">需${minSpend}点</span>`);
+        const minSpend = Math.max(1, Math.floor(spendSpec.minSpend ?? 1));
+        spendText = `需${minSpend}点`;
+      }
+      if (spendReady !== view.spendReady) {
+        view.spendReady = spendReady;
+        view.elSpendBadge.classList.toggle('is-ready', spendReady);
+      }
+      if (spendText !== view.spendText) {
+        view.spendText = spendText;
+        view.elSpendBadge.textContent = spendText;
       }
     }
-    if (badges.length === 0) return '';
-    return `<div class="card-telemetry-badges">${badges.join('')}</div>`;
+
+    const telemetryVisible = growthVisible || spendVisible;
+    if (telemetryVisible !== view.telemetryVisible) {
+      view.telemetryVisible = telemetryVisible;
+      view.elTelemetryWrap.hidden = !telemetryVisible;
+    }
   }
 
   private syncCards(engine: GameEngine): void {
-    if (
-      this.selectedSynthUid &&
-      !engine.deck.hand.some((c) => c.uid === this.selectedSynthUid)
-    ) {
+    const hand = engine.deck.hand;
+    const anchored = engine.deck.anchored;
+
+    if (this.selectedSynthUid && !hand.some((c) => c.uid === this.selectedSynthUid)) {
       this.selectedSynthUid = null;
+      this.lastSynthStructSig = '';
     }
 
-    const eQuarter = Math.floor(engine.player.energy * 4);
-    const synthFlash = engine.lastSynthesisFlashTimer > 0 ? 1 : 0;
-    const sig = [
-      eQuarter,
-      engine.player.archetype,
-      engine.player.magazine.comboTier,
-      engine.player.bulletTimeActive ? 1 : 0,
-      engine.player.verdictStacks,
-      engine.deck.drawPile.length,
-      engine.deck.discardPile.length,
-      engine.deck.exhaustCount,
-      engine.sequenceCombo.hasPendingEmpowerment() ? 1 : 0,
-      this.synthesisMode ? 1 : 0,
-      this.selectedSynthUid ?? '',
-      engine.pendingSequenceCard?.defId ?? '',
-      engine.stats.cardsSynthesized,
-      synthFlash,
-      engine.deck.anchored
-        .map(
-          (c) =>
-            `${c.uid}:${c.upgradeLevel}:${Math.ceil(c.cooldownRemaining * 5)}:${c.growthStacks ?? 0}`
-        )
-        .join(','),
-      engine.deck.hand
-        .map(
-          (c) =>
-            `${c.uid}:${c.upgradeLevel}:${c.remainingUses ?? 'inf'}:${c.playsUntilExpire ?? 'n'}:${c.killCharge}:${c.fusionTier ?? 0}:${c.durationScale ?? 1}:${c.growthStacks ?? 0}`
-        )
-        .join(',')
-    ].join('|');
-
-    if (sig === this.lastDeckSig) return;
-    this.lastDeckSig = sig;
-
-    const synthPairs = engine.getSynthesisPairs();
-    const pairUidSet = new Set<string>();
-    for (const p of synthPairs) {
-      pairUidSet.add(p.uidA);
-      pairUidSet.add(p.uidB);
+    // Pile counts (dirty-checked)
+    const pileCountsText = `抽牌 ${engine.deck.drawPile.length} / 弃牌 ${engine.deck.discardPile.length} / 消耗 ${engine.deck.exhaustCount}`;
+    if (pileCountsText !== this.topCache.pileCountsText) {
+      this.topCache.pileCountsText = pileCountsText;
+      this.elPileCounts.textContent = pileCountsText;
     }
-    const selectedIdx = this.selectedSynthUid
-      ? engine.deck.hand.findIndex((c) => c.uid === this.selectedSynthUid)
-      : -1;
 
-    this.renderSynthesisStrip(engine, synthPairs, selectedIdx);
-
-    const activeEl = document.activeElement as HTMLElement | null;
-    const focusedUid = activeEl?.dataset?.cardUid ?? null;
-    const preservedTooltipUid = this.activeTooltipUid;
-    this.isRebuildingCards = true;
-
-    this.elPileCounts.textContent = `抽牌 ${engine.deck.drawPile.length} / 弃牌 ${engine.deck.discardPile.length} / 消耗 ${engine.deck.exhaustCount}`;
-
-    let restoreFocusBtn: HTMLButtonElement | null = null;
-    let activeTooltipCard: { btn: HTMLButtonElement; card: CardInstance; anchored: boolean } | null = null;
-
-    const attachCardInteractions = (
-      btn: HTMLButtonElement,
-      card: CardInstance,
-      fromAnchored: boolean
-    ) => {
-      btn.dataset.cardUid = card.uid;
-      btn.addEventListener('mouseenter', () => {
-        this.showCardTooltip(btn, card, fromAnchored, engine);
-      });
-      btn.addEventListener('mouseleave', () => {
-        if (!this.isRebuildingCards && document.activeElement !== btn) {
-          this.hideCardTooltip();
-        }
-      });
-      btn.addEventListener('focus', () => {
-        if (!this.isRebuildingCards) {
-          this.showCardTooltip(btn, card, fromAnchored, engine);
-        }
-      });
-      btn.addEventListener('blur', () => {
-        if (!this.isRebuildingCards) {
-          this.hideCardTooltip();
-        }
-      });
-      btn.addEventListener('keydown', (ev) => {
-        if (ev.key === 'Escape') {
-          this.hideCardTooltip();
-        }
-      });
-      if (focusedUid === card.uid) restoreFocusBtn = btn;
-      if (preservedTooltipUid === card.uid) {
-        activeTooltipCard = { btn, card, anchored: fromAnchored };
+    // Synthesis pairs & strip: recompute ONLY on structural hand/synthesis changes
+    const handUidSig = hand.map((c) => `${c.uid}:${c.upgradeLevel}:${c.fusionTier ?? 0}`).join(',');
+    const synthFlash = engine.lastSynthesisFlashTimer > 0 && Boolean(engine.lastSynthesizedCardId) ? 1 : 0;
+    const synthStructSig = `${handUidSig}|${this.synthesisMode ? 1 : 0}|${this.selectedSynthUid ?? ''}|${engine.pendingSequenceCard?.defId ?? ''}|${engine.stats.cardsSynthesized}|${synthFlash}|${engine.lastSynthesizedCardId ?? ''}`;
+    if (synthStructSig !== this.lastSynthStructSig) {
+      this.lastSynthStructSig = synthStructSig;
+      const pairs = engine.getSynthesisPairs();
+      this.cachedPairUidSet.clear();
+      for (let i = 0; i < pairs.length; i++) {
+        this.cachedPairUidSet.add(pairs[i].uidA);
+        this.cachedPairUidSet.add(pairs[i].uidB);
       }
-    };
+      const selectedIdx = this.selectedSynthUid
+        ? hand.findIndex((c) => c.uid === this.selectedSynthUid)
+        : -1;
+      this.syncSynthesisStrip(engine, pairs, selectedIdx);
+    }
 
-    this.elAnchored.innerHTML = '';
-    engine.deck.anchored.forEach((card, idx) => {
+    const pairUidSet = this.cachedPairUidSet;
+    const selectedIdx = this.selectedSynthUid
+      ? hand.findIndex((c) => c.uid === this.selectedSynthUid)
+      : -1;
+    const verdictStacks = engine.player.verdictStacks;
+    const playerEnergy = engine.player.energy;
+
+    // 1. Reconcile & patch anchored cards
+    const anchoredOrderSig = anchored.map((c) => c.uid).join(',');
+    const anchoredStructChanged = anchoredOrderSig !== this.lastAnchoredOrderSig;
+    const desiredAnchoredNodes: HTMLButtonElement[] = [];
+    const activeAnchoredUids = anchoredStructChanged ? new Set<string>() : null;
+
+    for (let idx = 0; idx < anchored.length; idx++) {
+      const card = anchored[idx];
+      let view = this.anchoredViews.get(card.uid);
+      if (!view) {
+        view = this.createAnchoredCardView(card);
+        this.anchoredViews.set(card.uid, view);
+      }
+      if (activeAnchoredUids) activeAnchoredUids.add(card.uid);
+      if (anchoredStructChanged) desiredAnchoredNodes.push(view.btn);
+
       const def = getCardDef(card.defId);
       const key = idx === 0 ? 'Q' : 'E';
       const ready = engine.canPlayCard(card, true);
       const catLabel = CARD_CATEGORY_LABELS[def.category] ?? def.category;
       const maxCd = Math.max(0.5, def.cooldownSec ?? 3);
-      const cdPct = card.cooldownRemaining > 0
-        ? Math.max(0, Math.min(100, Math.round((card.cooldownRemaining / maxCd) * 100)))
-        : 0;
-      const progressPct = card.cooldownRemaining > 0
-        ? 100 - cdPct
-        : def.cost > 0
-          ? Math.min(100, Math.round((engine.player.energy / def.cost) * 100))
-          : 100;
+      const cdPct =
+        card.cooldownRemaining > 0
+          ? Math.max(0, Math.min(100, Math.round((card.cooldownRemaining / maxCd) * 100)))
+          : 0;
+      const progressPct =
+        card.cooldownRemaining > 0
+          ? 100 - cdPct
+          : def.cost > 0
+            ? Math.min(100, Math.round((playerEnergy / def.cost) * 100))
+            : 100;
 
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = `card-btn lifecycle-${def.lifecycle}${card.cooldownRemaining > 0 ? ' is-cooling' : ''}`;
-      if (!ready) btn.setAttribute('aria-disabled', 'true');
-      const anchoredTelemetryBadges = this.buildCardTelemetryBadges(
-        card,
-        def,
-        engine.player.verdictStacks
-      );
-      btn.innerHTML = `
-        <span class="card-cd-overlay" style="height:${cdPct}%" aria-hidden="true"></span>
-        <div class="card-head"><span class="card-key">[${key}] ∞固定</span><span class="card-cost">${card.cooldownRemaining > 0 ? `${card.cooldownRemaining.toFixed(1)}s` : `${def.cost}费`}</span></div>
-        <div class="card-name">${def.name}${card.upgradeLevel > 0 ? `+${card.upgradeLevel}` : ''}</div>
-        <div class="card-meta">${catLabel}</div>
-        ${anchoredTelemetryBadges}
-        <div class="card-progress-track" aria-hidden="true"><div class="card-progress-fill${ready ? ' ready' : ''}" style="width:${progressPct}%"></div></div>
-      `;
-      btn.addEventListener('click', () => {
-        if (ready) this.callbacks.onPlayAnchored(idx);
-      });
-      attachCardInteractions(btn, card, true);
-      this.elAnchored.appendChild(btn);
-    });
+      if (view.anchoredIndex !== idx) {
+        view.anchoredIndex = idx;
+        view.btn.dataset.anchoredIndex = String(idx);
+      }
 
-    this.elHand.innerHTML = '';
-    const hand = engine.deck.hand;
+      const className = `card-btn lifecycle-${def.lifecycle}${card.cooldownRemaining > 0 ? ' is-cooling' : ''}`;
+      if (className !== view.className) {
+        view.className = className;
+        view.btn.className = className;
+      }
+
+      const ariaDisabled = !ready;
+      if (ariaDisabled !== view.ariaDisabled) {
+        view.ariaDisabled = ariaDisabled;
+        if (ariaDisabled) view.btn.setAttribute('aria-disabled', 'true');
+        else view.btn.removeAttribute('aria-disabled');
+      }
+
+      if (cdPct !== view.cdPct) {
+        view.cdPct = cdPct;
+        view.elCdOverlay.style.height = `${cdPct}%`;
+      }
+
+      const keyText = `[${key}] ∞固定`;
+      if (keyText !== view.keyText) {
+        view.keyText = keyText;
+        view.elKey.textContent = keyText;
+      }
+
+      const costText =
+        card.cooldownRemaining > 0 ? `${card.cooldownRemaining.toFixed(1)}s` : `${def.cost}费`;
+      if (costText !== view.costText) {
+        view.costText = costText;
+        view.elCost.textContent = costText;
+      }
+
+      const nameText = `${def.name}${card.upgradeLevel > 0 ? `+${card.upgradeLevel}` : ''}`;
+      if (nameText !== view.nameText) {
+        view.nameText = nameText;
+        view.elName.textContent = nameText;
+      }
+
+      if (catLabel !== view.metaText) {
+        view.metaText = catLabel;
+        view.elMeta.textContent = catLabel;
+      }
+
+      this.patchCardTelemetryBadges(view, card, def, verdictStacks);
+
+      if (progressPct !== view.progressPct) {
+        view.progressPct = progressPct;
+        view.elProgressFill.style.width = `${progressPct}%`;
+      }
+      if (ready !== view.progressReady) {
+        view.progressReady = ready;
+        view.elProgressFill.classList.toggle('ready', ready);
+      }
+    }
+
+    if (anchoredStructChanged) {
+      this.lastAnchoredOrderSig = anchoredOrderSig;
+      reconcileChildren(this.elAnchored, desiredAnchoredNodes);
+      for (const uid of this.anchoredViews.keys()) {
+        if (!activeAnchoredUids!.has(uid)) {
+          this.anchoredViews.delete(uid);
+        }
+      }
+      if (this.activeTooltipAnchored) {
+        this.tooltipPositionedForUid = null;
+      }
+    }
+
+    // 2. Reconcile & patch hand cards + combo link connectors
     const isBarrageMag = engine.player.archetype === 'barrage';
-    const comboLinks = detectComboPairLinks(hand, getCardDef);
-    const linkByFromIndex = new Map(comboLinks.map((l) => [l.fromIndex, l]));
-    const firstPlayableIdx = hand.findIndex((c) => engine.canPlayCard(c, false));
+    const hasPendingEmp = engine.sequenceCombo.hasPendingEmpowerment();
+    let firstPlayableIdx = -1;
+    for (let i = 0; i < hand.length; i++) {
+      if (engine.canPlayCard(hand[i], false)) {
+        firstPlayableIdx = i;
+        break;
+      }
+    }
     const chamberIdx = hand.length > 0 ? (firstPlayableIdx >= 0 ? firstPlayableIdx : 0) : -1;
     const isFinalMagazineRound = hand.length === 1;
 
-    hand.forEach((card, idx) => {
+    const handStructSig = `${hand.map((c) => c.uid).join(',')}`;
+    const handStructChanged = handStructSig !== this.lastHandStructSig;
+    const desiredHandNodes: Element[] | null = handStructChanged ? [] : null;
+    const activeHandUids = handStructChanged ? new Set<string>() : null;
+    const activeConnKeys = handStructChanged ? new Set<string>() : null;
+
+    let linkByFromIndex: Map<number, ReturnType<typeof detectComboPairLinks>[number]> | null = null;
+    if (handStructChanged) {
+      const comboLinks = detectComboPairLinks(hand, getCardDef);
+      linkByFromIndex = new Map(comboLinks.map((l) => [l.fromIndex, l]));
+    }
+
+    for (let idx = 0; idx < hand.length; idx++) {
+      const card = hand[idx];
+      let view = this.handViews.get(card.uid);
+      if (!view) {
+        view = this.createHandCardView(card);
+        this.handViews.set(card.uid, view);
+      }
+      if (activeHandUids) activeHandUids.add(card.uid);
+      if (desiredHandNodes) desiredHandNodes.push(view.btn);
+
       const def = getCardDef(card.defId);
       const playable = engine.canPlayCard(card, false);
       const catLabel = CARD_CATEGORY_LABELS[def.category] ?? def.category;
@@ -1076,22 +2564,46 @@ export class GameHud {
         : false;
       const hasSynthPair = !this.synthesisMode && pairUidSet.has(card.uid);
 
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.draggable = true;
-      btn.dataset.handIndex = String(idx);
+      if (view.handIndex !== idx) {
+        view.handIndex = idx;
+        view.btn.dataset.handIndex = String(idx);
+      }
+      const magOrder = String(idx + 1);
+      if (view.magazineOrder !== magOrder) {
+        view.magazineOrder = magOrder;
+        view.btn.dataset.magazineOrder = magOrder;
+      }
+      if (view.chambered !== isChambered) {
+        view.chambered = isChambered;
+        if (isChambered) view.btn.dataset.chambered = 'true';
+        else delete view.btn.dataset.chambered;
+      }
+
       const slotRoleClass =
         idx === 0
-          ? engine.sequenceCombo.hasPendingEmpowerment()
+          ? hasPendingEmp
             ? ' slot-chamber-lead slot-empowered'
             : ' slot-chamber-lead'
           : idx % 2 === 1
             ? ' slot-odd'
             : ' slot-even';
-      btn.className = `card-btn lifecycle-${def.lifecycle} rarity-${def.rarity}${lowWarn ? ' card-warn-low' : ''}${slotRoleClass}${isChambered ? ' is-chambered' : ''}${isChamberFront ? ' is-chamber-front' : ''}${lastBulletWarn ? ' magazine-last-bullet' : ''}${isForged ? ' is-forged' : ''}${isSynthSelected ? ' synth-selected' : ''}${isSynthCompatible ? ' synth-compatible' : ''}${hasSynthPair ? ' has-synth-pair' : ''}`;
-      btn.dataset.magazineOrder = String(idx + 1);
-      if (isChambered) btn.dataset.chambered = 'true';
-      if (!playable && !this.synthesisMode) btn.setAttribute('aria-disabled', 'true');
+      const className = `card-btn lifecycle-${def.lifecycle} rarity-${def.rarity}${lowWarn ? ' card-warn-low' : ''}${slotRoleClass}${isChambered ? ' is-chambered' : ''}${isChamberFront ? ' is-chamber-front' : ''}${lastBulletWarn ? ' magazine-last-bullet' : ''}${isForged ? ' is-forged' : ''}${isSynthSelected ? ' synth-selected' : ''}${isSynthCompatible ? ' synth-compatible' : ''}${hasSynthPair ? ' has-synth-pair' : ''}`;
+      if (className !== view.className) {
+        view.className = className;
+        // Preserve active drag classes if currently dragging
+        const wasDragging = view.btn.classList.contains('is-dragging');
+        const wasDropTarget = view.btn.classList.contains('is-drop-target');
+        view.btn.className = className;
+        if (wasDragging) view.btn.classList.add('is-dragging');
+        if (wasDropTarget) view.btn.classList.add('is-drop-target');
+      }
+
+      const ariaDisabled = !playable && !this.synthesisMode;
+      if (ariaDisabled !== view.ariaDisabled) {
+        view.ariaDisabled = ariaDisabled;
+        if (ariaDisabled) view.btn.setAttribute('aria-disabled', 'true');
+        else view.btn.removeAttribute('aria-disabled');
+      }
 
       let tag = '普通';
       let badge = '';
@@ -1103,13 +2615,13 @@ export class GameHud {
         tag = cues.roleLabel.split(' · ')[0];
         badge = `${cues.caliberLabel}`;
       } else if (def.lifecycle === 'STANDARD') {
-        tag = `普通`;
+        tag = '普通';
         badge = `次 ${card.remainingUses ?? 0}/${card.maxUses ?? 6}`;
       } else if (def.lifecycle === 'EPHEMERAL') {
-        tag = `临时`;
+        tag = '临时';
         badge = `⏳剩${card.playsUntilExpire ?? 0}次`;
       } else if (def.lifecycle === 'SPECIAL') {
-        tag = `✦特殊`;
+        tag = '✦特殊';
         if (def.specialRule === 'CHARGE_ON_KILL') {
           badge = `充能 ${card.killCharge}/${def.killChargeRequired ?? 4}`;
         } else {
@@ -1131,212 +2643,319 @@ export class GameHud {
       } else if (def.lifecycle === 'SPECIAL' && def.specialRule === 'BLOOD_PACT') {
         progressPct = engine.player.hp > (def.bloodCost ?? 10) ? 100 : 0;
       } else if (def.cost > 0) {
-        progressPct = Math.min(100, Math.round((engine.player.energy / def.cost) * 100));
+        progressPct = Math.min(100, Math.round((playerEnergy / def.cost) * 100));
+      }
+
+      const orderPipText = `#${idx + 1}`;
+      if (orderPipText !== view.orderPipText) {
+        view.orderPipText = orderPipText;
+        view.elOrderPip.textContent = orderPipText;
       }
 
       const slotBadge = idx === 0 ? '首' : idx % 2 === 1 ? '奇' : '偶';
-      const chamberBadge = isChambered
-        ? `<span class="chamber-badge">${isFinalMagazineRound ? '尾弹!' : '膛内'}</span>`
-        : '';
-
-      const telemetryBadges = this.buildCardTelemetryBadges(
-        card,
-        def,
-        engine.player.verdictStacks
-      );
-
-      btn.innerHTML = `
-        <div class="card-head">
-          <span class="card-key"><span class="card-order-pip" aria-hidden="true">#${idx + 1}</span> ${isChamberFront ? `★[${idx + 1}${slotBadge}]` : `[${idx + 1}${slotBadge}]`} ${tag}</span>
-          <span class="card-cost">${costText}</span>
-        </div>
-        <div class="card-name">${def.name}${card.upgradeLevel > 0 ? `+${card.upgradeLevel}` : ''}${chamberBadge}</div>
-        <div class="card-meta">${badge} · ${catLabel}${hasSynthPair ? ' · ⚒' : ''}</div>
-        ${telemetryBadges}
-        <div class="card-progress-track" aria-hidden="true"><div class="card-progress-fill${playable ? ' ready' : ''}" style="width:${progressPct}%"></div></div>
-      `;
-      btn.addEventListener('click', () => {
-        if (this.synthesisMode) {
-          this.handleSynthesisCardPick(engine, idx, card);
-          this.syncCards(engine);
-          return;
-        }
-        if (playable) this.callbacks.onPlayHand(idx);
-      });
-      btn.addEventListener('dragstart', (ev) => {
-        this.dragSourceIdx = idx;
-        btn.classList.add('is-dragging');
-        if (ev.dataTransfer) {
-          ev.dataTransfer.effectAllowed = 'move';
-          ev.dataTransfer.setData('text/plain', String(idx));
-        }
-      });
-      btn.addEventListener('dragover', (ev) => {
-        if (this.dragSourceIdx === null || this.dragSourceIdx === idx) return;
-        ev.preventDefault();
-        btn.classList.add('is-drop-target');
-      });
-      btn.addEventListener('dragleave', () => {
-        btn.classList.remove('is-drop-target');
-      });
-      btn.addEventListener('drop', (ev) => {
-        ev.preventDefault();
-        btn.classList.remove('is-drop-target');
-        const fromIdx =
-          this.dragSourceIdx ??
-          Number.parseInt(ev.dataTransfer?.getData('text/plain') ?? '', 10);
-        this.dragSourceIdx = null;
-        if (Number.isInteger(fromIdx) && fromIdx !== idx) {
-          this.callbacks.onReorderHand(fromIdx, idx);
-        }
-      });
-      btn.addEventListener('dragend', () => {
-        this.dragSourceIdx = null;
-        btn.classList.remove('is-dragging', 'is-drop-target');
-      });
-      btn.addEventListener('mousedown', (ev) => {
-        if (ev.button === 1) {
-          ev.preventDefault();
-        }
-      });
-      btn.addEventListener('auxclick', (ev) => {
-        if (ev.button === 1) {
-          ev.preventDefault();
-          if (!this.isAnyModalOpen() && engine.phase === 'playing') {
-            this.callbacks.onDiscardHand(idx);
-          }
-        }
-      });
-      attachCardInteractions(btn, card, false);
-      this.elHand.appendChild(btn);
-
-      const link = linkByFromIndex.get(idx);
-      if (link) {
-        const conn = document.createElement('span');
-        conn.className = `magazine-link-connector tier-${link.tier}`;
-        conn.setAttribute('aria-hidden', 'true');
-        conn.title = `顺序连携：#${idx + 1} → #${idx + 2} (${link.label})`;
-        conn.innerHTML = `<span class="link-line"></span><span class="link-tag">${link.label}</span><span class="link-line"></span>`;
-        this.elHand.appendChild(conn);
+      const keySuffixText = ` ${isChamberFront ? `★[${idx + 1}${slotBadge}]` : `[${idx + 1}${slotBadge}]`} ${tag}`;
+      if (keySuffixText !== view.keySuffixText) {
+        view.keySuffixText = keySuffixText;
+        view.elKeySuffix.data = keySuffixText;
       }
-    });
 
-    if (restoreFocusBtn) {
-      (restoreFocusBtn as HTMLButtonElement).focus({ preventScroll: true });
+      if (costText !== view.costText) {
+        view.costText = costText;
+        view.elCost.textContent = costText;
+      }
+
+      const nameText = `${def.name}${card.upgradeLevel > 0 ? `+${card.upgradeLevel}` : ''}`;
+      if (nameText !== view.nameText) {
+        view.nameText = nameText;
+        view.elNameText.data = nameText;
+      }
+
+      if (isChambered !== view.chamberBadgeVisible) {
+        view.chamberBadgeVisible = isChambered;
+        view.elChamberBadge.hidden = !isChambered;
+      }
+      if (isChambered) {
+        const chamberBadgeText = isFinalMagazineRound ? '尾弹!' : '膛内';
+        if (chamberBadgeText !== view.chamberBadgeText) {
+          view.chamberBadgeText = chamberBadgeText;
+          view.elChamberBadge.textContent = chamberBadgeText;
+        }
+      }
+
+      const metaText = `${badge} · ${catLabel}${hasSynthPair ? ' · ⚒' : ''}`;
+      if (metaText !== view.metaText) {
+        view.metaText = metaText;
+        view.elMeta.textContent = metaText;
+      }
+
+      this.patchCardTelemetryBadges(view, card, def, verdictStacks);
+
+      if (progressPct !== view.progressPct) {
+        view.progressPct = progressPct;
+        view.elProgressFill.style.width = `${progressPct}%`;
+      }
+      if (playable !== view.progressReady) {
+        view.progressReady = playable;
+        view.elProgressFill.classList.toggle('ready', playable);
+      }
+
+      if (handStructChanged && linkByFromIndex) {
+        const link = linkByFromIndex.get(idx);
+        if (link && hand[idx + 1]) {
+          const connKey = `${card.uid}->${hand[idx + 1].uid}`;
+          let conn = this.connectorViews.get(connKey);
+          if (!conn) {
+            conn = this.createConnectorView();
+            this.connectorViews.set(connKey, conn);
+          }
+          const connClass = `magazine-link-connector tier-${link.tier}`;
+          if (connClass !== conn.className) {
+            conn.className = connClass;
+            conn.el.className = connClass;
+          }
+          const connTitle = `顺序连携：#${idx + 1} → #${idx + 2} (${link.label})`;
+          if (connTitle !== conn.title) {
+            conn.title = connTitle;
+            conn.el.title = connTitle;
+          }
+          if (link.label !== conn.label) {
+            conn.label = link.label;
+            conn.elTag.textContent = link.label;
+          }
+          activeConnKeys!.add(connKey);
+          desiredHandNodes!.push(conn.el);
+        }
+      }
     }
-    this.isRebuildingCards = false;
-    if (activeTooltipCard) {
-      const target = activeTooltipCard as { btn: HTMLButtonElement; card: CardInstance; anchored: boolean };
-      this.showCardTooltip(target.btn, target.card, target.anchored, engine);
-    } else if (preservedTooltipUid) {
-      this.hideCardTooltip();
+
+    if (handStructChanged) {
+      this.lastHandStructSig = handStructSig;
+      reconcileChildren(this.elHand, desiredHandNodes!);
+      for (const uid of this.handViews.keys()) {
+        if (!activeHandUids!.has(uid)) {
+          this.handViews.delete(uid);
+        }
+      }
+      for (const key of this.connectorViews.keys()) {
+        if (!activeConnKeys!.has(key)) {
+          this.connectorViews.delete(key);
+        }
+      }
+      if (!this.activeTooltipAnchored) {
+        this.tooltipPositionedForUid = null;
+      }
+    }
+
+    // 3. Refresh active tooltip in place without layout reflows during steady-state ticks
+    if (this.activeTooltipUid) {
+      const list = this.activeTooltipAnchored ? anchored : hand;
+      const activeCard = list.find((c) => c.uid === this.activeTooltipUid);
+      if (!activeCard) {
+        this.hideCardTooltip();
+      } else {
+        this.patchTooltipContent(activeCard, this.activeTooltipAnchored, engine);
+        if (
+          this.tooltipPositionedForUid !== activeCard.uid &&
+          this.activeTooltipBtn &&
+          !this.elTooltip.hidden
+        ) {
+          this.positionTooltipFor(this.activeTooltipBtn, activeCard.uid);
+        }
+      }
     }
   }
 
-  private renderSynthesisStrip(
+  private syncSynthesisStrip(
     engine: GameEngine,
-    pairs: ReturnType<GameEngine['getSynthesisPairs']>,
+    pairs: SynthesisPreviewPair[],
     selectedIdx: number
   ): void {
+    const sn = this.synthNodes;
     const topPair = pairs[0] ?? null;
     const flashActive = engine.lastSynthesisFlashTimer > 0 && Boolean(engine.lastSynthesizedCardId);
-    this.elSynthStrip.classList.toggle('is-active', this.synthesisMode);
-    this.elSynthStrip.classList.toggle('is-flashing', flashActive);
 
-    let previewHtml = '';
+    if (this.synthesisMode !== sn.active) {
+      sn.active = this.synthesisMode;
+      this.elSynthStrip.classList.toggle('is-active', this.synthesisMode);
+      sn.btnToggle.classList.toggle('active', this.synthesisMode);
+      sn.btnToggle.setAttribute('aria-pressed', String(this.synthesisMode));
+    }
+    if (flashActive !== sn.flashing) {
+      sn.flashing = flashActive;
+      this.elSynthStrip.classList.toggle('is-flashing', flashActive);
+    }
+
+    const toggleText = this.synthesisMode ? '[C] 退出合成' : '[C] 合成模式';
+    if (toggleText !== sn.toggleText) {
+      sn.toggleText = toggleText;
+      sn.btnToggle.textContent = toggleText;
+    }
+
+    const quickText = `[V] 快捷合成${pairs.length > 0 ? ` (${pairs.length})` : ''}`;
+    if (quickText !== sn.quickText) {
+      sn.quickText = quickText;
+      sn.btnQuick.textContent = quickText;
+    }
+
+    const quickDisabled = !topPair;
+    if (quickDisabled !== sn.quickDisabled) {
+      sn.quickDisabled = quickDisabled;
+      sn.btnQuick.disabled = quickDisabled;
+    }
+
     if (flashActive && engine.lastSynthesizedCardId) {
       const forgedDef = getCardDef(engine.lastSynthesizedCardId);
-      previewHtml = `<span class="synth-flash-badge">✦ 锻造完成</span> <strong>${forgedDef.name}</strong> 已加入手牌（累计合成 ${engine.stats.cardsSynthesized}）`;
+      const key = `flash|${forgedDef.name}|${engine.stats.cardsSynthesized}`;
+      if (key !== sn.previewKey) {
+        sn.previewKey = key;
+        sn.elPill.className = 'synth-flash-badge';
+        sn.elPill.textContent = '✦ 锻造完成';
+        sn.elPill.hidden = false;
+        sn.elLeadText.data = ' ';
+        sn.elHighlightStrong.textContent = forgedDef.name;
+        sn.elMidText.data = ` 已加入手牌（累计合成 ${engine.stats.cardsSynthesized}）`;
+        sn.elStats.hidden = true;
+      }
     } else if (this.synthesisMode && selectedIdx >= 0) {
       const selDef = getCardDef(engine.deck.hand[selectedIdx].defId);
-      const compatCount = engine.deck.hand.filter(
-        (_, i) => i !== selectedIdx && Boolean(engine.previewSynthesis(selectedIdx, i))
-      ).length;
-      previewHtml = `已选 <strong>${selDef.name}</strong> · ${
-        compatCount > 0
-          ? `点击高亮手牌（${compatCount} 张兼容）立即合成`
-          : '暂无兼容配对，点其他牌重新选择'
-      }`;
+      let compatCount = 0;
+      for (let i = 0; i < engine.deck.hand.length; i++) {
+        if (i !== selectedIdx && engine.previewSynthesis(selectedIdx, i)) {
+          compatCount += 1;
+        }
+      }
+      const key = `sel|${selDef.name}|${compatCount}`;
+      if (key !== sn.previewKey) {
+        sn.previewKey = key;
+        sn.elPill.hidden = true;
+        sn.elLeadText.data = '已选 ';
+        sn.elHighlightStrong.textContent = selDef.name;
+        sn.elMidText.data = ` · ${
+          compatCount > 0
+            ? `点击高亮手牌（${compatCount} 张兼容）立即合成`
+            : '暂无兼容配对，点其他牌重新选择'
+        }`;
+        sn.elStats.hidden = true;
+      }
     } else if (topPair) {
       const defA = getCardDef(engine.deck.hand[topPair.indexA].defId);
       const defB = getCardDef(engine.deck.hand[topPair.indexB].defId);
       const resDef = getCardDef(topPair.match.resultCardId);
       const modeTag = topPair.match.mode === 'recipe' ? '配方' : '标签融合';
-      previewHtml = `<span class="synth-mode-pill">${modeTag}</span> ${defA.name} + ${defB.name} → <strong>${resDef.name}</strong> <span class="synth-stats">威力×${topPair.match.estimatedPowerMul.toFixed(2)} · 时长×${topPair.match.durationScale.toFixed(2)}</span>`;
+      const statsText = `威力×${topPair.match.estimatedPowerMul.toFixed(2)} · 时长×${topPair.match.durationScale.toFixed(2)}`;
+      const key = `pair|${modeTag}|${defA.name}|${defB.name}|${resDef.name}|${statsText}`;
+      if (key !== sn.previewKey) {
+        sn.previewKey = key;
+        sn.elPill.className = 'synth-mode-pill';
+        sn.elPill.textContent = modeTag;
+        sn.elPill.hidden = false;
+        sn.elLeadText.data = ` ${defA.name} + ${defB.name} → `;
+        sn.elHighlightStrong.textContent = resDef.name;
+        sn.elMidText.data = ' ';
+        sn.elStats.textContent = statsText;
+        sn.elStats.hidden = false;
+      }
     } else if (engine.pendingSequenceCard) {
       const seqDef = getCardDef(engine.pendingSequenceCard.defId);
-      previewHtml = `<span class="synth-mode-pill">连锁待机</span> 已蓄能 <strong>${seqDef.name}</strong>，打出下一张兼容牌将自动合成`;
-    } else {
-      previewHtml = `双模式合成：按 <strong>[C]</strong> 选两张手牌锻造，或连续打出兼容牌触发自动合成`;
-    }
-
-    this.elSynthStrip.innerHTML = `
-      <div class="synth-controls">
-        <button id="btn-synth-toggle" type="button" class="synth-btn${this.synthesisMode ? ' active' : ''}" aria-pressed="${String(this.synthesisMode)}">
-          ${this.synthesisMode ? '[C] 退出合成' : '[C] 合成模式'}
-        </button>
-        <button id="btn-synth-quick" type="button" class="synth-btn synth-btn-quick" ${topPair ? '' : 'disabled'}>
-          [V] 快捷合成${pairs.length > 0 ? ` (${pairs.length})` : ''}
-        </button>
-      </div>
-      <div id="synth-preview-text" class="synth-preview-text">${previewHtml}</div>
-    `;
-
-    const toggleBtn = this.elSynthStrip.querySelector<HTMLButtonElement>('#btn-synth-toggle');
-    toggleBtn?.addEventListener('click', () => {
-      this.toggleSynthesisMode();
-      this.syncCards(engine);
-    });
-
-    const quickBtn = this.elSynthStrip.querySelector<HTMLButtonElement>('#btn-synth-quick');
-    quickBtn?.addEventListener('click', () => {
-      if (this.callbacks.onQuickFuse()) {
-        this.synthesisMode = false;
-        this.selectedSynthUid = null;
-        this.lastDeckSig = '';
-        this.syncCards(engine);
-        this.announce('快捷合成成功！锻造牌已加入手牌。');
+      const key = `seq|${seqDef.name}`;
+      if (key !== sn.previewKey) {
+        sn.previewKey = key;
+        sn.elPill.className = 'synth-mode-pill';
+        sn.elPill.textContent = '连锁待机';
+        sn.elPill.hidden = false;
+        sn.elLeadText.data = ' 已蓄能 ';
+        sn.elHighlightStrong.textContent = seqDef.name;
+        sn.elMidText.data = '，打出下一张兼容牌将自动合成';
+        sn.elStats.hidden = true;
       }
-    });
+    } else {
+      if (sn.previewKey !== 'default') {
+        sn.previewKey = 'default';
+        sn.elPill.hidden = true;
+        sn.elLeadText.data = '双模式合成：按 ';
+        sn.elHighlightStrong.textContent = '[C]';
+        sn.elMidText.data = ' 选两张手牌锻造，或连续打出兼容牌触发自动合成';
+        sn.elStats.hidden = true;
+      }
+    }
   }
 
   private syncMagazineTelemetry(engine: GameEngine): void {
     const tac = engine.tactile;
     const hand = engine.deck.hand;
+    const mc = this.magCache;
     const isFinalRound = hand.length === 1;
-    const firstPlayableIdx = hand.findIndex((c) => engine.canPlayCard(c, false));
+    let firstPlayableIdx = -1;
+    for (let i = 0; i < hand.length; i++) {
+      if (engine.canPlayCard(hand[i], false)) {
+        firstPlayableIdx = i;
+        break;
+      }
+    }
     const chamberIdx = hand.length > 0 ? (firstPlayableIdx >= 0 ? firstPlayableIdx : 0) : -1;
 
+    let chamberText: string;
     if (chamberIdx >= 0) {
       const chamberDef = getCardDef(hand[chamberIdx].defId);
-      this.elMagChamber.textContent = isFinalRound
+      chamberText = isFinalRound
         ? `尾弹警告 · #1 ${chamberDef.name}`
         : `膛内 #${chamberIdx + 1} · ${chamberDef.name}`;
     } else {
-      this.elMagChamber.textContent = '空仓 · 换弹中';
+      chamberText = '空仓 · 换弹中';
     }
-    this.elMagChamber.classList.toggle('is-last-bullet', isFinalRound);
-    this.elMagChamber.classList.toggle('is-combo-pulse', tac.comboPulseSec > 0);
+    if (chamberText !== mc.chamberText) {
+      mc.chamberText = chamberText;
+      this.elMagChamber.textContent = chamberText;
+    }
+    if (isFinalRound !== mc.finalRound) {
+      mc.finalRound = isFinalRound;
+      this.elMagChamber.classList.toggle('is-last-bullet', isFinalRound);
+    }
+    const comboPulse = tac.comboPulseSec > 0;
+    if (comboPulse !== mc.comboPulse) {
+      mc.comboPulse = comboPulse;
+      this.elMagChamber.classList.toggle('is-combo-pulse', comboPulse);
+    }
 
     const recoilPct = Math.max(0, Math.min(100, Math.round(tac.recoilLevel * 100)));
+    if (recoilPct !== mc.recoilPct) {
+      mc.recoilPct = recoilPct;
+      this.elRecoilFill.style.width = `${recoilPct}%`;
+      this.elRecoilTrack.setAttribute('aria-valuenow', String(recoilPct));
+    }
     const band = tac.getRecoilBand();
-    this.elRecoilFill.style.width = `${recoilPct}%`;
-    this.elRecoilFill.className = `mag-recoil-fill band-${band}`;
-    this.elRecoilTrack.setAttribute('aria-valuenow', String(recoilPct));
-    this.elRecoilLabel.textContent =
-      band === 'overload' ? '过载' : band === 'kick' ? '后坐' : '稳定';
-    this.elRecoilLabel.className = `mag-gauge-state band-${band}`;
+    if (band !== mc.recoilBand) {
+      mc.recoilBand = band;
+      this.elRecoilFill.className = `mag-recoil-fill band-${band}`;
+      this.elRecoilLabel.textContent =
+        band === 'overload' ? '过载' : band === 'kick' ? '后坐' : '稳定';
+      this.elRecoilLabel.className = `mag-gauge-state band-${band}`;
+    }
 
     const reloadPct = Math.max(0, Math.min(100, Math.round(tac.reloadProgress * 100)));
-    this.elReloadFill.style.width = `${reloadPct}%`;
-    this.elReloadFill.classList.toggle('is-reloading', tac.reloadActive);
-    this.elReloadFill.classList.toggle('is-snapped', !tac.reloadActive && tac.reloadSnapFlashSec > 0);
-    this.elReloadTrack.setAttribute('aria-valuenow', String(reloadPct));
-    this.elReloadLabel.textContent = tac.reloadActive
+    if (reloadPct !== mc.reloadPct) {
+      mc.reloadPct = reloadPct;
+      this.elReloadFill.style.width = `${reloadPct}%`;
+      this.elReloadTrack.setAttribute('aria-valuenow', String(reloadPct));
+    }
+    if (tac.reloadActive !== mc.reloadActive) {
+      mc.reloadActive = tac.reloadActive;
+      this.elReloadFill.classList.toggle('is-reloading', tac.reloadActive);
+    }
+    const reloadSnapped = !tac.reloadActive && tac.reloadSnapFlashSec > 0;
+    if (reloadSnapped !== mc.reloadSnapped) {
+      mc.reloadSnapped = reloadSnapped;
+      this.elReloadFill.classList.toggle('is-snapped', reloadSnapped);
+    }
+    const reloadLabel = tac.reloadActive
       ? '换弹中'
       : tac.reloadSnapFlashSec > 0
         ? '咔嗒上膛'
         : '就绪';
+    if (reloadLabel !== mc.reloadLabel) {
+      mc.reloadLabel = reloadLabel;
+      this.elReloadLabel.textContent = reloadLabel;
+    }
   }
 
   private syncModals(engine: GameEngine): void {
