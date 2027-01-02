@@ -10,7 +10,9 @@
     "roomCount": 7,
     "enemyPool": ["vector_grunt", "prism_turret", "dash_striker", "ring_weaver", "pulse_hound", "arc_sentinel"],
     "eliteId": "shield_warden",
+    "elitePool": ["shield_warden", "prism_vanguard"],
     "bossId": "boss_order_arbiter",
+    "bossPool": ["boss_order_arbiter", "boss_prism_overseer"],
     "hazards": ["destructible_cover", "pulse_floor", "cryo_field"]
   },
   {
@@ -24,7 +26,9 @@
     "roomCount": 8,
     "enemyPool": ["vector_grunt", "prism_turret", "gear_bomber", "ring_weaver", "dash_striker", "saw_spinner", "furnace_mortar"],
     "eliteId": "rail_colossus",
+    "elitePool": ["rail_colossus", "slag_juggernaut"],
     "bossId": "boss_clockwork_architect",
+    "bossPool": ["boss_clockwork_architect", "boss_furnace_tyrant"],
     "hazards": ["conveyor", "moving_laser", "explosive_barrel"]
   },
   {
@@ -38,7 +42,9 @@
     "roomCount": 8,
     "enemyPool": ["mirror_mimic", "void_sniper", "ring_weaver", "dash_striker", "prism_turret", "phase_stalker", "prism_splitter"],
     "eliteId": "swarm_carrier",
+    "elitePool": ["swarm_carrier", "mirror_archon"],
     "bossId": "boss_twin_paradox",
+    "bossPool": ["boss_twin_paradox", "boss_chrono_weaver"],
     "hazards": ["refract_portal", "sacrifice_altar", "gravity_well"]
   },
   {
@@ -52,7 +58,9 @@
     "roomCount": 9,
     "enemyPool": ["court_enforcer", "void_sniper", "mirror_mimic", "gear_bomber", "ring_weaver", "edict_executioner", "axiom_weaver"],
     "eliteId": "law_arbiter_elite",
+    "elitePool": ["law_arbiter_elite", "verdict_inquisitor"],
     "bossId": "boss_destined_fate",
+    "bossPool": ["boss_destined_fate", "boss_axiom_sovereign"],
     "hazards": ["law_zone", "sanction_pillar", "chrono_rift"],
     "lawMod": {
       "name": "法庭超律：双倍造牌 × 高速弹幕",

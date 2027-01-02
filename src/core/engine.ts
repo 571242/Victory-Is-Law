@@ -34,6 +34,7 @@ import {
 import {
   fireBossPattern,
   getTelegraphDuration,
+  isBossPattern,
   updateBossFrame,
   type BossChoreographyContext
 } from './bossChoreography.ts';
@@ -75,7 +76,9 @@ import {
   ARENA_W,
   WALL_PAD,
   generateChapterFloor,
-  generateEndlessFloor
+  generateEndlessFloor,
+  isEndlessApexFloor,
+  pickChapterElite
 } from './levelGen.ts';
 import {
   MAGAZINE_CONFIG,
@@ -991,7 +994,13 @@ export class GameEngine {
     this.rooms = new Map([[spec.room.id, spec.room]]);
     this.enterRoom(spec.room.id, null);
     this.showBanner(
-      `永恒爬塔 · 第 ${floor} 层${spec.isBossFloor ? ' [融合 BOSS]' : ''}`,
+      `永恒爬塔 · 第 ${floor} 层${
+        spec.isBossFloor
+          ? isEndlessApexFloor(floor)
+            ? ' [融合 BOSS · APEX]'
+            : ' [融合 BOSS]'
+          : ''
+      }`,
       2.2
     );
   }
@@ -1100,6 +1109,10 @@ export class GameEngine {
 
   private spawnEnemyWave(waveIds: string[]): void {
     const count = waveIds.length;
+    const independentBossCount = waveIds.filter(
+      (id) => id.startsWith('boss_') && id !== 'boss_twin_paradox'
+    ).length;
+    let independentBossSeen = 0;
     for (let i = 0; i < count; i++) {
       const defId = waveIds[i];
       const isBoss = defId.startsWith('boss_');
@@ -1107,6 +1120,11 @@ export class GameEngine {
       const dist = isBoss ? 0 : 180 + (i % 2) * 75;
       let sx = isBoss ? ARENA_W * 0.5 : ARENA_W * 0.5 + Math.cos(angle) * dist;
       let sy = isBoss ? ARENA_H * 0.3 : ARENA_H * 0.38 + Math.sin(angle) * dist * 0.6;
+      if (isBoss && defId !== 'boss_twin_paradox' && independentBossCount > 1) {
+        const offset = (independentBossSeen - (independentBossCount - 1) * 0.5) * 260;
+        sx = ARENA_W * 0.5 + offset;
+        independentBossSeen++;
+      }
       // Ensure spawn isn't right on top of player
       if (Math.hypot(sx - this.player.x, sy - this.player.y) < 170) {
         sx = ARENA_W - this.player.x;
@@ -4855,11 +4873,10 @@ export class GameEngine {
         shoot(angle, spd * 1.18, 6.5);
         break;
       }
-      case 'boss_arbiter':
-      case 'boss_architect':
-      case 'boss_paradox':
-      case 'boss_fate':
-        fireBossPattern(e, angle, spd, voidExtra, shoot, bossCtx);
+      default:
+        if (isBossPattern(e.pattern)) {
+          fireBossPattern(e, angle, spd, voidExtra, shoot, bossCtx);
+        }
         break;
     }
   }
@@ -5873,7 +5890,7 @@ export class GameEngine {
       this.player.gold += 45;
       this.currentRoom.hazardAltarTrial = true;
       this.currentRoom.cleared = false;
-      this.spawnEnemyWave([this.chapter.eliteId]);
+      this.spawnEnemyWave([pickChapterElite(this.chapter, this.rng)]);
       this.pushAudio({ type: 'boss_warn', phase: 1 });
       this.showBanner('献祭祭坛 · 精英试炼启动：+45 金币，击破精英赢取遗物！', 2.2);
     }
