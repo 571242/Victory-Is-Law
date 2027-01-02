@@ -13,6 +13,7 @@ import {
 import { detectComboPairLinks } from '../core/tactileFeedback.ts';
 import type {
   ArchetypeId,
+  CardBallistics,
   CardDef,
   CardInstance,
   GameMode,
@@ -43,7 +44,7 @@ const ROOM_NAMES: Record<string, string> = {
   law_switch: '动态法则切换房'
 };
 
-const TRAIT_MAP: Record<string, string> = {
+const BALLISTICS_TRAIT_LABELS: Record<string, string> = {
   multishot: '扇形多弹道齐射',
   bounce: '墙壁折射弹跳',
   pierce: '贯穿穿甲',
@@ -54,6 +55,30 @@ const TRAIT_MAP: Record<string, string> = {
   homing: '自动追踪制导',
   firerate: '高射速压制'
 };
+
+/**
+ * Resolves the body description shown in `#card-tooltip`.
+ * Preserves `def.description` verbatim whenever present, falling back to a
+ * synthesized qualitative ballistics summary only when `def.description` is blank.
+ */
+export function resolveCardTooltipDescription(
+  def: CardDef,
+  ballistics: CardBallistics | null
+): string {
+  if ((def.description ?? '').trim().length > 0) {
+    return def.description;
+  }
+  if (!ballistics) {
+    return '';
+  }
+  const cues = getQualitativeBallisticsCues(ballistics);
+  const traits = (def.tags ?? [])
+    .map((t) => BALLISTICS_TRAIT_LABELS[t])
+    .filter((v): v is string => Boolean(v));
+  const traitPhrase =
+    traits.length > 0 ? `并附带${traits.slice(0, 2).join('与')}特性` : '并融入弹夹连段节奏';
+  return `以${cues.caliberLabel}规格击发，${cues.recoilLabel}、${cues.heatLabel}，${traitPhrase}。`;
+}
 
 interface AnchoredCardView {
   uid: string;
@@ -1991,21 +2016,7 @@ export class GameHud {
       tn.elBallisticCadence.textContent = cues.cadenceLabel;
     }
 
-    let displayDesc = def.description;
-    if (ballistics && !def.ballistics) {
-      const cues = getQualitativeBallisticsCues(ballistics);
-      const traits: string[] = [];
-      for (let i = 0; i < def.tags.length; i++) {
-        const mapped = TRAIT_MAP[def.tags[i]];
-        if (mapped) {
-          traits.push(mapped);
-          if (traits.length >= 2) break;
-        }
-      }
-      const traitPhrase =
-        traits.length > 0 ? `并附带${traits.join('与')}特性` : '并融入弹夹连段节奏';
-      displayDesc = `以${cues.caliberLabel}规格击发，${cues.recoilLabel}、${cues.heatLabel}，${traitPhrase}。`;
-    }
+    const displayDesc = resolveCardTooltipDescription(def, ballistics);
     if (displayDesc !== tn.descText) {
       tn.descText = displayDesc;
       tn.elDesc.textContent = displayDesc;

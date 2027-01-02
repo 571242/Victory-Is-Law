@@ -337,17 +337,30 @@ export class CanvasRenderer {
         progress:
           h.type === 'pulse_floor'
             ? (h.timer % 3.5) / 3.5
-            : h.type === 'law_zone'
-              ? engine.playerInLawZone
-                ? 1
-                : 0
-              : 0
+            : h.type === 'sanction_pillar'
+              ? (h.timer % 3.2) / 3.2
+              : h.type === 'law_zone'
+                ? engine.playerInLawZone
+                  ? 1
+                  : 0
+                : h.type === 'chrono_rift'
+                  ? engine.playerInChronoRift
+                    ? 1
+                    : 0
+                  : h.type === 'gauntlet_sigil'
+                    ? engine.playerInGauntletSigil
+                      ? 1
+                      : 0
+                    : 0
       });
-      if (h.type === 'destructible_cover' && h.hp < h.maxHp) {
+      if (
+        (h.type === 'destructible_cover' || h.type === 'sanction_pillar') &&
+        h.hp < h.maxHp
+      ) {
         const ratio = Math.max(0, h.hp / h.maxHp);
         ctx.fillStyle = '#0f172a';
         ctx.fillRect(h.x - 24, h.y - h.h / 2 - 8, 48, 4);
-        ctx.fillStyle = '#38bdf8';
+        ctx.fillStyle = h.type === 'sanction_pillar' ? '#facc15' : '#38bdf8';
         ctx.fillRect(h.x - 24, h.y - h.h / 2 - 8, 48 * ratio, 4);
       }
     }

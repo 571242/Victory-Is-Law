@@ -32,6 +32,7 @@ export const LAST_SHOT_RELIC_TRIGGER_EVENTS: readonly GameEventName[] = [
 
 export const EXTENDED_RELIC_TRIGGER_EVENTS: readonly GameEventName[] = [
   'onCardOverdraw',
+  'onCardSynthesized',
   'onCardDiscarded',
   'onChamberSwapped',
   'onChamberRotated',
