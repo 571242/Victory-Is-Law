@@ -319,6 +319,18 @@ body {
   color: #e9d5ff;
 }
 
+.mm-cell.synthesis {
+  border-color: #22d3ee;
+  background: rgba(34, 211, 238, 0.18);
+  color: #a5f3fc;
+}
+
+.mm-cell.vault {
+  border-color: #fbbf24;
+  background: rgba(251, 191, 36, 0.2);
+  color: #fef08a;
+}
+
 .relic-strip {
   display: flex;
   flex-wrap: wrap;

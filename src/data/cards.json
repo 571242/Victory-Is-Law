@@ -7705,5 +7705,398 @@
       },
       "rechargeStandardUses": 1
     }
+  },
+  {
+    "id": "forged_rotary_salvo",
+    "name": "锻造·轮转弹幕炮",
+    "nameEn": "Forged Rotary Salvo",
+    "lifecycle": "EPHEMERAL",
+    "category": "ATTACK_MOD",
+    "archetype": "universal",
+    "subArchetype": "magazine",
+    "rarity": "epic",
+    "cost": 1,
+    "expireInPlays": 2,
+    "recoilWeight": 0.24,
+    "spriteId": "card_forged_rotary_salvo",
+    "description": "【锻造爆发·弹匣】连射 3 发穿透轮转光弹，2.5 秒内提供 +1 弹道（受锻造时长缩放）。",
+    "tags": [
+      "synthesis",
+      "forged",
+      "magazine",
+      "barrage",
+      "pierce"
+    ],
+    "overlimitScalable": true,
+    "effects": {
+      "fireProjectile": {
+        "count": 3,
+        "damageMul": 0.82,
+        "speed": 740,
+        "spreadDeg": 24,
+        "radius": 5.5,
+        "pierce": 1,
+        "spriteId": "proj_forged_rotary"
+      },
+      "addAttackMod": {
+        "durationSec": 2,
+        "bonusProjectiles": 1
+      }
+    }
+  },
+  {
+    "id": "forged_overdraw_tempest",
+    "name": "锻造·超载风暴核",
+    "nameEn": "Forged Overdraw Tempest",
+    "lifecycle": "EPHEMERAL",
+    "category": "DIRECT_STRIKE",
+    "archetype": "universal",
+    "subArchetype": "overdraw",
+    "rarity": "law",
+    "cost": 0,
+    "expireInPlays": 4,
+    "recoilWeight": 0.16,
+    "spriteId": "card_forged_overdraw_tempest",
+    "description": "【锻造爆发·爆牌】0 费倾泻 5 发高压电弧弹并触发链式雷暴，回复能量并衍生 2 张 0 费临时火力牌。",
+    "tags": [
+      "synthesis",
+      "forged",
+      "overdraw",
+      "volatile",
+      "infinite_fire"
+    ],
+    "overlimitScalable": true,
+    "effects": {
+      "fireProjectile": {
+        "count": 5,
+        "damageMul": 1.15,
+        "speed": 740,
+        "spreadDeg": 28,
+        "radius": 6,
+        "split": 1,
+        "spriteId": "proj_forged_overdraw"
+      },
+      "directStrike": {
+        "kind": "chain_lightning",
+        "damageMul": 1.8,
+        "radius": 260,
+        "targets": 4
+      },
+      "generateEphemeral": {
+        "count": 2,
+        "pool": "overdraw"
+      },
+      "gainEnergy": 1.5
+    }
+  },
+  {
+    "id": "forged_final_reckoning",
+    "name": "锻造·末发终焉弹",
+    "nameEn": "Forged Final Reckoning",
+    "lifecycle": "STANDARD",
+    "category": "DIRECT_STRIKE",
+    "archetype": "universal",
+    "subArchetype": "last_shot",
+    "rarity": "law",
+    "cost": 0,
+    "maxUses": 4,
+    "recoilWeight": 0.24,
+    "spriteId": "card_forged_final_reckoning",
+    "description": "【锻造常驻·末发】0 费打出高贯通终焉弹幕与处决光束，叠加 +3 裁决印并抽 2 张牌延续末发循环。",
+    "tags": [
+      "synthesis",
+      "forged",
+      "last_shot",
+      "burst",
+      "verdict"
+    ],
+    "overlimitScalable": true,
+    "effects": {
+      "fireProjectile": {
+        "count": 4,
+        "damageMul": 1.25,
+        "speed": 790,
+        "spreadDeg": 16,
+        "radius": 6.5,
+        "pierce": 2,
+        "spriteId": "proj_forged_reckoning"
+      },
+      "directStrike": {
+        "kind": "execute_beam",
+        "damageMul": 2.4,
+        "radius": 340,
+        "targets": 2
+      },
+      "verdictCharge": {
+        "stacks": 3,
+        "multPerStack": 0.35
+      },
+      "drawCards": 2
+    }
+  },
+  {
+    "id": "growth_hive_brood",
+    "name": "育群生长无人机",
+    "nameEn": "Brood Growth Drone",
+    "lifecycle": "STANDARD",
+    "category": "SUMMON",
+    "archetype": "swarm",
+    "subArchetype": "growth",
+    "rarity": "common",
+    "cost": 1,
+    "maxUses": 8,
+    "recoilWeight": 0.14,
+    "spriteId": "card_growth_hive_brood",
+    "description": "部署 1 架协同无人机并令本卡永久 +1 成长层（击杀亦可成长），成长层数持续增幅护盾与火力。",
+    "tags": [
+      "growth",
+      "swarm",
+      "summon",
+      "scaling"
+    ],
+    "overlimitScalable": true,
+    "effects": {
+      "summon": {
+        "summonType": "drone",
+        "count": 1,
+        "hp": 85,
+        "damageMul": 0.72,
+        "fireInterval": 0.6,
+        "ttl": 14,
+        "inheritMods": true,
+        "spriteId": "summon_drone"
+      },
+      "cardGrowth": {
+        "target": "self",
+        "stacks": 1,
+        "maxStacks": 25,
+        "growOnKill": 1,
+        "shieldPerStack": 1
+      },
+      "statSurvive": {
+        "shield": 5
+      }
+    }
+  },
+  {
+    "id": "growth_chitin_turret",
+    "name": "甲壳成长炮台",
+    "nameEn": "Chitin Growth Turret",
+    "lifecycle": "STANDARD",
+    "category": "SUMMON",
+    "archetype": "swarm",
+    "subArchetype": "growth",
+    "rarity": "rare",
+    "cost": 1,
+    "maxUses": 7,
+    "recoilWeight": 0.18,
+    "spriteId": "card_growth_chitin_turret",
+    "description": "架设 1 座重装甲炮台并获得 8 护盾，同时使本卡永久 +2 成长层（每层附带护盾加成）。",
+    "tags": [
+      "growth",
+      "swarm",
+      "summon",
+      "shield"
+    ],
+    "overlimitScalable": true,
+    "effects": {
+      "summon": {
+        "summonType": "turret",
+        "count": 1,
+        "hp": 125,
+        "damageMul": 0.84,
+        "fireInterval": 0.56,
+        "ttl": 16,
+        "inheritMods": true,
+        "spriteId": "summon_turret"
+      },
+      "cardGrowth": {
+        "target": "self",
+        "stacks": 2,
+        "maxStacks": 25,
+        "shieldPerStack": 2
+      },
+      "statSurvive": {
+        "shield": 8
+      }
+    }
+  },
+  {
+    "id": "growth_verdict_sprout",
+    "name": "裁决萌芽光矢",
+    "nameEn": "Verdict Sprout Bolt",
+    "lifecycle": "STANDARD",
+    "category": "ATTACK_MOD",
+    "archetype": "verdict",
+    "subArchetype": "growth",
+    "rarity": "rare",
+    "cost": 1,
+    "maxUses": 9,
+    "recoilWeight": 0.16,
+    "spriteId": "card_growth_verdict_sprout",
+    "description": "发射 2 发追踪穿透光矢并回复 +12 子弹时间，本卡每次打出永久 +1 成长层并击杀成长。",
+    "tags": [
+      "growth",
+      "verdict",
+      "projectile",
+      "scaling"
+    ],
+    "overlimitScalable": true,
+    "effects": {
+      "fireProjectile": {
+        "count": 2,
+        "damageMul": 1.08,
+        "speed": 700,
+        "spreadDeg": 12,
+        "radius": 6,
+        "homing": 3.2,
+        "pierce": 1,
+        "spriteId": "proj_forged_worldtree"
+      },
+      "cardGrowth": {
+        "target": "self",
+        "stacks": 1,
+        "maxStacks": 30,
+        "growOnKill": 1
+      },
+      "verdictCharge": {
+        "stacks": 2,
+        "multPerStack": 0.25
+      },
+      "gainBulletTime": 12
+    }
+  },
+  {
+    "id": "point_swarm_beacon",
+    "name": "蜂群蓄点信标",
+    "nameEn": "Swarm Point Beacon",
+    "lifecycle": "STANDARD",
+    "category": "SUMMON",
+    "archetype": "swarm",
+    "subArchetype": "point_stack",
+    "rarity": "common",
+    "cost": 1,
+    "maxUses": 9,
+    "recoilWeight": 0.15,
+    "spriteId": "card_point_swarm_beacon",
+    "description": "派出 2 只自爆甲虫突袭目标，同时叠加 +2 层可消耗点数并回复 +8 子弹时间。",
+    "tags": [
+      "point_stack",
+      "swarm",
+      "summon",
+      "charge"
+    ],
+    "overlimitScalable": true,
+    "effects": {
+      "summon": {
+        "summonType": "kamikaze",
+        "count": 2,
+        "hp": 60,
+        "damageMul": 1.15,
+        "fireInterval": 0.8,
+        "ttl": 10,
+        "inheritMods": true,
+        "spriteId": "summon_beetle"
+      },
+      "verdictCharge": {
+        "stacks": 2,
+        "multPerStack": 0.25
+      },
+      "gainBulletTime": 8
+    }
+  },
+  {
+    "id": "point_hive_volley",
+    "name": "蜂巢点数齐射",
+    "nameEn": "Hive Point Volley",
+    "lifecycle": "STANDARD",
+    "category": "DIRECT_STRIKE",
+    "archetype": "swarm",
+    "subArchetype": "point_stack",
+    "rarity": "rare",
+    "cost": 1,
+    "maxUses": 7,
+    "recoilWeight": 0.18,
+    "spriteId": "card_point_hive_volley",
+    "description": "消耗最多 4 层点数齐射 3 发追踪蜂群光弹（每点 +18% 伤害与 +3 护盾），并部署 1 架无人机。",
+    "tags": [
+      "point_stack",
+      "swarm",
+      "burst",
+      "shield"
+    ],
+    "overlimitScalable": true,
+    "effects": {
+      "spendPoints": {
+        "maxSpend": 4,
+        "minSpend": 1,
+        "damageMulPerPoint": 0.18,
+        "shieldPerPoint": 3
+      },
+      "fireProjectile": {
+        "count": 3,
+        "damageMul": 0.9,
+        "speed": 690,
+        "spreadDeg": 20,
+        "radius": 6,
+        "homing": 3.5,
+        "spriteId": "proj_point_prism"
+      },
+      "summon": {
+        "summonType": "drone",
+        "count": 1,
+        "hp": 75,
+        "damageMul": 0.72,
+        "fireInterval": 0.62,
+        "ttl": 12,
+        "inheritMods": true,
+        "spriteId": "summon_drone"
+      }
+    }
+  },
+  {
+    "id": "point_ballistic_tally",
+    "name": "弹道计点连发",
+    "nameEn": "Ballistic Point Tally",
+    "lifecycle": "STANDARD",
+    "category": "ATTACK_MOD",
+    "archetype": "barrage",
+    "subArchetype": "point_stack",
+    "rarity": "common",
+    "cost": 1,
+    "maxUses": 9,
+    "recoilWeight": 0.16,
+    "spriteId": "card_point_ballistic_tally",
+    "description": "连射 3 发高速光弹并获得 6 护盾，叠加 +2 层点数并抽 1 张牌，5 秒内攻击附带 +1 弹道。",
+    "tags": [
+      "point_stack",
+      "barrage",
+      "charge",
+      "draw"
+    ],
+    "overlimitScalable": true,
+    "effects": {
+      "fireProjectile": {
+        "count": 3,
+        "damageMul": 1.1,
+        "speed": 720,
+        "spreadDeg": 16,
+        "radius": 5.5,
+        "pierce": 1,
+        "spriteId": "proj_player_bolt"
+      },
+      "verdictCharge": {
+        "stacks": 2,
+        "multPerStack": 0.25
+      },
+      "addAttackMod": {
+        "durationSec": 5,
+        "bonusProjectiles": 1
+      },
+      "statSurvive": {
+        "shield": 6
+      },
+      "drawCards": 1
+    }
   }
 ]

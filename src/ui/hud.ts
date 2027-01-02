@@ -189,7 +189,9 @@ const ROOM_NAMES: Record<string, string> = {
   boss: '章末 BOSS 房',
   gauntlet: '双精英车轮战房',
   forge_altar: '卡牌锻造祭坛',
-  law_switch: '动态法则切换房'
+  law_switch: '动态法则切换房',
+  synthesis_bench: '合成工作台',
+  vault: '秘藏保险库'
 };
 
 const BALLISTICS_TRAIT_LABELS: Record<string, string> = {
@@ -2540,6 +2542,12 @@ export class GameHud {
           } else if (r.type === 'law_switch') {
             div.classList.add('law');
             div.textContent = '⚖';
+          } else if (r.type === 'synthesis_bench') {
+            div.classList.add('synthesis');
+            div.textContent = '⚗';
+          } else if (r.type === 'vault') {
+            div.classList.add('vault');
+            div.textContent = '❖';
           } else if (r.type === 'elite') {
             div.textContent = 'E';
           } else if (r.cleared) {

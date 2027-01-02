@@ -67,9 +67,9 @@ describe('Sub-Archetype Synthesis & Persistent Forged Cards', () => {
       }
     }
 
-    expect(totalCards).toBe(60);
-    expect(totalPairs).toBe(198);
-    expect(matchedPairs).toBe(198);
+    expect(totalCards).toBe(66);
+    expect(totalPairs).toBe(240);
+    expect(matchedPairs).toBe(240);
   });
 
   it('defines 8 explicit named sub-archetype recipes and 8 high-priority tag rules that resolve deterministically', () => {

@@ -101,6 +101,8 @@ import {
   buildForgeAltarOptions,
   buildHazardAltarOptions,
   buildLawSwitchOptions,
+  buildSynthesisBenchOptions,
+  buildVaultOptions,
   findAltarLawPactById,
   findBattlefieldLawById
 } from './roomEvents.ts';
@@ -293,8 +295,13 @@ export class GameEngine {
   public playerInGauntletSigil = false;
   public playerInChronoRift = false;
   private chronoRiftVerdictAcc = 0;
-  private activeRewardSource: 'room_clear' | 'forge_altar' | 'law_switch' | 'hazard_altar' =
-    'room_clear';
+  private activeRewardSource:
+    | 'room_clear'
+    | 'forge_altar'
+    | 'law_switch'
+    | 'hazard_altar'
+    | 'synthesis_bench'
+    | 'vault' = 'room_clear';
   private btHeartbeatTimer = 0;
   private readonly statsScratch: ComputedPlayerStats = {
     damageMul: 1,
@@ -4133,6 +4140,18 @@ export class GameEngine {
           this.currentRoom.specialResolved = true;
           this.openLawSwitchChoice();
         }
+      } else if (h.type === 'synthesis_bench_prop' && !h.used) {
+        if (Math.hypot(this.player.x - h.x, this.player.y - h.y) <= h.radius + this.player.radius) {
+          h.used = true;
+          this.currentRoom.specialResolved = true;
+          this.openSynthesisBenchChoice();
+        }
+      } else if (h.type === 'vault_prop' && !h.used) {
+        if (Math.hypot(this.player.x - h.x, this.player.y - h.y) <= h.radius + this.player.radius) {
+          h.used = true;
+          this.currentRoom.specialResolved = true;
+          this.openVaultChoice();
+        }
       }
     }
     this.playerInLawZone = insideLawZone;
@@ -5642,6 +5661,18 @@ export class GameEngine {
     this.phase = 'reward';
   }
 
+  public openSynthesisBenchChoice(): void {
+    this.activeRewardSource = 'synthesis_bench';
+    this.rewards = buildSynthesisBenchOptions(this.chapterIndex);
+    this.phase = 'reward';
+  }
+
+  public openVaultChoice(): void {
+    this.activeRewardSource = 'vault';
+    this.rewards = buildVaultOptions(this.chapterIndex);
+    this.phase = 'reward';
+  }
+
   private pickWeightedRelics(
     candidates: readonly RelicDef[],
     count: number,
@@ -5860,39 +5891,193 @@ export class GameEngine {
     } else if (choice.kind === 'upgrade') {
       upgradeRandomCards(this.deck, 2, this.rng, true);
     } else if (choice.kind === 'forge_upgrade') {
-      this.player.hp = Math.max(1, this.player.hp - 10);
-      upgradeRandomCards(this.deck, 1, this.rng, false);
-      this.showBanner('锻造祭坛：-10 HP，1 张卡牌永久强化！', 2.0);
+      if (choice.refId === 'forge_ch2_upgrade') {
+        this.player.hp = Math.max(1, this.player.hp - 12);
+        upgradeRandomCards(this.deck, 2, this.rng, false);
+        this.showBanner('工坊熔炉 · 炽铁双锻：-12 HP，2 张卡牌永久强化！', 2.0);
+      } else if (choice.refId === 'forge_ch3_upgrade') {
+        this.player.hp = Math.max(1, this.player.hp - 10);
+        upgradeRandomCards(this.deck, 1, this.rng, true);
+        this.showBanner('镜殿星砧 · 折光超限：-10 HP，1 张卡牌叠加超限层数！', 2.0);
+      } else if (choice.refId === 'forge_ch4_upgrade') {
+        this.player.hp = Math.max(1, this.player.hp - 12);
+        upgradeRandomCards(this.deck, 2, this.rng, true);
+        this.showBanner('终焉圣锻 · 敕令双超限：-12 HP，2 张卡牌叠加超限层数！', 2.0);
+      } else {
+        this.player.hp = Math.max(1, this.player.hp - 10);
+        upgradeRandomCards(this.deck, 1, this.rng, false);
+        this.player.shield = Math.min(this.player.maxHp * 1.5, this.player.shield + 18);
+        this.showBanner('霓虹锻台 · 血淬强化：-10 HP，1 张卡牌强化并获 +18 护盾！', 2.0);
+      }
     } else if (choice.kind === 'forge_transform') {
       this.player.hp = Math.max(1, this.player.hp - 8);
-      this.transformOneCardAtForge();
+      if (choice.refId === 'forge_ch2_transform') {
+        this.transformOneCardAtForge({ bonusUpgrade: true });
+      } else if (choice.refId === 'forge_ch3_transform') {
+        this.transformOneCardAtForge();
+        this.player.maxEnergy = Math.min(12, Number((this.player.maxEnergy + 0.5).toFixed(2)));
+        this.player.energy = this.player.maxEnergy;
+        this.showBanner('镜殿星砧 · 镜像嬗变：能量上限 +0.5 并回满能量！', 2.0);
+      } else if (choice.refId === 'forge_ch4_transform') {
+        this.transformOneCardAtForge({ minRarity: 'epic' });
+        this.player.verdictStacks = Math.min(20, this.player.verdictStacks + 4);
+        this.showBanner('终焉圣锻 · 公理重塑：升格史诗/法则牌并获 +4 裁决点数！', 2.0);
+      } else {
+        this.transformOneCardAtForge();
+        this.player.bulletTime = Math.min(this.player.maxBulletTime, this.player.bulletTime + 15);
+      }
     } else if (choice.kind === 'forge_recharge') {
-      rechargeStandardCardUses(this.deck, 3);
-      this.player.baseDamage = safeAdd(this.player.baseDamage, 1);
-      this.showBanner('锻造祭坛：全牌库耐久 +3，基础攻击 +1！', 2.0);
+      if (choice.refId === 'forge_ch2_recharge') {
+        rechargeStandardCardUses(this.deck, 5);
+        this.player.baseDamage = safeAdd(this.player.baseDamage, 1);
+        this.player.gold += 18;
+        this.showBanner('工坊熔炉 · 润滑检修：全牌库耐久 +5，基础攻击 +1，+18 金币！', 2.0);
+      } else if (choice.refId === 'forge_ch3_recharge') {
+        rechargeStandardCardUses(this.deck, 3);
+        this.player.baseDamage = safeAdd(this.player.baseDamage, 2);
+        this.player.maxHp += 10;
+        this.player.hp = Math.min(this.player.maxHp, this.player.hp + 10);
+        this.showBanner('镜殿星砧 · 虚空回充：耐久 +3，攻击 +2，生命上限 +10！', 2.0);
+      } else if (choice.refId === 'forge_ch4_recharge') {
+        rechargeStandardCardUses(this.deck, 6);
+        this.player.baseDamage = safeAdd(this.player.baseDamage, 3);
+        this.player.shield = Math.min(this.player.maxHp * 1.5, this.player.shield + 25);
+        this.showBanner('终焉圣锻 · 圣律回溯：耐久 +6，攻击 +3，+25 护盾！', 2.0);
+      } else {
+        rechargeStandardCardUses(this.deck, 3);
+        this.player.baseDamage = safeAdd(this.player.baseDamage, 1);
+        this.player.moveSpeed = Math.min(460, this.player.moveSpeed + 10);
+        this.showBanner('霓虹锻台 · 脉冲充能：耐久 +3，基础攻击 +1，移速 +10！', 2.0);
+      }
     } else if (choice.kind === 'law_switch') {
       const law = findBattlefieldLawById(choice.refId);
       this.activeBattlefieldLaw = law;
       this.currentRoom.lawLabel = law.name;
       this.showBanner(`战场律令已切换：${law.name}`, 2.2);
     } else if (choice.kind === 'altar_blood_forge') {
-      this.player.hp = Math.max(15, this.player.hp - 15);
-      this.player.gold += 35;
-      upgradeRandomCards(this.deck, 2, this.rng);
-      this.showBanner('献祭祭坛 · 血铸锻造：-15 HP，+35 金币，2 张牌强化！', 2.1);
+      if (choice.refId === 'altar_ch2_blood_forge') {
+        this.player.hp = Math.max(15, this.player.hp - 15);
+        this.player.gold += 55;
+        upgradeRandomCards(this.deck, 2, this.rng, false);
+        rechargeStandardCardUses(this.deck, 3);
+        this.showBanner('工坊献祭坛 · 熔渣血铸：-15 HP，+55 金币，2 张牌强化并全库耐久 +3！', 2.1);
+      } else if (choice.refId === 'altar_ch3_blood_forge') {
+        this.player.hp = Math.max(15, this.player.hp - 15);
+        this.player.gold += 40;
+        upgradeRandomCards(this.deck, 2, this.rng, true);
+        this.player.bulletTime = Math.min(this.player.maxBulletTime, this.player.bulletTime + 20);
+        this.showBanner('镜殿献祭坛 · 虚空血铸：-15 HP，+40 金币，2 张牌超限，+20 子弹时间！', 2.1);
+      } else if (choice.refId === 'altar_ch4_blood_forge') {
+        this.player.hp = Math.max(15, this.player.hp - 18);
+        this.player.gold += 60;
+        upgradeRandomCards(this.deck, 3, this.rng, false);
+        this.player.baseDamage = safeAdd(this.player.baseDamage, 2);
+        this.showBanner('法庭献祭坛 · 圣血锻造：-18 HP，+60 金币，3 张牌强化，基础攻击 +2！', 2.1);
+      } else {
+        this.player.hp = Math.max(15, this.player.hp - 15);
+        this.player.gold += 35;
+        upgradeRandomCards(this.deck, 2, this.rng, false);
+        this.player.shield = Math.min(this.player.maxHp * 1.5, this.player.shield + 20);
+        this.showBanner('回廊献祭坛 · 霓虹血铸：-15 HP，+35 金币，2 张牌强化，+20 护盾！', 2.1);
+      }
     } else if (choice.kind === 'altar_law_pact') {
       this.player.hp = Math.max(15, this.player.hp - 10);
       const pact = findAltarLawPactById(choice.refId);
       this.activeLawMod = pact;
       this.currentRoom.lawLabel = pact.name;
+      if (pact.id === 'altar_foundry_slag_pact') {
+        this.player.gold += 20;
+      } else if (pact.id === 'altar_void_prism_pact') {
+        this.player.bulletTime = Math.min(this.player.maxBulletTime, this.player.bulletTime + 25);
+      } else if (pact.id === 'altar_final_verdict_pact') {
+        this.player.verdictStacks = Math.min(20, this.player.verdictStacks + 3);
+        this.player.shield = Math.min(this.player.maxHp * 1.5, this.player.shield + 15);
+      } else {
+        this.player.shield = Math.min(this.player.maxHp * 1.5, this.player.shield + 10);
+      }
       this.showBanner(`献祭祭坛 · 律法改写：${pact.name}`, 2.2);
     } else if (choice.kind === 'altar_elite_trial') {
-      this.player.gold += 45;
+      if (choice.refId === 'altar_ch2_elite_trial') {
+        this.player.gold += 60;
+        upgradeRandomCards(this.deck, 1, this.rng, false);
+      } else if (choice.refId === 'altar_ch3_elite_trial') {
+        this.player.gold += 50;
+        this.player.energy = this.player.maxEnergy;
+        this.player.bulletTime = Math.min(this.player.maxBulletTime, this.player.bulletTime + 30);
+      } else if (choice.refId === 'altar_ch4_elite_trial') {
+        this.player.gold += 75;
+        this.player.baseDamage = safeAdd(this.player.baseDamage, 2);
+        this.player.verdictStacks = Math.min(20, this.player.verdictStacks + 3);
+      } else {
+        this.player.gold += 45;
+        this.player.shield = Math.min(this.player.maxHp * 1.5, this.player.shield + 20);
+      }
       this.currentRoom.hazardAltarTrial = true;
       this.currentRoom.cleared = false;
       this.spawnEnemyWave([pickChapterElite(this.chapter, this.rng)]);
       this.pushAudio({ type: 'boss_warn', phase: 1 });
-      this.showBanner('献祭祭坛 · 精英试炼启动：+45 金币，击破精英赢取遗物！', 2.2);
+      this.showBanner('献祭祭坛 · 精英试炼启动：击破精英赢取高阶遗物！', 2.2);
+    } else if (choice.kind === 'bench_fuse') {
+      this.resolveSynthesisBenchFuse();
+    } else if (choice.kind === 'bench_catalyst') {
+      const cost = choice.costGold ?? 18;
+      if (this.player.gold >= cost) {
+        this.player.gold -= cost;
+      }
+      const catalysts = CARDS.filter(
+        (c) =>
+          !c.tags.includes('forged') &&
+          (c.lifecycle === 'STANDARD' || c.lifecycle === 'SPECIAL') &&
+          (c.tags.includes('catalyst') || c.tags.includes('material'))
+      );
+      if (catalysts.length > 0) {
+        const picked = this.rng.pick(catalysts);
+        addCardToDeck(this.deck, picked.id);
+        this.player.shield = Math.min(this.player.maxHp * 1.5, this.player.shield + 15);
+        this.showBanner(`合成工作台：获得【${picked.name}】与 +15 护盾！`, 2.0);
+      }
+    } else if (choice.kind === 'bench_empower') {
+      const allDeck = [...this.deck.hand, ...this.deck.drawPile, ...this.deck.discardPile];
+      const synthCards = allDeck.filter((c) => {
+        const def = getCardDef(c.defId);
+        return def.tags.includes('forged') || def.tags.includes('synthesis');
+      });
+      if (synthCards.length > 0) {
+        for (const c of synthCards.slice(0, 2)) {
+          c.upgradeLevel += 1;
+          if (c.maxUses !== null) {
+            c.maxUses += 2;
+            c.remainingUses = (c.remainingUses ?? 0) + 2;
+          }
+        }
+      } else {
+        upgradeRandomCards(this.deck, 1, this.rng, false);
+      }
+      rechargeStandardCardUses(this.deck, 3);
+      this.showBanner('合成工作台 · 锻造共鸣：合成体系强化并全牌库耐久 +3！', 2.0);
+    } else if (choice.kind === 'vault_relic_wager') {
+      const cost = choice.costGold ?? 25;
+      if (this.player.gold >= cost) {
+        this.player.gold -= cost;
+      } else {
+        this.player.hp = Math.max(15, this.player.hp - 14);
+      }
+      const owned = new Set(this.player.relics.map((r) => r.id));
+      const pool = RELICS.filter((r) => !r.overlimit && !owned.has(r.id));
+      const picked = this.pickAffinityRelics(pool.length > 0 ? pool : RELICS.filter((r) => !r.overlimit), 1);
+      if (picked[0]) {
+        this.grantRelic(picked[0].id);
+        this.showBanner(`秘藏保险库 · 遗物豪赌：获得【${picked[0].name}】！`, 2.2);
+      }
+    } else if (choice.kind === 'vault_forged_wager') {
+      this.player.hp = Math.max(15, this.player.hp - 12);
+      upgradeRandomCards(this.deck, 2, this.rng, true);
+      this.player.shield = Math.min(this.player.maxHp * 1.5, this.player.shield + 30);
+      this.showBanner('秘藏保险库 · 超限密匣：-12 HP，2 张牌超限强化并获 +30 护盾！', 2.1);
+    } else if (choice.kind === 'vault_safe_cache') {
+      this.player.gold += 25;
+      this.player.hp = Math.min(this.player.maxHp, this.player.hp + 20);
+      this.showBanner('秘藏保险库 · 应急补给：+25 金币，回复 20 HP！', 2.0);
     }
 
     const rewardSource = this.activeRewardSource;
@@ -5934,12 +6119,57 @@ export class GameEngine {
     }
   }
 
-  private transformOneCardAtForge(): void {
+  private resolveSynthesisBenchFuse(): void {
+    const allPiles: Array<{ pile: CardInstance[]; card: CardInstance }> = [
+      ...this.deck.hand.map((card) => ({ pile: this.deck.hand, card })),
+      ...this.deck.drawPile.map((card) => ({ pile: this.deck.drawPile, card })),
+      ...this.deck.discardPile.map((card) => ({ pile: this.deck.discardPile, card }))
+    ];
+    for (let i = 0; i < allPiles.length; i++) {
+      for (let j = i + 1; j < allPiles.length; j++) {
+        const match = resolveSynthesisMatch(allPiles[i].card, allPiles[j].card);
+        if (match) {
+          const forged = createForgedCardInstance(allPiles[i].card, allPiles[j].card, match);
+          const idxA = allPiles[i].pile.indexOf(allPiles[i].card);
+          if (idxA >= 0) allPiles[i].pile.splice(idxA, 1);
+          const idxB = allPiles[j].pile.indexOf(allPiles[j].card);
+          if (idxB >= 0) allPiles[j].pile.splice(idxB, 1);
+          this.deck.drawPile.push(forged);
+          this.stats.cardsSynthesized += 1;
+          const forgedDef = getCardDef(forged.defId);
+          this.showBanner(`合成工作台 · 定向锻造成功：【${forgedDef.name}】入库！`, 2.2);
+          return;
+        }
+      }
+    }
+    // Deterministic fallback: synthesize a persistent forged card matched to the dominant sub-archetype or universal pool
+    const dominantSub = getDominantSubArchetype(this.deck, this.player.relics);
+    const forgedPool = CARDS.filter((c) => c.tags.includes('forged'));
+    const preferred = dominantSub
+      ? forgedPool.filter((c) => c.subArchetype === dominantSub)
+      : [];
+    const fallbackDef =
+      preferred[0] ??
+      forgedPool.find((c) => c.lifecycle === 'STANDARD') ??
+      forgedPool[0];
+    if (fallbackDef) {
+      addCardToDeck(this.deck, fallbackDef.id);
+      this.stats.cardsSynthesized += 1;
+      this.showBanner(`合成工作台 · 原料铸造：【${fallbackDef.name}】入库！`, 2.2);
+    }
+  }
+
+  private transformOneCardAtForge(options?: {
+    minRarity?: 'epic';
+    bonusUpgrade?: boolean;
+  }): void {
     const highTierPool = CARDS.filter(
       (c) =>
         (c.lifecycle === 'STANDARD' || c.lifecycle === 'SPECIAL') &&
         !c.tags.includes('forged') &&
-        (c.rarity === 'rare' || c.rarity === 'epic' || c.rarity === 'law') &&
+        (options?.minRarity === 'epic'
+          ? c.rarity === 'epic' || c.rarity === 'law'
+          : c.rarity === 'rare' || c.rarity === 'epic' || c.rarity === 'law') &&
         (c.archetype === this.player.archetype || c.archetype === 'universal')
     );
     if (highTierPool.length === 0) return;
@@ -5959,8 +6189,18 @@ export class GameEngine {
       }
       target.playsUntilExpire = null;
       target.killCharge = 0;
+      if (options?.bonusUpgrade) {
+        target.upgradeLevel += 1;
+        if (target.maxUses !== null) {
+          target.maxUses += 2;
+          target.remainingUses = (target.remainingUses ?? 0) + 2;
+        }
+      }
     } else {
-      addCardToDeck(this.deck, replacementDef.id);
+      const added = addCardToDeck(this.deck, replacementDef.id);
+      if (options?.bonusUpgrade) {
+        added.upgradeLevel += 1;
+      }
     }
     this.showBanner(`锻造祭坛：-8 HP，重铸为【${replacementDef.name}】！`, 2.0);
   }
@@ -6020,9 +6260,21 @@ export class GameEngine {
 
   private prepareShopInventory(): void {
     const ch = Math.max(1, this.chapterIndex);
+    const isEndless = this.mode === 'endless';
+    const endlessFloor = Math.max(1, this.endlessFloor);
+    // Bounded safeMul price scaling for Endless Mode so floor 200+ remains strictly finite
+    const endlessPriceScale = Math.min(
+      25,
+      safeMul(
+        1 + Math.min(endlessFloor - 1, 120) * 0.12,
+        1 + Math.floor(Math.min(endlessFloor, 200) / 15) * 0.08
+      )
+    );
     const chapterPriceScale =
       ch === 1 ? 1.0 : ch === 2 ? 2.25 : ch === 3 ? 3.75 : 5.25;
-    const scaleCost = (base: number): number => Math.max(10, Math.round(base * chapterPriceScale));
+    const activePriceScale = isEndless ? endlessPriceScale : chapterPriceScale;
+    const scaleCost = (base: number): number =>
+      Math.max(10, Math.round(safeMul(base, activePriceScale)));
 
     const candidates = CARDS.filter(
       (c) =>
@@ -6102,8 +6354,57 @@ export class GameEngine {
       }))
     ];
 
+    // Endless-specific stock: overlimit upgrades, overlimit law relics, and synthesis catalysts
+    if (isEndless) {
+      const overlimitRelics = RELICS.filter((r) => r.overlimit);
+      const [pickOverlimit] = this.pickWeightedRelics(
+        overlimitRelics,
+        1,
+        dominantSub,
+        false
+      );
+      items.push({
+        id: 'shop_endless_overlimit_upgrade',
+        kind: 'upgrade',
+        title: '爬塔超限强化炉',
+        subtitle: `第 ${endlessFloor} 层特供 · 随机 2 张牌叠加超限层数`,
+        description: '永久为 2 张卡牌叠加超限层数，显著拔高永恒爬塔后期输出上限。',
+        rarity: 'law',
+        refId: 'endless_overlimit_upgrade',
+        costGold: scaleCost(48)
+      });
+      if (pickOverlimit) {
+        items.push({
+          id: `shop_endless_overlimit_${pickOverlimit.id}`,
+          kind: 'overlimit',
+          title: `超限法则 · ${pickOverlimit.name}`,
+          subtitle: `第 ${endlessFloor} 层无限叠加法则`,
+          description: pickOverlimit.description,
+          rarity: 'law',
+          refId: pickOverlimit.id,
+          costGold: scaleCost(64)
+        });
+      }
+      const catalystPool = candidates.filter(
+        (c) => c.tags.includes('catalyst') || c.tags.includes('material')
+      );
+      if (catalystPool.length > 0) {
+        const pickCatalyst = catalystPool[this.rng.int(0, catalystPool.length - 1)];
+        items.push({
+          id: `shop_endless_catalyst_${pickCatalyst.id}`,
+          kind: 'card',
+          title: `合成催化 · ${pickCatalyst.name}`,
+          subtitle: '永恒工坊催化素材 · 触发双牌锻造',
+          description: pickCatalyst.description,
+          rarity: pickCatalyst.rarity,
+          refId: pickCatalyst.id,
+          costGold: scaleCost(28)
+        });
+      }
+    }
+
     // Late-chapter high-cost gold sinks (Chapters 2-4): Master Forge & Relic Vault
-    if (ch >= 2) {
+    if (!isEndless && ch >= 2) {
       const owned = new Set(this.player.relics.map((r) => r.id));
       const relicPool = RELICS.filter((r) => !r.overlimit && !owned.has(r.id));
       const isRelicArchetypeMatch = (r: RelicDef): boolean =>
@@ -6174,11 +6475,16 @@ export class GameEngine {
     } else if (item.kind === 'recharge') {
       rechargeStandardCardUses(this.deck, 4);
     } else if (item.kind === 'upgrade') {
-      upgradeRandomCards(this.deck, 2, this.rng);
+      upgradeRandomCards(
+        this.deck,
+        2,
+        this.rng,
+        item.refId === 'endless_overlimit_upgrade'
+      );
     } else if (item.kind === 'forge_upgrade') {
       upgradeRandomCards(this.deck, 3, this.rng);
       rechargeStandardCardUses(this.deck, 2);
-    } else if (item.kind === 'relic') {
+    } else if (item.kind === 'relic' || item.kind === 'overlimit') {
       this.grantRelic(item.refId);
     } else if (item.kind === 'card') {
       addCardToDeck(this.deck, item.refId);

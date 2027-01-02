@@ -161,9 +161,63 @@
       "durationScale": 1.5,
       "powerBonus": 0.25,
       "description": "蓄点棱镜弹 + 点数倾泻炮 → 锻造·主权清算典（常驻点数爆发）"
+    },
+    {
+      "id": "recipe_pillar_magazine",
+      "name": "轮转弹匣熔铸",
+      "inputs": ["mag_twin_feeder", "mag_nova_finisher"],
+      "resultCardId": "forged_rotary_salvo",
+      "durationScale": 1.4,
+      "powerBonus": 0.16,
+      "description": "双联供弹器 + 新星终结弹 → 锻造·轮转弹幕炮（弹匣穿透齐射）"
+    },
+    {
+      "id": "recipe_pillar_overdraw",
+      "name": "爆牌超载核熔",
+      "inputs": ["overdraw_spark_conduit", "overdraw_chain_detonator"],
+      "resultCardId": "forged_overdraw_tempest",
+      "durationScale": 1.45,
+      "powerBonus": 0.26,
+      "description": "火花过载导管 + 链式爆牌雷管 → 锻造·超载风暴核（链式雷暴与衍生倾泻）"
+    },
+    {
+      "id": "recipe_pillar_last_shot",
+      "name": "末发终焉共鸣",
+      "inputs": ["quick_mag_dump", "empty_chamber_protocol"],
+      "resultCardId": "forged_final_reckoning",
+      "durationScale": 1.5,
+      "powerBonus": 0.25,
+      "description": "疾速倾匣 + 空膛回填协议 → 锻造·末发终焉弹（常驻末发处决循环）"
     }
   ],
   "tagRules": [
+    {
+      "id": "tag_pillar_last_shot",
+      "name": "末发×末发流派融合",
+      "tags": ["last_shot", "last_shot"],
+      "resultCardId": "forged_final_reckoning",
+      "durationScale": 1.42,
+      "powerBonus": 0.18,
+      "priority": 123
+    },
+    {
+      "id": "tag_pillar_overdraw",
+      "name": "爆牌×爆牌流派融合",
+      "tags": ["overdraw", "overdraw"],
+      "resultCardId": "forged_overdraw_tempest",
+      "durationScale": 1.4,
+      "powerBonus": 0.18,
+      "priority": 122
+    },
+    {
+      "id": "tag_pillar_magazine",
+      "name": "引信×终结弹匣融合",
+      "tags": ["primer", "finisher"],
+      "resultCardId": "forged_rotary_salvo",
+      "durationScale": 1.35,
+      "powerBonus": 0.14,
+      "priority": 121
+    },
     {
       "id": "tag_sub_discard",
       "name": "弃牌×弃牌流派融合",
