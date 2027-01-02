@@ -7859,22 +7859,22 @@
       "summon": {
         "summonType": "drone",
         "count": 1,
-        "hp": 95,
-        "damageMul": 0.82,
-        "fireInterval": 0.56,
-        "ttl": 16,
+        "hp": 85,
+        "damageMul": 0.72,
+        "fireInterval": 0.6,
+        "ttl": 14,
         "inheritMods": true,
         "spriteId": "summon_drone"
       },
       "cardGrowth": {
         "target": "self",
         "stacks": 1,
-        "maxStacks": 30,
+        "maxStacks": 25,
         "growOnKill": 1,
-        "shieldPerStack": 2
+        "shieldPerStack": 1
       },
       "statSurvive": {
-        "shield": 8
+        "shield": 5
       }
     }
   },
@@ -7891,7 +7891,7 @@
     "maxUses": 7,
     "recoilWeight": 0.18,
     "spriteId": "card_growth_chitin_turret",
-    "description": "架设 1 座重装甲炮台并获得 12 护盾，同时使本卡永久 +2 成长层（每层附带护盾加成）。",
+    "description": "架设 1 座重装甲炮台并获得 8 护盾，同时使本卡永久 +2 成长层（每层附带护盾加成）。",
     "tags": [
       "growth",
       "swarm",
@@ -7903,21 +7903,21 @@
       "summon": {
         "summonType": "turret",
         "count": 1,
-        "hp": 140,
-        "damageMul": 0.95,
-        "fireInterval": 0.52,
-        "ttl": 18,
+        "hp": 125,
+        "damageMul": 0.84,
+        "fireInterval": 0.56,
+        "ttl": 16,
         "inheritMods": true,
         "spriteId": "summon_turret"
       },
       "cardGrowth": {
         "target": "self",
         "stacks": 2,
-        "maxStacks": 30,
-        "shieldPerStack": 3
+        "maxStacks": 25,
+        "shieldPerStack": 2
       },
       "statSurvive": {
-        "shield": 12
+        "shield": 8
       }
     }
   },
@@ -8018,7 +8018,7 @@
     "maxUses": 7,
     "recoilWeight": 0.18,
     "spriteId": "card_point_hive_volley",
-    "description": "消耗最多 4 层点数齐射 3 发追踪蜂群光弹（每点 +20% 伤害与 +4 护盾），并部署 1 架无人机。",
+    "description": "消耗最多 4 层点数齐射 3 发追踪蜂群光弹（每点 +18% 伤害与 +3 护盾），并部署 1 架无人机。",
     "tags": [
       "point_stack",
       "swarm",
@@ -8030,12 +8030,12 @@
       "spendPoints": {
         "maxSpend": 4,
         "minSpend": 1,
-        "damageMulPerPoint": 0.2,
-        "shieldPerPoint": 4
+        "damageMulPerPoint": 0.18,
+        "shieldPerPoint": 3
       },
       "fireProjectile": {
         "count": 3,
-        "damageMul": 1.05,
+        "damageMul": 0.9,
         "speed": 690,
         "spreadDeg": 20,
         "radius": 6,
@@ -8045,10 +8045,10 @@
       "summon": {
         "summonType": "drone",
         "count": 1,
-        "hp": 85,
-        "damageMul": 0.78,
-        "fireInterval": 0.58,
-        "ttl": 14,
+        "hp": 75,
+        "damageMul": 0.72,
+        "fireInterval": 0.62,
+        "ttl": 12,
         "inheritMods": true,
         "spriteId": "summon_drone"
       }
@@ -8067,7 +8067,7 @@
     "maxUses": 9,
     "recoilWeight": 0.16,
     "spriteId": "card_point_ballistic_tally",
-    "description": "连射 3 发高速光弹，叠加 +2 层点数并抽 1 张牌，4 秒内攻击附带 +1 弹道。",
+    "description": "连射 3 发高速光弹并获得 6 护盾，叠加 +2 层点数并抽 1 张牌，5 秒内攻击附带 +1 弹道。",
     "tags": [
       "point_stack",
       "barrage",
@@ -8078,7 +8078,7 @@
     "effects": {
       "fireProjectile": {
         "count": 3,
-        "damageMul": 0.96,
+        "damageMul": 1.1,
         "speed": 720,
         "spreadDeg": 16,
         "radius": 5.5,
@@ -8090,8 +8090,11 @@
         "multPerStack": 0.25
       },
       "addAttackMod": {
-        "durationSec": 4,
+        "durationSec": 5,
         "bonusProjectiles": 1
+      },
+      "statSurvive": {
+        "shield": 6
       },
       "drawCards": 1
     }

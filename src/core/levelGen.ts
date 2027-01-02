@@ -1,6 +1,6 @@
 import { CHAPTERS, ENDLESS_AFFIXES } from '../data/index.ts';
 import { safeMul, safePow } from './bignum.ts';
-import type { SeededRng } from './rng.ts';
+import { SeededRng } from './rng.ts';
 import type {
   ChapterDef,
   EndlessAffixDef,
@@ -480,7 +480,7 @@ export function generateChapterFloor(
   rng: SeededRng
 ): { chapter: ChapterDef; rooms: Map<string, RoomNode>; startId: string } {
   const chapter = CHAPTERS[Math.max(0, Math.min(CHAPTERS.length - 1, chapterIndex - 1))];
-  const targetCount = Math.max(12, chapter.roomCount + 4);
+  const baseTargetCount = Math.max(10, chapter.roomCount + 2);
 
   const coords: Array<{ gx: number; gy: number }> = [{ gx: 0, gy: 0 }];
   const occupied = new Set<string>(['0,0']);
@@ -490,7 +490,7 @@ export function generateChapterFloor(
   let maxGy = 0;
 
   let guard = 0;
-  while (coords.length < targetCount && guard < 500) {
+  while (coords.length < baseTargetCount && guard < 500) {
     guard++;
     const base = rng.pick(coords);
     const d = rng.pick(DIRS);
@@ -538,8 +538,6 @@ export function generateChapterFloor(
   assignSlot(3, 'hazard');
   assignSlot(4, 'law_switch');
   assignSlot(5, 'forge_altar');
-  assignSlot(6, 'synthesis_bench');
-  assignSlot(7, 'vault');
   assignSlot(nonStart.length - 1, 'treasure');
   assignSlot(Math.max(0, nonStart.length - 2), 'shop');
 
@@ -594,9 +592,7 @@ export function generateChapterFloor(
       type === 'treasure' ||
       type === 'shop' ||
       type === 'forge_altar' ||
-      type === 'law_switch' ||
-      type === 'synthesis_bench' ||
-      type === 'vault';
+      type === 'law_switch';
 
     rooms.set(id, {
       id,
@@ -610,6 +606,97 @@ export function generateChapterFloor(
       enemyWaveIds,
       gauntletWave,
       gauntletSecondWaveIds,
+      specialResolved: false,
+      lawLabel: chapter.lawMod?.name
+    });
+  }
+
+  // Append synthesis_bench and vault rooms using a local deterministic RNG so base/subsequent chapter RNG state is untouched
+  let layoutHash = (chapterIndex * 2654435761) >>> 0;
+  for (const c of coords) {
+    layoutHash = Math.imul(layoutHash ^ ((c.gx + 31) * 73856093) ^ ((c.gy + 31) * 19349663), 0x45d9f3b) >>> 0;
+  }
+  const extraRng = new SeededRng(layoutHash || 0x9e3779b9);
+  const extraTypes: readonly RoomType[] = ['synthesis_bench', 'vault'];
+  for (const extraType of extraTypes) {
+    let placed: { gx: number; gy: number } | null = null;
+    for (let attempt = 0; attempt < 250; attempt++) {
+      const base = extraRng.pick(coords);
+      const d = extraRng.pick(DIRS);
+      const nx = base.gx + d.dx;
+      const ny = base.gy + d.dy;
+      const key = coordKey(nx, ny);
+      if (occupied.has(key)) continue;
+      const nextMinX = Math.min(minGx, nx);
+      const nextMaxX = Math.max(maxGx, nx);
+      const nextMinY = Math.min(minGy, ny);
+      const nextMaxY = Math.max(maxGy, ny);
+      if (attempt < 200 && (nextMaxX - nextMinX >= 5 || nextMaxY - nextMinY >= 5)) {
+        continue;
+      }
+      let neighborCount = 0;
+      for (const nd of DIRS) {
+        if (occupied.has(coordKey(nx + nd.dx, ny + nd.dy))) neighborCount++;
+      }
+      if (attempt < 140 && neighborCount > 2) continue;
+      occupied.add(key);
+      placed = { gx: nx, gy: ny };
+      coords.push(placed);
+      minGx = nextMinX;
+      maxGx = nextMaxX;
+      minGy = nextMinY;
+      maxGy = nextMaxY;
+      break;
+    }
+    if (!placed) {
+      outer: for (const base of coords) {
+        for (const d of DIRS) {
+          const nx = base.gx + d.dx;
+          const ny = base.gy + d.dy;
+          const key = coordKey(nx, ny);
+          if (occupied.has(key)) continue;
+          const nextMinX = Math.min(minGx, nx);
+          const nextMaxX = Math.max(maxGx, nx);
+          const nextMinY = Math.min(minGy, ny);
+          const nextMaxY = Math.max(maxGy, ny);
+          if (nextMaxX - nextMinX < 5 && nextMaxY - nextMinY < 5) {
+            occupied.add(key);
+            placed = { gx: nx, gy: ny };
+            coords.push(placed);
+            minGx = nextMinX;
+            maxGx = nextMaxX;
+            minGy = nextMinY;
+            maxGy = nextMaxY;
+            break outer;
+          }
+        }
+      }
+    }
+    if (!placed) continue;
+
+    const id = coordKey(placed.gx, placed.gy);
+    const doors: Array<'N' | 'S' | 'E' | 'W'> = [];
+    for (const d of DIRS) {
+      const neighborId = coordKey(placed.gx + d.dx, placed.gy + d.dy);
+      const neighbor = rooms.get(neighborId);
+      if (neighbor) {
+        doors.push(d.key);
+        if (!neighbor.doors.includes(d.opp)) {
+          neighbor.doors.push(d.opp);
+        }
+      }
+    }
+
+    rooms.set(id, {
+      id,
+      gx: placed.gx,
+      gy: placed.gy,
+      type: extraType,
+      cleared: true,
+      visited: false,
+      doors,
+      hazards: generateHazardsForRoom(extraType, chapter.hazards, extraRng, id),
+      enemyWaveIds: [],
       specialResolved: false,
       lawLabel: chapter.lawMod?.name
     });
