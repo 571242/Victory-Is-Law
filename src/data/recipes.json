@@ -89,9 +89,153 @@
       "durationScale": 1.45,
       "powerBonus": 0.22,
       "description": "时滞过载 + 绝对暴击之眼 → 锻造·终焉奇点斩"
+    },
+    {
+      "id": "recipe_sub_discard",
+      "name": "熔壳弃牌共振",
+      "inputs": ["eject_shrapnel_casing", "hot_brass_overload"],
+      "resultCardId": "forged_brass_tempest",
+      "durationScale": 1.45,
+      "powerBonus": 0.22,
+      "description": "黄铜破片弹壳 + 炽热黄铜过载 → 锻造·熔壳风暴（常驻弃牌爆发）"
+    },
+    {
+      "id": "recipe_sub_swap",
+      "name": "弹膛序位熔铸",
+      "inputs": ["tactical_slide_swap", "parity_flip_barrel"],
+      "resultCardId": "forged_chamber_vortex",
+      "durationScale": 1.5,
+      "powerBonus": 0.2,
+      "description": "战术滑膛换位 + 奇偶翻转枪管 → 锻造·弹膛涡旋（常驻换位弹射）"
+    },
+    {
+      "id": "recipe_sub_chain",
+      "name": "节拍连奏共鸣",
+      "inputs": ["seq_spark_relay", "triad_resonance_arc"],
+      "resultCardId": "forged_cadence_overture",
+      "durationScale": 1.5,
+      "powerBonus": 0.22,
+      "description": "序列火花中继 + 三元共振电弧 → 锻造·连奏序曲（常驻连携律法）"
+    },
+    {
+      "id": "recipe_sub_weapon",
+      "name": "复合军械装配",
+      "inputs": ["weapon_shotgun_stance", "weapon_railgun_stance"],
+      "resultCardId": "forged_arsenal_protocol",
+      "durationScale": 1.55,
+      "powerBonus": 0.25,
+      "description": "破阵霰弹姿态 + 线性磁轨姿态 → 锻造·军械协奏协议（高穿透军械增幅）"
+    },
+    {
+      "id": "recipe_sub_backstab",
+      "name": "影步绝脊锻造",
+      "inputs": ["flank_blink_behind", "flank_spine_rend"],
+      "resultCardId": "forged_phantom_backstab",
+      "durationScale": 1.5,
+      "powerBonus": 0.24,
+      "description": "影步背袭 + 裂脊弧斩 → 锻造·幽影绝脊刃（常驻背袭必暴）"
+    },
+    {
+      "id": "recipe_sub_resurrect",
+      "name": "冥骸重铸圣典",
+      "inputs": ["revive_necro_rebuild", "revive_soul_link"],
+      "resultCardId": "forged_necropolis_reliquary",
+      "durationScale": 1.6,
+      "powerBonus": 0.22,
+      "description": "死灵重铸 + 魂链导管 → 锻造·冥骸圣匣（墓地重构与圣匣炮台）"
+    },
+    {
+      "id": "recipe_sub_growth",
+      "name": "永续育种熔炼",
+      "inputs": ["growth_ember_seed", "growth_kill_bloom"],
+      "resultCardId": "forged_worldtree_bloom",
+      "durationScale": 1.55,
+      "powerBonus": 0.24,
+      "description": "余烬生长弹 + 狩猎绽放印 → 锻造·世界树绽放（跨房永久成长）"
+    },
+    {
+      "id": "recipe_sub_point_stack",
+      "name": "主权账簿清算",
+      "inputs": ["point_focus_prism", "point_overcharge_surge"],
+      "resultCardId": "forged_sovereign_ledger",
+      "durationScale": 1.5,
+      "powerBonus": 0.25,
+      "description": "蓄点棱镜弹 + 点数倾泻炮 → 锻造·主权清算典（常驻点数爆发）"
     }
   ],
   "tagRules": [
+    {
+      "id": "tag_sub_discard",
+      "name": "弃牌×弃牌流派融合",
+      "tags": ["discard", "discard"],
+      "resultCardId": "forged_brass_tempest",
+      "durationScale": 1.38,
+      "powerBonus": 0.16,
+      "priority": 120
+    },
+    {
+      "id": "tag_sub_swap",
+      "name": "换位×换位流派融合",
+      "tags": ["swap", "swap"],
+      "resultCardId": "forged_chamber_vortex",
+      "durationScale": 1.4,
+      "powerBonus": 0.16,
+      "priority": 119
+    },
+    {
+      "id": "tag_sub_chain",
+      "name": "连携×连携流派融合",
+      "tags": ["chain", "chain"],
+      "resultCardId": "forged_cadence_overture",
+      "durationScale": 1.42,
+      "powerBonus": 0.16,
+      "priority": 118
+    },
+    {
+      "id": "tag_sub_weapon",
+      "name": "枪械×枪械流派融合",
+      "tags": ["weapon_stance", "weapon_stance"],
+      "resultCardId": "forged_arsenal_protocol",
+      "durationScale": 1.45,
+      "powerBonus": 0.18,
+      "priority": 117
+    },
+    {
+      "id": "tag_sub_backstab",
+      "name": "背袭×背袭流派融合",
+      "tags": ["backstab", "backstab"],
+      "resultCardId": "forged_phantom_backstab",
+      "durationScale": 1.42,
+      "powerBonus": 0.18,
+      "priority": 116
+    },
+    {
+      "id": "tag_sub_resurrect",
+      "name": "复活×复活流派融合",
+      "tags": ["revive", "revive"],
+      "resultCardId": "forged_necropolis_reliquary",
+      "durationScale": 1.48,
+      "powerBonus": 0.16,
+      "priority": 115
+    },
+    {
+      "id": "tag_sub_growth",
+      "name": "成长×成长流派融合",
+      "tags": ["growth", "growth"],
+      "resultCardId": "forged_worldtree_bloom",
+      "durationScale": 1.45,
+      "powerBonus": 0.18,
+      "priority": 114
+    },
+    {
+      "id": "tag_sub_point_stack",
+      "name": "点数×点数流派融合",
+      "tags": ["point_stack", "point_stack"],
+      "resultCardId": "forged_sovereign_ledger",
+      "durationScale": 1.42,
+      "powerBonus": 0.18,
+      "priority": 113
+    },
     {
       "id": "tag_pierce_burn",
       "name": "穿刺×灼烧融合",

@@ -390,6 +390,38 @@ export class RenderRegistry {
     registerPlayerProj('proj_forged_nova', '#fde047', '#f59e0b');
     registerPlayerProj('proj_forged_prism', '#67e8f9', '#22d3ee');
     registerPlayerProj('proj_forged_singularity', '#f0abfc', '#c084fc');
+    registerPlayerProj('proj_forged_brass', '#fde047', '#f59e0b');
+    registerPlayerProj('proj_forged_vortex', '#67e8f9', '#0ea5e9');
+    registerPlayerProj('proj_forged_cadence', '#34d399', '#22d3ee');
+    registerPlayerProj('proj_forged_arsenal', '#e0f2fe', '#38bdf8');
+    registerPlayerProj('proj_forged_phantom', '#e879f9', '#a855f7');
+    registerPlayerProj('proj_forged_worldtree', '#6ee7b7', '#10b981');
+    registerPlayerProj('proj_forged_ledger', '#c4b5fd', '#facc15');
+
+    this.registerVector('summon_forged_reliquary', (ctx, p) => {
+      ctx.translate(p.x, p.y);
+      const t = p.time ?? 0;
+      ctx.shadowColor = '#34d399';
+      ctx.shadowBlur = 16;
+      ctx.fillStyle = '#0f172a';
+      ctx.strokeStyle = '#6ee7b7';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      for (let i = 0; i < 4; i++) {
+        const a = t * 0.8 + (Math.PI * 2 * i) / 4;
+        const px = Math.cos(a) * (p.radius + 3);
+        const py = Math.sin(a) * (p.radius + 3);
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.arc(0, 0, Math.max(3.5, p.radius * 0.36), 0, Math.PI * 2);
+      ctx.fill();
+    });
 
     this.registerVector('proj_mag_rail', (ctx, p) => {
       ctx.translate(p.x, p.y);

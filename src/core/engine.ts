@@ -1261,7 +1261,9 @@ export class GameEngine {
       }
     }
     this.deck.generatedCount += 1;
-    this.stats.ephemeralGenerated += 1;
+    if (getCardDef(forged.defId).lifecycle === 'EPHEMERAL') {
+      this.stats.ephemeralGenerated += 1;
+    }
   }
 
   private recordSynthesisEvent(
@@ -5361,6 +5363,7 @@ export class GameEngine {
       const candidates = CARDS.filter(
         (c) =>
           (c.lifecycle === 'STANDARD' || c.lifecycle === 'SPECIAL') &&
+          !c.tags.includes('forged') &&
           (c.archetype === this.player.archetype || c.archetype === 'universal')
       );
       const isOwnArchetype = (c: CardDef): boolean => c.archetype === this.player.archetype;
@@ -5575,6 +5578,7 @@ export class GameEngine {
     const highTierPool = CARDS.filter(
       (c) =>
         (c.lifecycle === 'STANDARD' || c.lifecycle === 'SPECIAL') &&
+        !c.tags.includes('forged') &&
         (c.rarity === 'rare' || c.rarity === 'epic' || c.rarity === 'law') &&
         (c.archetype === this.player.archetype || c.archetype === 'universal')
     );
@@ -5622,7 +5626,9 @@ export class GameEngine {
     const scaleCost = (base: number): number => Math.max(10, Math.round(base * chapterPriceScale));
 
     const candidates = CARDS.filter(
-      (c) => c.lifecycle === 'STANDARD' || c.lifecycle === 'SPECIAL'
+      (c) =>
+        (c.lifecycle === 'STANDARD' || c.lifecycle === 'SPECIAL') &&
+        !c.tags.includes('forged')
     );
     const copy = [...candidates];
     this.rng.shuffle(copy);
