@@ -57,7 +57,8 @@ export function computePlayerStats(
   out?: ComputedPlayerStats,
   lawDamageMul = 1,
   lawVerdictBonus = 0,
-  lawBtGainMul = 1
+  lawBtGainMul = 1,
+  hazardFireRateMul = 1
 ): ComputedPlayerStats {
   let damageMul = safeMul(1, lawDamageMul);
   let critChance = 0.14 + lawCritBonus;
@@ -67,7 +68,7 @@ export function computePlayerStats(
   let pierceAdd = 0;
   let splitAdd = 0;
   let summonCap = 5;
-  let fireRateMul = 1;
+  let fireRateMul = hazardFireRateMul;
   let moveSpeedMul = 1;
   let btDrainMul = 1;
   let btGainMul = lawBtGainMul;

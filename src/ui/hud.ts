@@ -17,6 +17,7 @@ import {
 import { detectComboPairLinks } from '../core/tactileFeedback.ts';
 import type {
   ArchetypeId,
+  CardBallistics,
   CardDef,
   CardInstance,
   EngineSnapshot,
@@ -161,6 +162,42 @@ const LIFECYCLE_LABELS: Record<string, string> = {
   EPHEMERAL: '⏳ 临时牌',
   SPECIAL: '✦ 特殊牌'
 };
+
+const BALLISTICS_TRAIT_LABELS: Record<string, string> = {
+  multishot: '扇形多弹道齐射',
+  bounce: '墙壁折射弹跳',
+  pierce: '贯穿穿甲',
+  laser: '高速磁轨光束',
+  orbit: '环绕护体光刃',
+  split: '命中分裂扩散',
+  aoe: '范围爆裂冲击',
+  homing: '自动追踪制导',
+  firerate: '高射速压制'
+};
+
+/**
+ * Resolves the body description shown in `#card-tooltip`.
+ * Preserves `def.description` verbatim whenever present, falling back to a
+ * synthesized qualitative ballistics summary only when `def.description` is blank.
+ */
+export function resolveCardTooltipDescription(
+  def: CardDef,
+  ballistics: CardBallistics | null
+): string {
+  if ((def.description ?? '').trim().length > 0) {
+    return def.description;
+  }
+  if (!ballistics) {
+    return '';
+  }
+  const cues = getQualitativeBallisticsCues(ballistics);
+  const traits = (def.tags ?? [])
+    .map((t) => BALLISTICS_TRAIT_LABELS[t])
+    .filter((v): v is string => Boolean(v));
+  const traitPhrase =
+    traits.length > 0 ? `并附带${traits.slice(0, 2).join('与')}特性` : '并融入弹夹连段节奏';
+  return `以${cues.caliberLabel}规格击发，${cues.recoilLabel}、${cues.heatLabel}，${traitPhrase}。`;
+}
 
 export interface HudCallbacks {
   onStartRun: (mode: GameMode, archetype: ArchetypeId) => void;
@@ -827,29 +864,7 @@ export class GameHud {
           `;
         })()
       : '';
-    const displayDesc =
-      ballistics && !def.ballistics
-        ? (() => {
-            const cues = getQualitativeBallisticsCues(ballistics);
-            const traitMap: Record<string, string> = {
-              multishot: '扇形多弹道齐射',
-              bounce: '墙壁折射弹跳',
-              pierce: '贯穿穿甲',
-              laser: '高速磁轨光束',
-              orbit: '环绕护体光刃',
-              split: '命中分裂扩散',
-              aoe: '范围爆裂冲击',
-              homing: '自动追踪制导',
-              firerate: '高射速压制'
-            };
-            const traits = def.tags
-              .map((t) => traitMap[t])
-              .filter((v): v is string => Boolean(v));
-            const traitPhrase =
-              traits.length > 0 ? `并附带${traits.slice(0, 2).join('与')}特性` : '并融入弹夹连段节奏';
-            return `以${cues.caliberLabel}规格击发，${cues.recoilLabel}、${cues.heatLabel}，${traitPhrase}。`;
-          })()
-        : def.description;
+    const displayDesc = resolveCardTooltipDescription(def, ballistics);
     const forgeLine =
       card.fusionTier && card.fusionTier > 0
         ? `<div class="tooltip-meta"><span class="tooltip-ready">⚒ 锻造阶位 T${card.fusionTier} · 持续时长 ×${(card.durationScale ?? 1).toFixed(2)}</span></div>`

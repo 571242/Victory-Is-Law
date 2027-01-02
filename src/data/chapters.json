@@ -11,7 +11,7 @@
     "enemyPool": ["vector_grunt", "prism_turret", "dash_striker", "ring_weaver", "pulse_hound", "arc_sentinel"],
     "eliteId": "shield_warden",
     "bossId": "boss_order_arbiter",
-    "hazards": ["destructible_cover", "pulse_floor"]
+    "hazards": ["destructible_cover", "pulse_floor", "cryo_field"]
   },
   {
     "index": 2,
@@ -39,7 +39,7 @@
     "enemyPool": ["mirror_mimic", "void_sniper", "ring_weaver", "dash_striker", "prism_turret", "phase_stalker", "prism_splitter"],
     "eliteId": "swarm_carrier",
     "bossId": "boss_twin_paradox",
-    "hazards": ["refract_portal", "sacrifice_altar", "destructible_cover"]
+    "hazards": ["refract_portal", "sacrifice_altar", "gravity_well"]
   },
   {
     "index": 4,
@@ -53,7 +53,7 @@
     "enemyPool": ["court_enforcer", "void_sniper", "mirror_mimic", "gear_bomber", "ring_weaver", "edict_executioner", "axiom_weaver"],
     "eliteId": "law_arbiter_elite",
     "bossId": "boss_destined_fate",
-    "hazards": ["law_zone", "moving_laser", "explosive_barrel"],
+    "hazards": ["law_zone", "sanction_pillar", "chrono_rift"],
     "lawMod": {
       "name": "法庭超律：双倍造牌 × 高速弹幕",
       "description": "每次衍生造牌额外 +1 张，但全场弹速 ×1.25。",

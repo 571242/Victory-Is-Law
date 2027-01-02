@@ -4419,7 +4419,8 @@
         "pierce": 1,
         "spriteId": "proj_mag_tracer"
       }
-    }
+    },
+    "subArchetype": "magazine"
   },
   {
     "id": "mag_hollow_primer",
@@ -4463,7 +4464,8 @@
         "vulnerableMul": 1.22,
         "durationSec": 3.5
       }
-    }
+    },
+    "subArchetype": "magazine"
   },
   {
     "id": "mag_magnetic_primer",
@@ -4503,7 +4505,8 @@
         "homing": 5,
         "spriteId": "proj_mag_magnetic"
       }
-    }
+    },
+    "subArchetype": "magazine"
   },
   {
     "id": "mag_overdrive_accel",
@@ -4544,7 +4547,8 @@
         "pierce": 1,
         "spriteId": "proj_mag_overdrive"
       }
-    }
+    },
+    "subArchetype": "magazine"
   },
   {
     "id": "mag_twin_feeder",
@@ -4585,7 +4589,8 @@
         "spriteId": "proj_mag_twin"
       },
       "drawCards": 1
-    }
+    },
+    "subArchetype": "magazine"
   },
   {
     "id": "mag_ricochet_accel",
@@ -4627,7 +4632,8 @@
         "bounces": 3,
         "spriteId": "proj_mag_ricochet"
       }
-    }
+    },
+    "subArchetype": "magazine"
   },
   {
     "id": "mag_rail_finisher",
@@ -4667,7 +4673,8 @@
         "isLaser": true,
         "spriteId": "proj_mag_rail"
       }
-    }
+    },
+    "subArchetype": "magazine"
   },
   {
     "id": "mag_shrapnel_finisher",
@@ -4706,7 +4713,8 @@
         "splitCount": 1,
         "spriteId": "proj_mag_shrapnel"
       }
-    }
+    },
+    "subArchetype": "magazine"
   },
   {
     "id": "mag_nova_finisher",
@@ -4746,7 +4754,8 @@
         "delayDetonateSec": 0.85,
         "spriteId": "proj_mag_nova"
       }
-    }
+    },
+    "subArchetype": "magazine"
   },
   {
     "id": "mag_cryo_vent",
@@ -4791,7 +4800,8 @@
         "slowMul": 0.72,
         "durationSec": 3
       }
-    }
+    },
+    "subArchetype": "magazine"
   },
   {
     "id": "mag_gyro_dampener",
@@ -4836,7 +4846,8 @@
       "statSurvive": {
         "shield": 6
       }
-    }
+    },
+    "subArchetype": "magazine"
   },
   {
     "id": "mag_quick_rechamber",
@@ -4876,7 +4887,8 @@
         "radius": 4.8,
         "spriteId": "proj_mag_rechamber"
       }
-    }
+    },
+    "subArchetype": "magazine"
   },
   {
     "id": "temp_volatile_ember",
@@ -4918,7 +4930,8 @@
         "homing": 9,
         "spriteId": "proj_overdraw_blast"
       }
-    }
+    },
+    "subArchetype": "overdraw"
   },
   {
     "id": "overdraw_spark_conduit",
@@ -4954,7 +4967,8 @@
         "cardId": "temp_volatile_ember",
         "count": 1
       }
-    }
+    },
+    "subArchetype": "overdraw"
   },
   {
     "id": "overdraw_arc_capacitor",
@@ -4996,7 +5010,8 @@
         "radius": 260,
         "targets": 3
       }
-    }
+    },
+    "subArchetype": "overdraw"
   },
   {
     "id": "overdraw_shrapnel_shell",
@@ -5038,7 +5053,8 @@
         "homing": 4,
         "spriteId": "proj_overdraw_shrapnel"
       }
-    }
+    },
+    "subArchetype": "overdraw"
   },
   {
     "id": "overdraw_magazine_surge",
@@ -5071,7 +5087,8 @@
           "cooldownSec": 0.28
         }
       }
-    }
+    },
+    "subArchetype": "overdraw"
   },
   {
     "id": "overdraw_hex_canister",
@@ -5124,7 +5141,8 @@
         "homing": 8,
         "spriteId": "proj_overdraw_blast"
       }
-    }
+    },
+    "subArchetype": "overdraw"
   },
   {
     "id": "overdraw_volatile_payload",
@@ -5162,7 +5180,8 @@
       "statSurvive": {
         "shield": 10
       }
-    }
+    },
+    "subArchetype": "overdraw"
   },
   {
     "id": "overdraw_rapid_feeder",
@@ -5202,7 +5221,8 @@
         "spriteId": "proj_overdraw_blast"
       },
       "gainBulletTime": 8
-    }
+    },
+    "subArchetype": "overdraw"
   },
   {
     "id": "overdraw_chain_detonator",
@@ -5235,7 +5255,8 @@
           "cooldownSec": 0.22
         }
       }
-    }
+    },
+    "subArchetype": "overdraw"
   },
   {
     "id": "overdraw_storm_core",
@@ -5277,7 +5298,8 @@
         "vulnerableMul": 1.28,
         "durationSec": 4.5
       }
-    }
+    },
+    "subArchetype": "overdraw"
   },
   {
     "id": "spec_overdraw_singularity",
@@ -5325,7 +5347,8 @@
         "homing": 9,
         "spriteId": "proj_overdraw_blast"
       }
-    }
+    },
+    "subArchetype": "overdraw"
   },
   {
     "id": "law_infinite_overdrive",
@@ -5373,7 +5396,8 @@
         "targets": 4
       },
       "gainEnergy": 1
-    }
+    },
+    "subArchetype": "overdraw"
   },
   {
     "id": "quick_mag_dump",
@@ -5410,7 +5434,8 @@
         "pierce": 1,
         "spriteId": "proj_last_shot_round"
       }
-    }
+    },
+    "subArchetype": "last_shot"
   },
   {
     "id": "fan_the_hammer",
@@ -5447,7 +5472,8 @@
         "pierce": 1,
         "spriteId": "proj_last_shot_round"
       }
-    }
+    },
+    "subArchetype": "last_shot"
   },
   {
     "id": "cascade_vent_purge",
@@ -5480,7 +5506,8 @@
         "durationSec": 5,
         "fireRateMul": 1.25
       }
-    }
+    },
+    "subArchetype": "last_shot"
   },
   {
     "id": "verdict_empty_sheath",
@@ -5519,7 +5546,8 @@
         "radius": 340,
         "targets": 3
       }
-    }
+    },
+    "subArchetype": "last_shot"
   },
   {
     "id": "empty_chamber_protocol",
@@ -5546,7 +5574,8 @@
         "fireRateMul": 1.15
       },
       "gainBulletTime": 10
-    }
+    },
+    "subArchetype": "last_shot"
   },
   {
     "id": "phantom_cylinder_loop",
@@ -5578,7 +5607,8 @@
         "count": 1,
         "toHand": true
       }
-    }
+    },
+    "subArchetype": "last_shot"
   },
   {
     "id": "hive_final_feeder",
@@ -5614,7 +5644,8 @@
         "durationSec": 7.5,
         "emptyHandGenerateCardId": "temp_swarm_final_sting"
       }
-    }
+    },
+    "subArchetype": "last_shot"
   },
   {
     "id": "barrage_last_breech",
@@ -5647,7 +5678,8 @@
         "durationSec": 6.5,
         "emptyHandGenerateCardId": "temp_last_bullet"
       }
-    }
+    },
+    "subArchetype": "last_shot"
   },
   {
     "id": "temp_last_bullet",
@@ -5687,7 +5719,8 @@
         "loopCardId": "temp_last_bullet"
       },
       "gainBulletTime": 4
-    }
+    },
+    "subArchetype": "last_shot"
   },
   {
     "id": "temp_echo_final_round",
@@ -5732,7 +5765,8 @@
         "maxStreakMul": 3.8,
         "loopCardId": "temp_echo_final_round"
       }
-    }
+    },
+    "subArchetype": "last_shot"
   },
   {
     "id": "temp_swarm_final_sting",
@@ -5774,7 +5808,8 @@
         "maxStreakMul": 3.5,
         "loopCardId": "temp_swarm_final_sting"
       }
-    }
+    },
+    "subArchetype": "last_shot"
   },
   {
     "id": "spec_final_verdict_round",
@@ -5816,7 +5851,8 @@
         "maxStreakMul": 4.2,
         "loopCardId": "temp_last_bullet"
       }
-    }
+    },
+    "subArchetype": "last_shot"
   },
   {
     "id": "synth_cat_prism_core",
@@ -5853,7 +5889,8 @@
         "bounceAdd": 1,
         "pierceAdd": 1
       }
-    }
+    },
+    "subArchetype": "synthesis"
   },
   {
     "id": "synth_cat_flux_resonator",
@@ -5883,7 +5920,8 @@
         "targets": 3
       },
       "drawCards": 1
-    }
+    },
+    "subArchetype": "synthesis"
   },
   {
     "id": "synth_cat_hive_matrix",
@@ -5921,7 +5959,8 @@
         "damageMul": 1.18,
         "inheritToSummons": true
       }
-    }
+    },
+    "subArchetype": "synthesis"
   },
   {
     "id": "synth_cat_chrono_crucible",
@@ -5953,7 +5992,8 @@
         "durationSec": 4.5,
         "critChanceAdd": 0.14
       }
-    }
+    },
+    "subArchetype": "synthesis"
   },
   {
     "id": "synth_mat_ember_shard",
@@ -5988,7 +6028,8 @@
         "burnDps": 14,
         "durationSec": 4
       }
-    }
+    },
+    "subArchetype": "synthesis"
   },
   {
     "id": "synth_mat_refract_lens",
@@ -6015,7 +6056,8 @@
         "pierceAdd": 1,
         "bounceAdd": 1
       }
-    }
+    },
+    "subArchetype": "synthesis"
   },
   {
     "id": "synth_mat_chrono_coil",
@@ -6043,7 +6085,8 @@
         "fireRateMul": 1.18
       },
       "gainBulletTime": 12
-    }
+    },
+    "subArchetype": "synthesis"
   },
   {
     "id": "synth_mat_drone_chassis",
@@ -6075,7 +6118,8 @@
         "inheritMods": true,
         "spriteId": "summon_turret"
       }
-    }
+    },
+    "subArchetype": "synthesis"
   },
   {
     "id": "forged_supernova_volley",
@@ -6117,7 +6161,8 @@
         "vulnerableMul": 1.2,
         "durationSec": 5
       }
-    }
+    },
+    "subArchetype": "synthesis"
   },
   {
     "id": "forged_prism_lattice",
@@ -6156,7 +6201,8 @@
         "pierceAdd": 1,
         "splitAdd": 1
       }
-    }
+    },
+    "subArchetype": "synthesis"
   },
   {
     "id": "forged_chrono_bastion",
@@ -6186,7 +6232,8 @@
         "damageMul": 1.22
       },
       "gainBulletTime": 18
-    }
+    },
+    "subArchetype": "synthesis"
   },
   {
     "id": "forged_aegis_nexus",
@@ -6224,7 +6271,8 @@
         "damageMul": 1.15,
         "inheritToSummons": true
       }
-    }
+    },
+    "subArchetype": "synthesis"
   },
   {
     "id": "forged_inferno_lance",
@@ -6266,7 +6314,8 @@
         "pierceAdd": 2,
         "damageMul": 1.2
       }
-    }
+    },
+    "subArchetype": "synthesis"
   },
   {
     "id": "forged_verdict_singularity",
@@ -6312,7 +6361,8 @@
         "critChanceAdd": 0.22,
         "critMulAdd": 0.35
       }
-    }
+    },
+    "subArchetype": "synthesis"
   },
   {
     "id": "growth_ember_seed",
@@ -6771,7 +6821,7 @@
     "rarity": "rare",
     "cost": 1,
     "spriteId": "card_barrage_shatter_mag",
-    "description": "射出 3 枚折射破片弹，4 秒内额外 +1 弹道并衍生 1 张「延时破片弹（临时）」；【耗尽碎裂】最终耐久耗尽时向四周引爆 8 枚碎裂新星并赋予 5 秒分裂 +1！",
+    "description": "射出 3 枚折射破片弹，4 秒内额外 +1 弹道并衍生 1 张「延时破片弹（临时）」；【耗尽碎裂】最终耐久耗尽时向四周引爆 6 枚碎裂新星并赋予 5 秒分裂 +1！",
     "tags": [
       "barrage",
       "shatter",
@@ -6783,7 +6833,7 @@
     "effects": {
       "fireProjectile": {
         "count": 3,
-        "damageMul": 1.05,
+        "damageMul": 0.9,
         "speed": 700,
         "spreadDeg": 18,
         "radius": 5,
@@ -6802,8 +6852,8 @@
     },
     "onDepleteEffects": {
       "fireProjectile": {
-        "count": 8,
-        "damageMul": 1.2,
+        "count": 6,
+        "damageMul": 1.0,
         "speed": 740,
         "spreadDeg": 360,
         "radius": 6,
@@ -6886,9 +6936,9 @@
       "spawnSummon": {
         "summonType": "drone",
         "count": 1,
-        "hp": 44,
-        "damageMul": 0.9,
-        "durationSec": 12,
+        "hp": 34,
+        "damageMul": 0.75,
+        "durationSec": 10,
         "inheritMods": true,
         "spriteId": "summon_drone"
       },
@@ -6902,9 +6952,9 @@
       "spawnSummon": {
         "summonType": "beetle",
         "count": 2,
-        "hp": 36,
-        "damageMul": 1.15,
-        "durationSec": 10,
+        "hp": 28,
+        "damageMul": 0.95,
+        "durationSec": 9,
         "inheritMods": true,
         "spriteId": "summon_beetle"
       },
@@ -6924,7 +6974,7 @@
     "rarity": "rare",
     "cost": 1,
     "spriteId": "card_verdict_shatter_gavel",
-    "description": "射出 2 枚贯穿裁决光弹、叠 +1 裁决印并衍生 1 张「延时律印（临时）」；【耗尽碎裂】最终耐久耗尽时轰出双目标处决光束、再叠 +2 裁决印并回 +14 子弹时间！",
+    "description": "射出 2 枚贯穿裁决光弹、叠 +1 裁决印并衍生 1 张「延时律印（临时）」；【耗尽碎裂】最终耐久耗尽时轰出双目标处决光束、再叠 +2 裁决印、获 12 护盾并回 +14 子弹时间！",
     "tags": [
       "verdict",
       "shatter",
@@ -6935,7 +6985,7 @@
     "effects": {
       "fireProjectile": {
         "count": 2,
-        "damageMul": 1.35,
+        "damageMul": 1.6,
         "speed": 740,
         "spreadDeg": 12,
         "radius": 5.5,
@@ -6955,13 +7005,16 @@
     "onDepleteEffects": {
       "directStrike": {
         "kind": "execute_beam",
-        "damageMul": 3.1,
+        "damageMul": 3.6,
         "radius": 380,
         "targets": 2
       },
       "verdictCharge": {
         "stacks": 2,
         "multPerStack": 0.3
+      },
+      "statSurvive": {
+        "shield": 12
       },
       "gainBulletTime": 14
     }
@@ -7107,7 +7160,7 @@
     "rarity": "common",
     "cost": 0,
     "spriteId": "card_temp_expire_oath",
-    "description": "【临时·消散触发】0 费打出叠 +1 裁决印并回 +8 子弹时间；若 2 次出牌后未打出而消散，自动叠 +2 裁决印并施加 320 范围易伤 ×1.25！",
+    "description": "【临时·消散触发】0 费打出射出 2 枚贯穿裁决弹、叠 +1 裁决印、获 8 护盾并回 +8 子弹时间；若 2 次出牌后未打出而消散，自动叠 +2 裁决印并施加 320 范围易伤 ×1.25！",
     "tags": [
       "ephemeral",
       "expire_trigger",
@@ -7116,9 +7169,21 @@
     ],
     "overlimitScalable": true,
     "effects": {
+      "fireProjectile": {
+        "count": 2,
+        "damageMul": 1.15,
+        "speed": 740,
+        "spreadDeg": 12,
+        "radius": 5,
+        "pierce": 1,
+        "spriteId": "proj_verdict"
+      },
       "verdictCharge": {
         "stacks": 1,
         "multPerStack": 0.2
+      },
+      "statSurvive": {
+        "shield": 8
       },
       "gainBulletTime": 8
     },
@@ -7145,12 +7210,12 @@
     "rarity": "epic",
     "cost": 1,
     "passiveAura": {
-      "damageMul": 1.16,
-      "moveSpeedMul": 1.1,
-      "btGainMul": 1.25
+      "damageMul": 1.1,
+      "moveSpeedMul": 1.08,
+      "btGainMul": 1.15
     },
     "spriteId": "card_spec_chrono_banner",
-    "description": "【特殊·手持光环】留在手牌即常驻伤害 ×1.16、移速 +10%、子弹时间获取 +25%；主动打出齐射 5 枚棱镜枪弹并赋予 5 秒弹跳 +1！",
+    "description": "【特殊·手持光环】留在手牌即常驻伤害 ×1.10、移速 +8%、子弹时间获取 +15%；主动打出齐射 4 枚棱镜枪弹并赋予 4 秒弹跳 +1！",
     "tags": [
       "special",
       "passive_aura",
@@ -7160,8 +7225,8 @@
     "overlimitScalable": true,
     "effects": {
       "fireProjectile": {
-        "count": 5,
-        "damageMul": 1.25,
+        "count": 4,
+        "damageMul": 1.05,
         "speed": 740,
         "spreadDeg": 32,
         "radius": 5.5,
@@ -7169,7 +7234,7 @@
         "spriteId": "proj_prism_lance"
       },
       "addAttackMod": {
-        "durationSec": 5,
+        "durationSec": 4,
         "bounceAdd": 1
       }
     }
@@ -7180,13 +7245,13 @@
     "nameEn": "Crimson Hive Tithe",
     "lifecycle": "SPECIAL",
     "specialRule": "BLOOD_PACT",
-    "bloodCost": 8,
+    "bloodCost": 14,
     "category": "SUMMON",
     "archetype": "swarm",
     "rarity": "epic",
     "cost": 0,
     "spriteId": "card_spec_crimson_hive",
-    "description": "【特殊·血契免能】不耗能量，消耗 8 生命部署 1 座磁轨炮台、回复 +1.5 能量并获 14 护盾！",
+    "description": "【特殊·血契免能】不耗能量，消耗 14 生命部署 1 座磁轨炮台、回复 +1.0 能量并获 6 护盾！",
     "tags": [
       "special",
       "blood_pact",
@@ -7198,15 +7263,15 @@
       "spawnSummon": {
         "summonType": "turret",
         "count": 1,
-        "hp": 58,
-        "damageMul": 1.25,
-        "durationSec": 15,
+        "hp": 36,
+        "damageMul": 0.9,
+        "durationSec": 11,
         "inheritMods": true,
         "spriteId": "summon_rail_turret"
       },
-      "gainEnergy": 1.5,
+      "gainEnergy": 1.0,
       "statSurvive": {
-        "shield": 14
+        "shield": 6
       }
     }
   },
@@ -7246,13 +7311,13 @@
     "nameEn": "Verdict Reaper Seal",
     "lifecycle": "SPECIAL",
     "specialRule": "CHARGE_ON_KILL",
-    "killChargeRequired": 4,
+    "killChargeRequired": 3,
     "category": "DIRECT_STRIKE",
     "archetype": "verdict",
     "rarity": "epic",
     "cost": 0,
     "spriteId": "card_spec_verdict_reaper",
-    "description": "【特殊·击杀充能】击杀 4 名敌人充满后 0 费释放：斩出 3 目标处决光束、叠 +3 裁决印并修复普通牌 1 次耐久！",
+    "description": "【特殊·击杀充能】击杀 3 名敌人充满后 0 费释放：斩出 3 目标处决光束、叠 +3 裁决印、获 16 护盾并修复普通牌 1 次耐久！",
     "tags": [
       "special",
       "kill_charge",
@@ -7264,13 +7329,16 @@
     "effects": {
       "directStrike": {
         "kind": "execute_beam",
-        "damageMul": 4.2,
+        "damageMul": 4.8,
         "radius": 460,
         "targets": 3
       },
       "verdictCharge": {
         "stacks": 3,
         "multPerStack": 0.3
+      },
+      "statSurvive": {
+        "shield": 16
       },
       "rechargeStandardUses": 1
     }

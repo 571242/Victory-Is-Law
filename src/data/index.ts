@@ -74,7 +74,7 @@ export const ARCHETYPES: Record<ArchetypeId, ArchetypeStarter> = {
     ],
     starterRelicId: 'relic_prism_lens',
     baseHp: 86,
-    baseDamage: 8.8,
+    baseDamage: 8.5,
     fireInterval: 0.24
   },
   cascade: {
@@ -118,7 +118,7 @@ export const ARCHETYPES: Record<ArchetypeId, ArchetypeStarter> = {
     ],
     starterRelicId: 'relic_hive_crown',
     baseHp: 122,
-    baseDamage: 24.8,
+    baseDamage: 23.4,
     fireInterval: 0.25
   },
   verdict: {
@@ -140,7 +140,7 @@ export const ARCHETYPES: Record<ArchetypeId, ArchetypeStarter> = {
     ],
     starterRelicId: 'relic_chrono_heart',
     baseHp: 110,
-    baseDamage: 17.0,
+    baseDamage: 17.8,
     fireInterval: 0.24
   }
 };
