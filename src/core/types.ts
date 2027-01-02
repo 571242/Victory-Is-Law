@@ -579,6 +579,18 @@ export interface SynthesisSnapshotState {
   lastSynthesizedCardId: string | null;
 }
 
+export type BossPatternId =
+  | 'boss_arbiter'
+  | 'boss_architect'
+  | 'boss_paradox'
+  | 'boss_fate'
+  | 'boss_prism'
+  | 'boss_furnace'
+  | 'boss_chrono'
+  | 'boss_sovereign'
+  | 'boss_apex_singularity'
+  | 'boss_apex_overlord';
+
 export interface EnemyDef {
   id: string;
   name: string;
@@ -608,10 +620,7 @@ export interface EnemyDef {
     | 'split_orb'
     | 'cross_laser'
     | 'spiral_burst'
-    | 'boss_arbiter'
-    | 'boss_architect'
-    | 'boss_paradox'
-    | 'boss_fate';
+    | BossPatternId;
   spriteId: string;
   scoreValue: number;
   goldValue: number;
@@ -681,7 +690,9 @@ export interface ChapterDef {
   roomCount: number;
   enemyPool: string[];
   eliteId: string;
+  elitePool?: string[];
   bossId: string;
+  bossPool?: string[];
   hazards: HazardType[];
   lawMod?: {
     name: string;

@@ -572,13 +572,13 @@ export function generateChapterFloor(
     let gauntletSecondWaveIds: string[] | undefined;
 
     if (type === 'boss') {
-      enemyWaveIds.push(chapter.bossId);
+      enemyWaveIds.push(pickChapterBoss(chapter, rng));
     } else if (type === 'gauntlet') {
       gauntletWave = 1;
-      enemyWaveIds.push(chapter.eliteId, rng.pick(chapter.enemyPool), rng.pick(chapter.enemyPool));
-      gauntletSecondWaveIds = [chapter.eliteId, rng.pick(chapter.enemyPool), rng.pick(chapter.enemyPool)];
+      enemyWaveIds.push(pickChapterElite(chapter, rng), rng.pick(chapter.enemyPool), rng.pick(chapter.enemyPool));
+      gauntletSecondWaveIds = [pickChapterElite(chapter, rng), rng.pick(chapter.enemyPool), rng.pick(chapter.enemyPool)];
     } else if (type === 'elite') {
-      enemyWaveIds.push(chapter.eliteId);
+      enemyWaveIds.push(pickChapterElite(chapter, rng));
       for (let i = 1; i < waveCount; i++) {
         enemyWaveIds.push(rng.pick(chapter.enemyPool));
       }
@@ -616,6 +616,30 @@ export function generateChapterFloor(
   }
 
   return { chapter, rooms, startId: '0,0' };
+}
+
+export const ENDLESS_APEX_BOSS_POOL: readonly string[] = [
+  'boss_apex_singularity',
+  'boss_apex_overlord'
+];
+
+export function pickChapterBoss(chapter: ChapterDef, rng: SeededRng): string {
+  if (chapter.bossPool && chapter.bossPool.length > 0) {
+    return rng.pick(chapter.bossPool);
+  }
+  return chapter.bossId;
+}
+
+export function pickChapterElite(chapter: ChapterDef, rng: SeededRng): string {
+  if (chapter.elitePool && chapter.elitePool.length > 0) {
+    return rng.pick(chapter.elitePool);
+  }
+  return chapter.eliteId;
+}
+
+export function isEndlessApexFloor(floor: number): boolean {
+  const f = Math.max(1, Math.floor(floor));
+  return f >= 12 && f % 6 === 0;
 }
 
 export interface EndlessFloorSpec {
@@ -688,25 +712,40 @@ export function generateEndlessFloor(
   let gauntletSecondWaveIds: string[] | undefined;
 
   if (roomType === 'boss') {
-    enemyWaveIds.push(chapterVisual.bossId);
-    const escortCount = Math.min(4, 1 + Math.floor(f / 6));
-    for (let i = 0; i < escortCount; i++) {
-      enemyWaveIds.push(rng.pick(chapterVisual.enemyPool));
+    if (isEndlessApexFloor(f)) {
+      const apexIndex = Math.floor((f - 12) / 6) % ENDLESS_APEX_BOSS_POOL.length;
+      const primaryApex = ENDLESS_APEX_BOSS_POOL[apexIndex];
+      enemyWaveIds.push(primaryApex);
+      if (f >= 24 && f % 12 === 0) {
+        const secondaryApex =
+          ENDLESS_APEX_BOSS_POOL[(apexIndex + 1) % ENDLESS_APEX_BOSS_POOL.length];
+        enemyWaveIds.push(secondaryApex);
+      }
+      const escortCount = f >= 24 && f % 12 === 0 ? 1 : Math.min(3, 1 + Math.floor(f / 12));
+      for (let i = 0; i < escortCount; i++) {
+        enemyWaveIds.push(rng.pick(chapterVisual.enemyPool));
+      }
+    } else {
+      enemyWaveIds.push(pickChapterBoss(chapterVisual, rng));
+      const escortCount = Math.min(4, 1 + Math.floor(f / 6));
+      for (let i = 0; i < escortCount; i++) {
+        enemyWaveIds.push(rng.pick(chapterVisual.enemyPool));
+      }
     }
   } else if (roomType === 'gauntlet') {
     gauntletWave = 1;
     const waveSize = Math.min(6, 3 + Math.floor(f * 0.15));
-    enemyWaveIds.push(chapterVisual.eliteId);
+    enemyWaveIds.push(pickChapterElite(chapterVisual, rng));
     while (enemyWaveIds.length < waveSize) {
       enemyWaveIds.push(rng.pick(chapterVisual.enemyPool));
     }
-    gauntletSecondWaveIds = [chapterVisual.eliteId];
+    gauntletSecondWaveIds = [pickChapterElite(chapterVisual, rng)];
     while (gauntletSecondWaveIds.length < waveSize) {
       gauntletSecondWaveIds.push(rng.pick(chapterVisual.enemyPool));
     }
   } else if (roomType === 'combat' || roomType === 'hazard') {
     const count = Math.min(10, 4 + Math.floor(f * 0.35));
-    if (f >= 4) enemyWaveIds.push(chapterVisual.eliteId);
+    if (f >= 4) enemyWaveIds.push(pickChapterElite(chapterVisual, rng));
     while (enemyWaveIds.length < count) {
       enemyWaveIds.push(rng.pick(chapterVisual.enemyPool));
     }
