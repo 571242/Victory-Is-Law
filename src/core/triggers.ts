@@ -30,16 +30,25 @@ export const LAST_SHOT_RELIC_TRIGGER_EVENTS: readonly GameEventName[] = [
   'onHandEmpty'
 ];
 
+export const COMBAT_HOOK_RELIC_TRIGGER_EVENTS: readonly GameEventName[] = [
+  'onProjectileBounce',
+  'onProjectileSplit',
+  'onCardSynthesized',
+  'onCascadeTier',
+  'onSummonChainDetonate',
+  'onPerfectBulletTime'
+];
+
 export const EXTENDED_RELIC_TRIGGER_EVENTS: readonly GameEventName[] = [
   'onCardOverdraw',
-  'onCardSynthesized',
   'onCardDiscarded',
   'onChamberSwapped',
   'onChamberRotated',
   'onSequenceCombo',
   'onCardGrowth',
   'onPointsSpent',
-  ...LAST_SHOT_RELIC_TRIGGER_EVENTS
+  ...LAST_SHOT_RELIC_TRIGGER_EVENTS,
+  ...COMBAT_HOOK_RELIC_TRIGGER_EVENTS
 ];
 
 export const ALL_RELIC_TRIGGER_EVENTS: readonly GameEventName[] = [

@@ -156,6 +156,7 @@ import type {
   RewardOption,
   RoomNode,
   RunStats,
+  SubArchetypeId,
   SummonEntity,
   SwarmLaserLink,
   SynthesisMatchResult,
@@ -5624,9 +5625,64 @@ export class GameEngine {
     this.phase = 'reward';
   }
 
+  private pickWeightedRelics(
+    candidates: readonly RelicDef[],
+    count: number,
+    dominantSub: SubArchetypeId | null,
+    preferUnownedSub = true
+  ): RelicDef[] {
+    if (candidates.length === 0 || count <= 0) return [];
+    const isArchetypeMatch = (r: RelicDef): boolean =>
+      r.archetype === this.player.archetype ||
+      (r.hybridArchetypes?.includes(this.player.archetype) ?? false);
+    const relicSynergyShare = 0.63;
+
+    if (dominantSub) {
+      const allSubCandidates = candidates.filter((r) => r.subArchetype === dominantSub);
+      if (allSubCandidates.length > 0) {
+        const ownedIds = new Set(this.player.relics.map((r) => r.id));
+        const subPool = preferUnownedSub
+          ? allSubCandidates.filter((r) => !ownedIds.has(r.id))
+          : allSubCandidates;
+        if (subPool.length > 0) {
+          const [first] = sampleSynergyWeighted(
+            subPool,
+            isArchetypeMatch,
+            1,
+            () => this.rng.next(),
+            relicSynergyShare
+          );
+          if (count === 1 || !first) return first ? [first] : [];
+          const remaining = candidates.filter((r) => r.id !== first.id);
+          const picked = [
+            first,
+            ...sampleSynergyWeighted(
+              remaining,
+              isArchetypeMatch,
+              count - 1,
+              () => this.rng.next(),
+              relicSynergyShare
+            )
+          ];
+          this.rng.shuffle(picked);
+          return picked;
+        }
+      }
+    }
+
+    return sampleSynergyWeighted(
+      candidates,
+      isArchetypeMatch,
+      count,
+      () => this.rng.next(),
+      relicSynergyShare
+    );
+  }
+
   public openRewardChoice(kind: 'card' | 'relic' | 'overlimit' | 'gauntlet'): void {
     this.activeRewardSource = 'room_clear';
     const options: RewardOption[] = [];
+    const dominantSub = getDominantSubArchetype(this.deck, this.player.relics);
     if (kind === 'card') {
       const candidates = CARDS.filter(
         (c) =>
@@ -5635,7 +5691,6 @@ export class GameEngine {
           (c.archetype === this.player.archetype || c.archetype === 'universal')
       );
       const isOwnArchetype = (c: CardDef): boolean => c.archetype === this.player.archetype;
-      const dominantSub = getDominantSubArchetype(this.deck, this.player.relics);
       const affinityCandidates = dominantSub
         ? candidates.filter((c) => c.subArchetype === dominantSub)
         : [];
@@ -5746,14 +5801,16 @@ export class GameEngine {
       });
     } else {
       const candidates = RELICS.filter((r) => r.overlimit);
-      const copy = [...candidates];
-      this.rng.shuffle(copy);
-      for (const r of copy.slice(0, 2)) {
+      const picked = this.pickWeightedRelics(candidates, 2, dominantSub, false);
+      for (const r of picked) {
         options.push({
           id: `rw_${r.id}`,
           kind: 'overlimit',
           title: r.name,
-          subtitle: '爬塔超限法则（无限叠加）',
+          subtitle:
+            r.hybridArchetypes && r.hybridArchetypes.length >= 2
+              ? `爬塔超限杂交法则 · ${r.hybridArchetypes.map((a) => ARCHETYPE_LABELS[a]).join(' × ')}`
+              : '爬塔超限法则（无限叠加）',
           description: r.description,
           rarity: 'law',
           refId: r.id
