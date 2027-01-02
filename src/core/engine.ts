@@ -147,6 +147,7 @@ import type {
   GameMode,
   GamePhase,
   HazardEntity,
+  HudTelemetry,
   InputState,
   PlayerState,
   RelicDef,
@@ -158,7 +159,8 @@ import type {
   SummonEntity,
   SwarmLaserLink,
   SynthesisMatchResult,
-  SynthesisPreviewPair
+  SynthesisPreviewPair,
+  WeaponStanceSnapshotState
 } from './types.ts';
 
 export { BATTLEFIELD_LAW_PRESETS };
@@ -182,6 +184,35 @@ export class GameEngine {
   public projectiles: ProjectilePool;
   public particles: ParticlePool;
   public damageNumbers: DamageNumberPool;
+  private readonly hudWeaponStanceScratch = {
+    stanceId: 'gatling' as WeaponStanceSnapshotState['stanceId'],
+    name: '',
+    sustainedShots: 0
+  };
+  private readonly hudTelemetryScratch: HudTelemetry = {
+    condensedProjectiles: 0,
+    maxProjectileResonance: 0,
+    verdictExecutePreview: 0,
+    verdictStripPreview: 0,
+    bonusProjectiles: 0,
+    bounceAdd: 0,
+    summonCap: 0,
+    rearCritGuaranteed: false,
+    ephemeralInHand: 0,
+    maxGrowthStacks: 0,
+    totalGrowthStacks: 0,
+    spendPointsReady: 0,
+    weaponStance: null,
+    cascadeStreak: 0,
+    lastShotStreak: 0,
+    swarmFocusActive: false,
+    swarmLinkCount: 0,
+    perfectBulletTimeActive: false,
+    cardsOverdrawn: 0,
+    overdrawFlashActive: false,
+    summonGraveyardCount: 0,
+    verdictStacks: 0
+  };
   public dangerZones: DangerZonePool;
   public bursts: ActiveVisualBurst[] = [];
   public audioQueue: AudioEvent[] = [];
@@ -6206,6 +6237,133 @@ export class GameEngine {
 
   public notifyMagazineReload(durationSec = 0.42): void {
     this.tactile.startReload(durationSec);
+  }
+
+  public getHudTelemetry(): HudTelemetry {
+    const st = this.getStats();
+    const p = this.player;
+    const isBarrage = p.archetype === 'barrage';
+    const isVerdict = p.archetype === 'verdict';
+
+    const projCounts = this.projectiles.getHudCounts(isBarrage);
+
+    let verdictExecutePreview = 0;
+    let verdictStripPreview = 0;
+    if (isVerdict) {
+      if (p.verdictStacks > 0) {
+        verdictExecutePreview = Math.round(
+          estimateVerdictSlashDamage(
+            p.baseDamage,
+            p.verdictStacks,
+            p.verdictMult,
+            st.verdictMultBonus,
+            st.damageMul,
+            st.critMul
+          )
+        );
+      }
+      verdictStripPreview = Math.round(
+        estimateVerdictSlashDamage(
+          p.baseDamage,
+          Math.max(1, p.verdictStacks),
+          p.verdictMult,
+          st.verdictMultBonus,
+          st.damageMul,
+          st.critMul
+        )
+      );
+    }
+
+    let maxGrowthStacks = 0;
+    let totalGrowthStacks = 0;
+    let ephemeralInHand = 0;
+    let spendPointsReady = 0;
+    const verdictStacks = p.verdictStacks;
+
+    const anchored = this.deck.anchored;
+    for (let i = 0; i < anchored.length; i++) {
+      const c = anchored[i];
+      const g = Math.max(0, Math.floor(safeNum(c.growthStacks ?? 0, 0)));
+      if (g > 0) {
+        if (g > maxGrowthStacks) maxGrowthStacks = g;
+        totalGrowthStacks = Math.floor(safeAdd(totalGrowthStacks, g));
+      }
+      const spendSpec = getCardDef(c.defId).effects.spendPoints;
+      if (spendSpec && computeSpendPointsOutcome(verdictStacks, spendSpec).spent > 0) {
+        spendPointsReady += 1;
+      }
+    }
+
+    const hand = this.deck.hand;
+    for (let i = 0; i < hand.length; i++) {
+      const c = hand[i];
+      const g = Math.max(0, Math.floor(safeNum(c.growthStacks ?? 0, 0)));
+      if (g > 0) {
+        if (g > maxGrowthStacks) maxGrowthStacks = g;
+        totalGrowthStacks = Math.floor(safeAdd(totalGrowthStacks, g));
+      }
+      const def = getCardDef(c.defId);
+      if (def.lifecycle === 'EPHEMERAL') ephemeralInHand += 1;
+      const spendSpec = def.effects.spendPoints;
+      if (spendSpec && computeSpendPointsOutcome(verdictStacks, spendSpec).spent > 0) {
+        spendPointsReady += 1;
+      }
+    }
+
+    const drawPile = this.deck.drawPile;
+    for (let i = 0; i < drawPile.length; i++) {
+      const g = Math.max(0, Math.floor(safeNum(drawPile[i].growthStacks ?? 0, 0)));
+      if (g > 0) {
+        if (g > maxGrowthStacks) maxGrowthStacks = g;
+        totalGrowthStacks = Math.floor(safeAdd(totalGrowthStacks, g));
+      }
+    }
+
+    const discardPile = this.deck.discardPile;
+    for (let i = 0; i < discardPile.length; i++) {
+      const g = Math.max(0, Math.floor(safeNum(discardPile[i].growthStacks ?? 0, 0)));
+      if (g > 0) {
+        if (g > maxGrowthStacks) maxGrowthStacks = g;
+        totalGrowthStacks = Math.floor(safeAdd(totalGrowthStacks, g));
+      }
+    }
+
+    const activeStance = p.weaponStance;
+    let weaponStance: WeaponStanceSnapshotState | null = null;
+    if (activeStance) {
+      this.hudWeaponStanceScratch.stanceId = activeStance.spec.stanceId;
+      this.hudWeaponStanceScratch.name = activeStance.spec.name;
+      this.hudWeaponStanceScratch.sustainedShots = Math.max(
+        0,
+        Math.floor(safeNum(activeStance.sustainedShots, 0))
+      );
+      weaponStance = this.hudWeaponStanceScratch;
+    }
+
+    const out = this.hudTelemetryScratch;
+    out.condensedProjectiles = projCounts.condensed;
+    out.maxProjectileResonance = projCounts.maxResonance;
+    out.verdictExecutePreview = verdictExecutePreview;
+    out.verdictStripPreview = verdictStripPreview;
+    out.bonusProjectiles = st.bonusProjectiles;
+    out.bounceAdd = st.bounceAdd;
+    out.summonCap = st.summonCap;
+    out.rearCritGuaranteed = Boolean(st.rearCritGuaranteed);
+    out.ephemeralInHand = ephemeralInHand;
+    out.maxGrowthStacks = maxGrowthStacks;
+    out.totalGrowthStacks = totalGrowthStacks;
+    out.spendPointsReady = spendPointsReady;
+    out.weaponStance = weaponStance;
+    out.cascadeStreak = p.cascadeStreak;
+    out.lastShotStreak = this.lastShot.lastShotStreak;
+    out.swarmFocusActive = p.swarmFocusActive;
+    out.swarmLinkCount = this.swarmLinks.length;
+    out.perfectBulletTimeActive = p.perfectBulletTimeTimer > 0;
+    out.cardsOverdrawn = this.stats.cardsOverdrawn;
+    out.overdrawFlashActive = this.overdrawFlashTimer > 0;
+    out.summonGraveyardCount = this.summonGraveyard.length;
+    out.verdictStacks = verdictStacks;
+    return out;
   }
 
   public getSnapshot(): EngineSnapshot {
