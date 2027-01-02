@@ -11,6 +11,7 @@
     "typecheck": "tsc --noEmit",
     "test:unit": "vitest run",
     "test:sim": "tsx scripts/sim.ts",
+    "test:sim:extended": "tsx scripts/sim-extended.ts",
     "test:browser": "node scripts/smoke-browser.mjs",
     "check": "npm run typecheck && npm run test:unit && npm run test:sim && npm run build"
   },
