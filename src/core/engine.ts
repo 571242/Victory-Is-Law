@@ -27,7 +27,8 @@ import { formatBigNumber, getDamageTier, safeAdd, safeMul, safeNum } from './big
 import {
   ARCHETYPE_LABELS,
   CARD_CATEGORY_LABELS,
-  SPECIAL_RULE_LABELS
+  SPECIAL_RULE_LABELS,
+  getCardLifecyclePayoffTags
 } from './labels.ts';
 import {
   fireBossPattern,
@@ -516,7 +517,7 @@ export class GameEngine {
       const def = CARD_MAP.get(cardId);
       if (
         def &&
-        def.specialRule === 'TRIGGER_ON_EXPIRE' &&
+        (def.specialRule === 'TRIGGER_ON_EXPIRE' || Boolean(def.onExpireEffects)) &&
         !this.resolvingLifecycleEffect
       ) {
         this.resolvingLifecycleEffect = true;
@@ -543,7 +544,7 @@ export class GameEngine {
       const def = CARD_MAP.get(cardId);
       if (
         def &&
-        def.specialRule === 'SHATTER_ON_DEPLETE' &&
+        (def.specialRule === 'SHATTER_ON_DEPLETE' || Boolean(def.onDepleteEffects)) &&
         !this.resolvingLifecycleEffect
       ) {
         this.resolvingLifecycleEffect = true;
@@ -5385,10 +5386,21 @@ export class GameEngine {
         picked = sampleSynergyWeighted(candidates, isOwnArchetype, 3, () => this.rng.next());
       }
       for (const c of picked) {
-        const lifeTag =
-          c.lifecycle === 'SPECIAL'
-            ? `特殊 · ${c.specialRule ? SPECIAL_RULE_LABELS[c.specialRule] : '特殊规则'}`
-            : `普通 · ${c.maxUses ?? 6}次耐久`;
+        const payoffTags = getCardLifecyclePayoffTags(c);
+        let lifeTag: string;
+        if (c.lifecycle === 'SPECIAL') {
+          const ruleLabel = c.specialRule ? SPECIAL_RULE_LABELS[c.specialRule] : '特殊规则';
+          const extraPayoffs = payoffTags.filter((tag) => tag !== ruleLabel);
+          lifeTag =
+            extraPayoffs.length > 0
+              ? `特殊 · ${ruleLabel} · ${extraPayoffs.join(' · ')}`
+              : `特殊 · ${ruleLabel}`;
+        } else {
+          lifeTag =
+            payoffTags.length > 0
+              ? `普通 · ${c.maxUses ?? 6}次耐久 · ${payoffTags.join(' · ')}`
+              : `普通 · ${c.maxUses ?? 6}次耐久`;
+        }
         options.push({
           id: `rw_${c.id}`,
           kind: 'card',

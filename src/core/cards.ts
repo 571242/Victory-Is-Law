@@ -286,6 +286,7 @@ export function findShieldBreakAutoCards(deck: DeckState): CardInstance[] {
     const def = getCardDef(c.defId);
     return (
       def.lifecycle === 'SPECIAL' &&
+      // AUTO_ON_SHIELD_BREAK is kept as a deprecated compatibility alias for SHIELD_BREAK_AUTO
       (def.specialRule === 'SHIELD_BREAK_AUTO' || def.specialRule === 'AUTO_ON_SHIELD_BREAK')
     );
   });

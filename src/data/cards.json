@@ -2680,7 +2680,7 @@
     "name": "破盾裁决反制",
     "nameEn": "Shield-Break Verdict Counter",
     "lifecycle": "SPECIAL",
-    "specialRule": "AUTO_ON_SHIELD_BREAK",
+    "specialRule": "SHIELD_BREAK_AUTO",
     "category": "STAT_SURVIVE",
     "archetype": "verdict",
     "rarity": "epic",
@@ -6759,5 +6759,520 @@
       }
     },
     "overlimitScalable": true
+  },
+  {
+    "id": "barrage_shatter_magazine",
+    "name": "碎匣散射弹",
+    "nameEn": "Shatter Magazine",
+    "lifecycle": "STANDARD",
+    "maxUses": 4,
+    "category": "ATTACK_MOD",
+    "archetype": "barrage",
+    "rarity": "rare",
+    "cost": 1,
+    "spriteId": "card_barrage_shatter_mag",
+    "description": "射出 3 枚折射破片弹，4 秒内额外 +1 弹道并衍生 1 张「延时破片弹（临时）」；【耗尽碎裂】最终耐久耗尽时向四周引爆 8 枚碎裂新星并赋予 5 秒分裂 +1！",
+    "tags": [
+      "barrage",
+      "shatter",
+      "bounce",
+      "split",
+      "generator"
+    ],
+    "overlimitScalable": true,
+    "effects": {
+      "fireProjectile": {
+        "count": 3,
+        "damageMul": 1.05,
+        "speed": 700,
+        "spreadDeg": 18,
+        "radius": 5,
+        "bounces": 1,
+        "spriteId": "proj_brass_shrapnel"
+      },
+      "addAttackMod": {
+        "durationSec": 4,
+        "bonusProjectiles": 1
+      },
+      "generateCard": {
+        "cardId": "temp_expire_flak_shell",
+        "count": 1,
+        "toHand": true
+      }
+    },
+    "onDepleteEffects": {
+      "fireProjectile": {
+        "count": 8,
+        "damageMul": 1.2,
+        "speed": 740,
+        "spreadDeg": 360,
+        "radius": 6,
+        "bounces": 2,
+        "pierce": 1,
+        "spriteId": "proj_shatter_nova"
+      },
+      "addAttackMod": {
+        "durationSec": 5,
+        "splitAdd": 1
+      }
+    }
+  },
+  {
+    "id": "cascade_shatter_prism",
+    "name": "碎裂回响棱镜",
+    "nameEn": "Shatter Echo Prism",
+    "lifecycle": "STANDARD",
+    "maxUses": 4,
+    "category": "GENERATOR",
+    "archetype": "cascade",
+    "rarity": "rare",
+    "cost": 1,
+    "spriteId": "card_cascade_shatter_prism",
+    "description": "射出 2 枚追踪棱镜弹并衍生 2 张「余弧电火（临时）」；【耗尽碎裂】最终耐久耗尽时释放 4 目标连锁雷击、回复 +1.5 能量并抽 1 牌！",
+    "tags": [
+      "cascade",
+      "shatter",
+      "generator",
+      "lightning"
+    ],
+    "overlimitScalable": true,
+    "effects": {
+      "fireProjectile": {
+        "count": 2,
+        "damageMul": 0.95,
+        "speed": 720,
+        "spreadDeg": 14,
+        "radius": 5,
+        "homing": 4,
+        "spriteId": "proj_prism"
+      },
+      "generateCard": {
+        "cardId": "temp_expire_arc_spark",
+        "count": 2,
+        "toHand": true
+      }
+    },
+    "onDepleteEffects": {
+      "directStrike": {
+        "kind": "chain_lightning",
+        "damageMul": 2.4,
+        "radius": 360,
+        "targets": 4
+      },
+      "gainEnergy": 1.5,
+      "drawCards": 1
+    }
+  },
+  {
+    "id": "swarm_shatter_pod",
+    "name": "碎巢蜂荚",
+    "nameEn": "Shatter Hive Pod",
+    "lifecycle": "STANDARD",
+    "maxUses": 4,
+    "category": "SUMMON",
+    "archetype": "swarm",
+    "rarity": "rare",
+    "cost": 1,
+    "spriteId": "card_swarm_shatter_pod",
+    "description": "部署 1 架协同无人机并衍生 1 张「延时蜂标（临时）」；【耗尽碎裂】最终耐久耗尽时破壳放出 2 只自爆甲虫并获得 14 护盾！",
+    "tags": [
+      "swarm",
+      "shatter",
+      "summon",
+      "generator"
+    ],
+    "overlimitScalable": true,
+    "effects": {
+      "spawnSummon": {
+        "summonType": "drone",
+        "count": 1,
+        "hp": 44,
+        "damageMul": 0.9,
+        "durationSec": 12,
+        "inheritMods": true,
+        "spriteId": "summon_drone"
+      },
+      "generateCard": {
+        "cardId": "temp_expire_wasp_beacon",
+        "count": 1,
+        "toHand": true
+      }
+    },
+    "onDepleteEffects": {
+      "spawnSummon": {
+        "summonType": "beetle",
+        "count": 2,
+        "hp": 36,
+        "damageMul": 1.15,
+        "durationSec": 10,
+        "inheritMods": true,
+        "spriteId": "summon_beetle"
+      },
+      "statSurvive": {
+        "shield": 14
+      }
+    }
+  },
+  {
+    "id": "verdict_shatter_gavel",
+    "name": "碎裂裁决槌",
+    "nameEn": "Shatter Verdict Gavel",
+    "lifecycle": "STANDARD",
+    "maxUses": 4,
+    "category": "DIRECT_STRIKE",
+    "archetype": "verdict",
+    "rarity": "rare",
+    "cost": 1,
+    "spriteId": "card_verdict_shatter_gavel",
+    "description": "射出 2 枚贯穿裁决光弹、叠 +1 裁决印并衍生 1 张「延时律印（临时）」；【耗尽碎裂】最终耐久耗尽时轰出双目标处决光束、再叠 +2 裁决印并回 +14 子弹时间！",
+    "tags": [
+      "verdict",
+      "shatter",
+      "execute",
+      "generator"
+    ],
+    "overlimitScalable": true,
+    "effects": {
+      "fireProjectile": {
+        "count": 2,
+        "damageMul": 1.35,
+        "speed": 740,
+        "spreadDeg": 12,
+        "radius": 5.5,
+        "pierce": 1,
+        "spriteId": "proj_verdict"
+      },
+      "verdictCharge": {
+        "stacks": 1,
+        "multPerStack": 0.25
+      },
+      "generateCard": {
+        "cardId": "temp_expire_oath_brand",
+        "count": 1,
+        "toHand": true
+      }
+    },
+    "onDepleteEffects": {
+      "directStrike": {
+        "kind": "execute_beam",
+        "damageMul": 3.1,
+        "radius": 380,
+        "targets": 2
+      },
+      "verdictCharge": {
+        "stacks": 2,
+        "multPerStack": 0.3
+      },
+      "gainBulletTime": 14
+    }
+  },
+  {
+    "id": "temp_expire_flak_shell",
+    "name": "延时破片弹（临时）",
+    "nameEn": "Delayed Flak Shell",
+    "lifecycle": "EPHEMERAL",
+    "expireInPlays": 2,
+    "category": "DIRECT_STRIKE",
+    "archetype": "barrage",
+    "rarity": "common",
+    "cost": 0,
+    "spriteId": "card_temp_expire_flak",
+    "description": "【临时·消散触发】0 费打出射出 3 枚折射破片弹；若 2 次出牌后未打出而消散，自动爆出 6 枚环状破片弹并获得 8 护盾！",
+    "tags": [
+      "ephemeral",
+      "expire_trigger",
+      "barrage",
+      "bounce"
+    ],
+    "overlimitScalable": true,
+    "effects": {
+      "fireProjectile": {
+        "count": 3,
+        "damageMul": 0.85,
+        "speed": 700,
+        "spreadDeg": 24,
+        "radius": 4.5,
+        "bounces": 1,
+        "spriteId": "proj_brass_shrapnel"
+      }
+    },
+    "onExpireEffects": {
+      "fireProjectile": {
+        "count": 6,
+        "damageMul": 0.95,
+        "speed": 680,
+        "spreadDeg": 360,
+        "radius": 5,
+        "bounces": 1,
+        "spriteId": "proj_shatter_nova"
+      },
+      "statSurvive": {
+        "shield": 8
+      }
+    }
+  },
+  {
+    "id": "temp_expire_arc_spark",
+    "name": "余弧电火（临时）",
+    "nameEn": "Residual Arc Spark",
+    "lifecycle": "EPHEMERAL",
+    "expireInPlays": 2,
+    "category": "DIRECT_STRIKE",
+    "archetype": "cascade",
+    "rarity": "common",
+    "cost": 0,
+    "spriteId": "card_temp_expire_arc",
+    "description": "【临时·消散触发】0 费打出射出 2 枚追踪裂片弹；若 2 次出牌后未打出而消散，自动释放 2 目标连锁雷击并返还 +0.6 能量！",
+    "tags": [
+      "ephemeral",
+      "expire_trigger",
+      "cascade",
+      "lightning"
+    ],
+    "overlimitScalable": true,
+    "effects": {
+      "fireProjectile": {
+        "count": 2,
+        "damageMul": 0.85,
+        "speed": 720,
+        "spreadDeg": 14,
+        "radius": 4.5,
+        "homing": 4,
+        "spriteId": "proj_shard"
+      }
+    },
+    "onExpireEffects": {
+      "directStrike": {
+        "kind": "chain_lightning",
+        "damageMul": 1.45,
+        "radius": 300,
+        "targets": 2
+      },
+      "gainEnergy": 0.6
+    }
+  },
+  {
+    "id": "temp_expire_wasp_beacon",
+    "name": "延时蜂标（临时）",
+    "nameEn": "Delayed Wasp Beacon",
+    "lifecycle": "EPHEMERAL",
+    "expireInPlays": 2,
+    "category": "SUMMON",
+    "archetype": "swarm",
+    "rarity": "common",
+    "cost": 0,
+    "spriteId": "card_temp_expire_wasp",
+    "description": "【临时·消散触发】0 费打出射出 2 枚制导棱镜弹并获 6 护盾；若 2 次出牌后未打出而消散，自动召唤 1 架应急协同无人机！",
+    "tags": [
+      "ephemeral",
+      "expire_trigger",
+      "swarm",
+      "summon"
+    ],
+    "overlimitScalable": true,
+    "effects": {
+      "fireProjectile": {
+        "count": 2,
+        "damageMul": 0.9,
+        "speed": 680,
+        "spreadDeg": 18,
+        "radius": 4.5,
+        "homing": 5,
+        "spriteId": "proj_prism"
+      },
+      "statSurvive": {
+        "shield": 6
+      }
+    },
+    "onExpireEffects": {
+      "spawnSummon": {
+        "summonType": "drone",
+        "count": 1,
+        "hp": 34,
+        "damageMul": 0.85,
+        "durationSec": 9,
+        "inheritMods": true,
+        "spriteId": "summon_drone"
+      }
+    }
+  },
+  {
+    "id": "temp_expire_oath_brand",
+    "name": "延时律印（临时）",
+    "nameEn": "Delayed Oath Brand",
+    "lifecycle": "EPHEMERAL",
+    "expireInPlays": 2,
+    "category": "BUFF_LAW",
+    "archetype": "verdict",
+    "rarity": "common",
+    "cost": 0,
+    "spriteId": "card_temp_expire_oath",
+    "description": "【临时·消散触发】0 费打出叠 +1 裁决印并回 +8 子弹时间；若 2 次出牌后未打出而消散，自动叠 +2 裁决印并施加 320 范围易伤 ×1.25！",
+    "tags": [
+      "ephemeral",
+      "expire_trigger",
+      "verdict",
+      "debuff"
+    ],
+    "overlimitScalable": true,
+    "effects": {
+      "verdictCharge": {
+        "stacks": 1,
+        "multPerStack": 0.2
+      },
+      "gainBulletTime": 8
+    },
+    "onExpireEffects": {
+      "verdictCharge": {
+        "stacks": 2,
+        "multPerStack": 0.25
+      },
+      "debuffEnemies": {
+        "radius": 320,
+        "vulnerableMul": 1.25,
+        "durationSec": 4
+      }
+    }
+  },
+  {
+    "id": "spec_chrono_banner",
+    "name": "时律战旗（手持光环）",
+    "nameEn": "Chrono Banner",
+    "lifecycle": "SPECIAL",
+    "specialRule": "PASSIVE_IN_HAND",
+    "category": "BUFF_LAW",
+    "archetype": "barrage",
+    "rarity": "epic",
+    "cost": 1,
+    "passiveAura": {
+      "damageMul": 1.16,
+      "moveSpeedMul": 1.1,
+      "btGainMul": 1.25
+    },
+    "spriteId": "card_spec_chrono_banner",
+    "description": "【特殊·手持光环】留在手牌即常驻伤害 ×1.16、移速 +10%、子弹时间获取 +25%；主动打出齐射 5 枚棱镜枪弹并赋予 5 秒弹跳 +1！",
+    "tags": [
+      "special",
+      "passive_aura",
+      "barrage",
+      "bounce"
+    ],
+    "overlimitScalable": true,
+    "effects": {
+      "fireProjectile": {
+        "count": 5,
+        "damageMul": 1.25,
+        "speed": 740,
+        "spreadDeg": 32,
+        "radius": 5.5,
+        "bounces": 2,
+        "spriteId": "proj_prism_lance"
+      },
+      "addAttackMod": {
+        "durationSec": 5,
+        "bounceAdd": 1
+      }
+    }
+  },
+  {
+    "id": "spec_crimson_hive_tithe",
+    "name": "血契蜂巢献祭",
+    "nameEn": "Crimson Hive Tithe",
+    "lifecycle": "SPECIAL",
+    "specialRule": "BLOOD_PACT",
+    "bloodCost": 8,
+    "category": "SUMMON",
+    "archetype": "swarm",
+    "rarity": "epic",
+    "cost": 0,
+    "spriteId": "card_spec_crimson_hive",
+    "description": "【特殊·血契免能】不耗能量，消耗 8 生命部署 1 座磁轨炮台、回复 +1.5 能量并获 14 护盾！",
+    "tags": [
+      "special",
+      "blood_pact",
+      "swarm",
+      "summon"
+    ],
+    "overlimitScalable": true,
+    "effects": {
+      "spawnSummon": {
+        "summonType": "turret",
+        "count": 1,
+        "hp": 58,
+        "damageMul": 1.25,
+        "durationSec": 15,
+        "inheritMods": true,
+        "spriteId": "summon_rail_turret"
+      },
+      "gainEnergy": 1.5,
+      "statSurvive": {
+        "shield": 14
+      }
+    }
+  },
+  {
+    "id": "spec_stasis_overclock",
+    "name": "时停超频矩阵",
+    "nameEn": "Stasis Overclock Matrix",
+    "lifecycle": "SPECIAL",
+    "specialRule": "ONLY_IN_BULLET_TIME",
+    "category": "GENERATOR",
+    "archetype": "cascade",
+    "rarity": "epic",
+    "cost": 0,
+    "spriteId": "card_spec_stasis_overclock",
+    "description": "【特殊·仅限慢放】仅可在子弹时间内 0 费打出：衍生 2 张「余弧电火（临时）」、回 +1.5 能量、+18 子弹时间并抽 1 牌！",
+    "tags": [
+      "special",
+      "bullettime_only",
+      "cascade",
+      "generator"
+    ],
+    "overlimitScalable": true,
+    "effects": {
+      "generateCard": {
+        "cardId": "temp_expire_arc_spark",
+        "count": 2,
+        "toHand": true
+      },
+      "gainEnergy": 1.5,
+      "gainBulletTime": 18,
+      "drawCards": 1
+    }
+  },
+  {
+    "id": "spec_verdict_reaper_seal",
+    "name": "弑敌裁决印核",
+    "nameEn": "Verdict Reaper Seal",
+    "lifecycle": "SPECIAL",
+    "specialRule": "CHARGE_ON_KILL",
+    "killChargeRequired": 4,
+    "category": "DIRECT_STRIKE",
+    "archetype": "verdict",
+    "rarity": "epic",
+    "cost": 0,
+    "spriteId": "card_spec_verdict_reaper",
+    "description": "【特殊·击杀充能】击杀 4 名敌人充满后 0 费释放：斩出 3 目标处决光束、叠 +3 裁决印并修复普通牌 1 次耐久！",
+    "tags": [
+      "special",
+      "kill_charge",
+      "verdict",
+      "execute",
+      "recharge"
+    ],
+    "overlimitScalable": true,
+    "effects": {
+      "directStrike": {
+        "kind": "execute_beam",
+        "damageMul": 4.2,
+        "radius": 460,
+        "targets": 3
+      },
+      "verdictCharge": {
+        "stacks": 3,
+        "multPerStack": 0.3
+      },
+      "rechargeStandardUses": 1
+    }
   }
 ]

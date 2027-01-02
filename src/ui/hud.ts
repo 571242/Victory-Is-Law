@@ -1,6 +1,10 @@
 import { formatBigNumber } from '../core/bignum.ts';
 import type { GameEngine } from '../core/engine.ts';
-import { CARD_CATEGORY_LABELS, SPECIAL_RULE_LABELS } from '../core/labels.ts';
+import {
+  CARD_CATEGORY_LABELS,
+  SPECIAL_RULE_LABELS,
+  getCardLifecyclePayoffTags
+} from '../core/labels.ts';
 import {
   getQualitativeBallisticsCues,
   resolveBallisticsForCard
@@ -21,6 +25,135 @@ import type {
 import { ARCHETYPES, ARCHETYPE_LIST, RELIC_MAP, getCardDef } from '../data/index.ts';
 
 export { CARD_CATEGORY_LABELS };
+
+export function formatCardTooltipStatusLine(
+  card: CardInstance,
+  def: CardDef,
+  fromAnchored: boolean
+): string {
+  const payoffTags = getCardLifecyclePayoffTags(def);
+  if (fromAnchored) {
+    return card.cooldownRemaining > 0
+      ? `冷却中 ${card.cooldownRemaining.toFixed(1)}s / ${(def.cooldownSec ?? 3).toFixed(1)}s`
+      : `冷却就绪（CD ${(def.cooldownSec ?? 3).toFixed(1)}s）`;
+  }
+  if (def.lifecycle === 'STANDARD') {
+    const base = `剩余耐久 ${card.remainingUses ?? 0}/${card.maxUses ?? 6} 次`;
+    return payoffTags.length > 0 ? `${base} · ${payoffTags.join(' · ')}` : base;
+  }
+  if (def.lifecycle === 'EPHEMERAL') {
+    const base = `临时倒计时：剩余 ${card.playsUntilExpire ?? 0} 次出牌后消散`;
+    return payoffTags.length > 0 ? `${base} · ${payoffTags.join(' · ')}` : base;
+  }
+  if (def.lifecycle === 'SPECIAL') {
+    const ruleText = def.specialRule ? SPECIAL_RULE_LABELS[def.specialRule] : '特殊规则';
+    const base =
+      def.specialRule === 'CHARGE_ON_KILL'
+        ? `${ruleText}（${card.killCharge}/${def.killChargeRequired ?? 4} 击杀）`
+        : ruleText;
+    const extraPayoffs = payoffTags.filter((tag) => tag !== ruleText);
+    return extraPayoffs.length > 0 ? `${base} · ${extraPayoffs.join(' · ')}` : base;
+  }
+  return '';
+}
+
+export function formatHandCardBadge(card: CardInstance, def: CardDef): { tag: string; badge: string } {
+  const isForged = (card.fusionTier ?? 0) > 0;
+  const payoffTags = getCardLifecyclePayoffTags(def);
+  if (isForged) {
+    const base = `×${(card.durationScale ?? 1).toFixed(1)}时长 · 剩${card.playsUntilExpire ?? 0}次`;
+    return {
+      tag: `⚒锻造T${card.fusionTier}`,
+      badge: payoffTags.length > 0 ? `${base} · ${payoffTags.join(' · ')}` : base
+    };
+  }
+  if (def.ballistics) {
+    const cues = getQualitativeBallisticsCues(def.ballistics);
+    const base = `${cues.caliberLabel}`;
+    return {
+      tag: cues.roleLabel.split(' · ')[0],
+      badge: payoffTags.length > 0 ? `${base} · ${payoffTags.join(' · ')}` : base
+    };
+  }
+  if (def.lifecycle === 'STANDARD') {
+    const base = `次 ${card.remainingUses ?? 0}/${card.maxUses ?? 6}`;
+    return {
+      tag: '普通',
+      badge: payoffTags.length > 0 ? `${base} · ${payoffTags.join(' · ')}` : base
+    };
+  }
+  if (def.lifecycle === 'EPHEMERAL') {
+    const base = `⏳剩${card.playsUntilExpire ?? 0}次`;
+    return {
+      tag: '临时',
+      badge: payoffTags.length > 0 ? `${base} · ${payoffTags.join(' · ')}` : base
+    };
+  }
+  if (def.lifecycle === 'SPECIAL') {
+    const ruleText = def.specialRule ? SPECIAL_RULE_LABELS[def.specialRule] : '特殊规则';
+    const base =
+      def.specialRule === 'CHARGE_ON_KILL'
+        ? `充能 ${card.killCharge}/${def.killChargeRequired ?? 4}`
+        : ruleText;
+    const extraPayoffs = payoffTags.filter((tag) => tag !== ruleText);
+    return {
+      tag: '✦特殊',
+      badge: extraPayoffs.length > 0 ? `${base} · ${extraPayoffs.join(' · ')}` : base
+    };
+  }
+  return { tag: '普通', badge: '' };
+}
+
+export function formatCardTelemetryBadges(
+  card: CardInstance,
+  def: CardDef,
+  verdictStacks: number
+): string {
+  const badges: string[] = [];
+  const hasDepletePayoff = Boolean(def.onDepleteEffects) || def.specialRule === 'SHATTER_ON_DEPLETE';
+  const hasExpirePayoff = Boolean(def.onExpireEffects) || def.specialRule === 'TRIGGER_ON_EXPIRE';
+  if (hasDepletePayoff) {
+    const ready = card.remainingUses === 1;
+    badges.push(
+      `<span class="card-telemetry-badge badge-shatter${ready ? ' is-ready' : ''}">${SPECIAL_RULE_LABELS.SHATTER_ON_DEPLETE}</span>`
+    );
+  }
+  if (hasExpirePayoff) {
+    const ready = card.playsUntilExpire === 1;
+    badges.push(
+      `<span class="card-telemetry-badge badge-expire${ready ? ' is-ready' : ''}">${SPECIAL_RULE_LABELS.TRIGGER_ON_EXPIRE}</span>`
+    );
+  }
+  const growthStacks = Math.max(0, Math.floor(card.growthStacks ?? 0));
+  if (growthStacks > 0) {
+    badges.push(`<span class="card-telemetry-badge badge-growth">成长+${growthStacks}</span>`);
+  }
+  if (def.effects.spendPoints) {
+    const outcome = computeSpendPointsOutcome(verdictStacks, def.effects.spendPoints);
+    if (outcome.spent > 0) {
+      let primary = '';
+      if (outcome.damageMul > 1) {
+        primary = `×${outcome.damageMul.toFixed(2)}`;
+      } else if (outcome.shieldGain > 0) {
+        primary = `+${outcome.shieldGain}盾`;
+      } else if (outcome.energyGain > 0) {
+        primary = `+${Number(outcome.energyGain.toFixed(1))}能`;
+      } else if (outcome.drawCount > 0) {
+        primary = `抽${outcome.drawCount}`;
+      } else if (outcome.growthStacksToInfuse > 0) {
+        primary = `+${outcome.growthStacksToInfuse}成长`;
+      }
+      badges.push(
+        `<span class="card-telemetry-badge badge-spend is-ready">耗${outcome.spent}点${primary ? ` ${primary}` : ''}</span>`
+      );
+    } else {
+      const minSpend = Math.max(1, Math.floor(def.effects.spendPoints.minSpend ?? 1));
+      badges.push(`<span class="card-telemetry-badge badge-spend">需${minSpend}点</span>`);
+    }
+  }
+  if (badges.length === 0) return '';
+  return `<div class="card-telemetry-badges">${badges.join('')}</div>`;
+}
 
 const LIFECYCLE_LABELS: Record<string, string> = {
   ANCHORED: '∞ 固定牌',
@@ -665,23 +798,7 @@ export class GameHud {
         ? `消耗 ${def.bloodCost ?? 10} 生命`
         : `${def.cost} 能量`;
 
-    let statusLine = '';
-    if (fromAnchored) {
-      statusLine =
-        card.cooldownRemaining > 0
-          ? `冷却中 ${card.cooldownRemaining.toFixed(1)}s / ${(def.cooldownSec ?? 3).toFixed(1)}s`
-          : `冷却就绪（CD ${(def.cooldownSec ?? 3).toFixed(1)}s）`;
-    } else if (def.lifecycle === 'STANDARD') {
-      statusLine = `剩余耐久 ${card.remainingUses ?? 0}/${card.maxUses ?? 6} 次`;
-    } else if (def.lifecycle === 'EPHEMERAL') {
-      statusLine = `临时倒计时：剩余 ${card.playsUntilExpire ?? 0} 次出牌后消散`;
-    } else if (def.lifecycle === 'SPECIAL') {
-      const ruleText = def.specialRule ? SPECIAL_RULE_LABELS[def.specialRule] : '特殊规则';
-      statusLine =
-        def.specialRule === 'CHARGE_ON_KILL'
-          ? `${ruleText}（${card.killCharge}/${def.killChargeRequired ?? 4} 击杀）`
-          : ruleText;
-    }
+    const statusLine = formatCardTooltipStatusLine(card, def, fromAnchored);
 
     const ready = engine.canPlayCard(card, fromAnchored);
     const recoilLabel =
@@ -877,36 +994,7 @@ export class GameHud {
     def: CardDef,
     verdictStacks: number
   ): string {
-    const badges: string[] = [];
-    const growthStacks = Math.max(0, Math.floor(card.growthStacks ?? 0));
-    if (growthStacks > 0) {
-      badges.push(`<span class="card-telemetry-badge badge-growth">成长+${growthStacks}</span>`);
-    }
-    if (def.effects.spendPoints) {
-      const outcome = computeSpendPointsOutcome(verdictStacks, def.effects.spendPoints);
-      if (outcome.spent > 0) {
-        let primary = '';
-        if (outcome.damageMul > 1) {
-          primary = `×${outcome.damageMul.toFixed(2)}`;
-        } else if (outcome.shieldGain > 0) {
-          primary = `+${outcome.shieldGain}盾`;
-        } else if (outcome.energyGain > 0) {
-          primary = `+${Number(outcome.energyGain.toFixed(1))}能`;
-        } else if (outcome.drawCount > 0) {
-          primary = `抽${outcome.drawCount}`;
-        } else if (outcome.growthStacksToInfuse > 0) {
-          primary = `+${outcome.growthStacksToInfuse}成长`;
-        }
-        badges.push(
-          `<span class="card-telemetry-badge badge-spend is-ready">耗${outcome.spent}点${primary ? ` ${primary}` : ''}</span>`
-        );
-      } else {
-        const minSpend = Math.max(1, Math.floor(def.effects.spendPoints.minSpend ?? 1));
-        badges.push(`<span class="card-telemetry-badge badge-spend">需${minSpend}点</span>`);
-      }
-    }
-    if (badges.length === 0) return '';
-    return `<div class="card-telemetry-badges">${badges.join('')}</div>`;
+    return formatCardTelemetryBadges(card, def, verdictStacks);
   }
 
   private syncCards(engine: GameEngine): void {
@@ -1093,29 +1181,7 @@ export class GameHud {
       if (isChambered) btn.dataset.chambered = 'true';
       if (!playable && !this.synthesisMode) btn.setAttribute('aria-disabled', 'true');
 
-      let tag = '普通';
-      let badge = '';
-      if (isForged) {
-        tag = `⚒锻造T${card.fusionTier}`;
-        badge = `×${(card.durationScale ?? 1).toFixed(1)}时长 · 剩${card.playsUntilExpire ?? 0}次`;
-      } else if (def.ballistics) {
-        const cues = getQualitativeBallisticsCues(def.ballistics);
-        tag = cues.roleLabel.split(' · ')[0];
-        badge = `${cues.caliberLabel}`;
-      } else if (def.lifecycle === 'STANDARD') {
-        tag = `普通`;
-        badge = `次 ${card.remainingUses ?? 0}/${card.maxUses ?? 6}`;
-      } else if (def.lifecycle === 'EPHEMERAL') {
-        tag = `临时`;
-        badge = `⏳剩${card.playsUntilExpire ?? 0}次`;
-      } else if (def.lifecycle === 'SPECIAL') {
-        tag = `✦特殊`;
-        if (def.specialRule === 'CHARGE_ON_KILL') {
-          badge = `充能 ${card.killCharge}/${def.killChargeRequired ?? 4}`;
-        } else {
-          badge = def.specialRule ? SPECIAL_RULE_LABELS[def.specialRule] : '特殊规则';
-        }
-      }
+      const { tag, badge } = formatHandCardBadge(card, def);
 
       const costText =
         def.lifecycle === 'SPECIAL' && def.specialRule === 'BLOOD_PACT'

@@ -36,6 +36,7 @@ export type SpecialCardRule =
   | 'ONLY_IN_BULLET_TIME'
   | 'CHARGE_ON_KILL'
   | 'SHIELD_BREAK_AUTO'
+  /** @deprecated Compatibility alias for canonical `SHIELD_BREAK_AUTO`. */
   | 'AUTO_ON_SHIELD_BREAK'
   | 'SHATTER_ON_DEPLETE'
   | 'TRIGGER_ON_EXPIRE'
@@ -477,9 +478,9 @@ export interface CardDef {
   description: string;
   tags: string[];
   effects: CardEffectBundle;
-  /** Optional reactive effect bundle fired when SHATTER_ON_DEPLETE card depletes its final use. */
+  /** Optional declarative reactive effect bundle fired when a STANDARD or SPECIAL card depletes its final use (no specialRule required). */
   onDepleteEffects?: CardEffectBundle;
-  /** Optional fallback effect bundle fired when TRIGGER_ON_EXPIRE card expires via play countdown. */
+  /** Optional declarative fallback effect bundle fired when an EPHEMERAL or SPECIAL card expires via play countdown (no specialRule required). */
   onExpireEffects?: CardEffectBundle;
   /** Optional reactive effect bundle fired when card is manually discarded from magazine. */
   onDiscardEffects?: CardEffectBundle;
